@@ -40,7 +40,15 @@ async function status() {
 const run = (cmd, args, { onLine } = {}) =>
   new Promise((resolve, reject) => {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const out = fs.openSync(logFile, "a");
+    const out = fs.openSync(logFile, "a", 0o600);
+    let closed = false;
+    const closeLog = () => {
+      if (closed) return;
+      closed = true;
+      try {
+        fs.closeSync(out);
+      } catch {}
+    };
     const proc = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, PYTHONUNBUFFERED: "1", PIP_DISABLE_PIP_VERSION_CHECK: "1" } });
     let tail = "";
     const take = (chunk) => {
@@ -53,11 +61,11 @@ const run = (cmd, args, { onLine } = {}) =>
     proc.stdout.on("data", take);
     proc.stderr.on("data", take);
     proc.on("error", (err) => {
-      fs.closeSync(out);
+      closeLog();
       reject(err.code === "ENOENT" ? Object.assign(new Error(`${cmd} isn't installed.`), { code: "ENOENT" }) : err);
     });
     proc.on("close", (code) => {
-      fs.closeSync(out);
+      closeLog();
       if (code === 0) resolve();
       else reject(new Error(tail.trim().split("\n").slice(-3).join(" ") || `${cmd} stopped with code ${code}`));
     });
@@ -105,9 +113,23 @@ async function ensure() {
   if (await running()) return base;
   if (!installed()) return null;
   starting ||= (async () => {
-    const out = fs.openSync(logFile, "a");
-    child = spawn(venvPython, [script, "--port", String(port), "--data-dir", path.join(dir, "data"), "--idle-exit", String(IDLE_SECONDS)], { stdio: ["ignore", out, out] });
-    fs.closeSync(out);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const out = fs.openSync(logFile, "a", 0o600);
+    const offline = (() => {
+      try {
+        return require("./settings").get().privacy?.localOnly === true;
+      } catch {
+        return false;
+      }
+    })();
+    child = spawn(
+      venvPython,
+      [script, "--port", String(port), "--data-dir", path.join(dir, "data"), "--idle-exit", String(IDLE_SECONDS), ...(offline ? ["--offline"] : [])],
+      { stdio: ["ignore", out, out], env: { ...process.env, ...(offline ? { FRIENDS_OFFLINE: "1" } : {}) } }
+    );
+    try {
+      fs.closeSync(out);
+    } catch {}
     child.on("exit", () => (child = null));
     child.unref(); // it doesn't keep the helper alive; the helper stops it on exit (below)
     for (let i = 0; i < 60; i++) {

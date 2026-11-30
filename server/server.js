@@ -289,7 +289,9 @@ function toContents(messages, start = 0, others = {}) {
 // robot: true says the robot body is on screen (it may then be offered its tools).
 async function chat(req, res) {
   const authHeader = req.headers.authorization || "";
-  const headerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  const rawHeaderToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+  // Never mistake the Friends local session token for a Google OAuth token (would leak it to Google APIs)
+  const headerToken = rawHeaderToken && !auth.validateToken(rawHeaderToken) ? rawHeaderToken : null;
   const { chatId = null, text = "", retry = false, from = null, force = null, brainId = null, voice = false, robot: robotOnScreen = false, attachments: files = [], googleAccessToken, onAir: onAirFlag = false, greet = false, note = "", doc = null } = await readJson(req);
   const onAir = onAirFlag === true;
   // greet: voice mode just opened; the AI speaks first (nothing of yours is added).
@@ -297,7 +299,8 @@ async function chat(req, res) {
   const appNote = voice === true && typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : "";
   const greeting = (greet === true && voice === true) || Boolean(appNote);
   // The page's Google token, else the one Friends keeps itself (Stay signed in)
-  const activeToken = googleAccessToken || headerToken || (await googleToken());
+  const safeBodyGoogleToken = typeof googleAccessToken === "string" && googleAccessToken && !auth.validateToken(googleAccessToken) ? googleAccessToken : null;
+  const activeToken = safeBodyGoogleToken || headerToken || (await googleToken());
   const attached = [];
   for (const id of Array.isArray(files) ? files.slice(0, 10) : []) {
     try {
@@ -402,7 +405,7 @@ async function chat(req, res) {
     const board = offered.some((t) => t.name.startsWith("whiteboard_")) ? whiteboardTools.awareness(current, { source, user: prompt.userName(current), withhold, maxChars: brain.kind === "local" ? 1800 : 3500 }) : null;
     const contents = toContents(conversation.messages, summary.windowStart(conversation, window), characters.others(current));
     // The greeting's note from the app goes last, as if said, but it's never saved
-    if (greeting) contents.push({ role: "user", parts: [{ text: appNote ? prompt.appNote(current, appNote) : prompt.greeting(current, { chatId: conversation.messages.length ? conversation.id : null, onAir }) }] });
+    if (greeting) contents.push({ role: "user", parts: [{ text: appNote ? prompt.appNote(current, appNote) : prompt.greeting(current, { chatId: conversation.messages.length ? conversation.id : null, onAir, withhold }) }] });
     const invoke = async (b) => {
       await b.api.streamChat({
         key: b.key,
@@ -614,9 +617,21 @@ async function suggestions(chatId) {
 }
 
 // ---------- Attachments ----------
+function pipeFile(file, res) {
+  const stream = fs.createReadStream(file);
+  stream.on("error", () => {
+    if (!res.headersSent) sendJson(res, 404, { error: "Not found" });
+    else res.destroy();
+  });
+  stream.pipe(res);
+}
+
 async function upload(req) {
   const body = await readBody(req, attachments.MAX_SIZE + 1);
-  const name = decodeURIComponent(req.headers["x-file-name"] || "file");
+  let name = "file";
+  try {
+    name = decodeURIComponent(req.headers["x-file-name"] || "file");
+  } catch {}
   return attachments.save(body, name, req.headers["content-type"]);
 }
 
@@ -628,7 +643,7 @@ function download(req, res, id) {
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
       "Cache-Control": "private, max-age=86400",
     }));
-    fs.createReadStream(file).pipe(res);
+    pipeFile(file, res);
   } catch {
     sendJson(res, 404, { error: "Not found" });
   }
@@ -655,7 +670,7 @@ function sendModel(req, res) {
     if (err) return sendJson(res, 404, { error: "No model uploaded." });
     res.writeHead(200, securityHeaders({ "Content-Type": "model/gltf-binary", "Content-Length": stat.size }));
     if (req.method === "HEAD") return res.end();
-    fs.createReadStream(robot.modelFile).pipe(res);
+    pipeFile(robot.modelFile, res);
   });
 }
 
@@ -682,7 +697,7 @@ function sendBackground(req, res) {
     if (err) return sendJson(res, 404, { error: "No picture uploaded." });
     res.writeHead(200, securityHeaders({ "Content-Type": info.mime, "Content-Length": stat.size }));
     if (req.method === "HEAD") return res.end();
-    fs.createReadStream(file).pipe(res);
+    pipeFile(file, res);
   });
 }
 
@@ -753,18 +768,58 @@ function broadcast(type, data, { title, body, action } = {}) {
 }
 
 life.onReminder((r) => {
-  broadcast("reminder", r, { title: r.text, body: say("Friends reminder"), action: { type: "reminder", id: r.id } });
-  notifications.dispatch("reminder", { title: say("Friends reminder"), body: r.text, action: { type: "reminder", id: r.id }, urgent: true });
-  if (settings.get().telegram.notifyReminders) telegram.sendAlert(say("Reminder: {text}", { text: r.text }));
+  push("reminder", r);
+  const s = settings.get();
+  notifications.dispatch(
+    "reminder",
+    {
+      title: say("Friends reminder"),
+      body: r.text,
+      action: { type: "reminder", id: r.id },
+      data: { telegramText: say("Reminder: {text}", { text: r.text }) },
+      urgent: true,
+    },
+    {
+      channelOverrides: {
+        ...(s.life.notify ? {} : { desktop: false }),
+        ...(s.telegram.notifyReminders === false ? { telegram: false } : {}),
+        ...(s.reddit?.notifyReminders === false ? { reddit: false } : {}),
+      },
+    }
+  );
 });
 life.onFocusComplete((f) => {
-  broadcast("focus_complete", f, { title: say("Focus complete"), body: say("Completed focus session on {task}", { task: f.task }), action: { type: "focus" } });
-  notifications.dispatch("focus_complete", { title: say("Focus complete"), body: say("Completed focus session on {task}", { task: f.task }), action: { type: "focus" } });
-  if (settings.get().telegram.notifyFocus) telegram.sendAlert(say("Focus complete! You finished your session on: {task}", { task: f.task }));
+  push("focus_complete", f);
+  const s = settings.get();
+  notifications.dispatch(
+    "focus_complete",
+    {
+      title: say("Focus complete"),
+      body: say("Completed focus session on {task}", { task: f.task }),
+      action: { type: "focus" },
+      data: { telegramText: say("Focus complete! You finished your session on: {task}", { task: f.task }) },
+    },
+    {
+      channelOverrides: {
+        ...(s.life.notify ? {} : { desktop: false }),
+        ...(s.telegram.notifyFocus === false ? { telegram: false } : {}),
+      },
+    }
+  );
 });
 const briefingReady = (made) => {
-  broadcast("briefing", made, { title: say("Your briefing is ready"), body: made.title, action: { type: "open-chat", id: made.chatId } });
-  notifications.dispatch("briefing", { title: say("Your briefing is ready"), body: made.title, action: { type: "open-chat", id: made.chatId } });
+  push("briefing", made);
+  const s = settings.get();
+  notifications.dispatch(
+    "briefing",
+    { title: say("Your briefing is ready"), body: made.title, action: { type: "open-chat", id: made.chatId } },
+    {
+      channelOverrides: {
+        ...(s.life.notify ? {} : { desktop: false }),
+        ...(s.reddit?.notifyBriefing === false ? { reddit: false } : {}),
+      },
+    }
+  );
 };
 
 // The desktop app (electron/main.js) shows notifications itself
@@ -787,6 +842,10 @@ backup.beforeSnapshot(() => whiteboard.flush());
 backup.onRestore(() => {
   settings.reload();
   brains.reload();
+  try {
+    require("./missions/store").reload();
+    missions.automations.reload?.();
+  } catch {}
   // Boards are kept in memory while they are being worked on: start again from the files, and tell the open pages
   whiteboard.reset();
   try {
@@ -1042,15 +1101,19 @@ const routes = [
     const watchers = r.watchers || [];
     const newWatcher = {
       id: b.id || `w_${Date.now().toString(36)}`,
-      name: b.name || b.subreddit || "Watcher",
+      name: b.name || b.subreddit || b.query || "Watcher",
       subreddit: b.subreddit || "",
       query: b.query || "",
       keywords: Array.isArray(b.keywords) ? b.keywords : (b.keywords || "").split(",").map((k) => k.trim()).filter(Boolean),
+      scoreThreshold: Math.max(0, Number(b.scoreThreshold) || 0),
+      flair: String(b.flair || "").trim(),
+      minAgeMinutes: Math.max(0, Number(b.minAgeMinutes) || 0),
       enabled: b.enabled !== false,
     };
     const updated = [...watchers.filter((w) => w.id !== newWatcher.id), newWatcher];
-    settings.set({ ...s, reddit: { ...r, watchers: updated } });
-    return { ok: true, watcher: newWatcher };
+    const saved = settings.set({ ...s, reddit: { ...r, watchers: updated } });
+    const persisted = saved.reddit?.watchers?.find((w) => w.id === newWatcher.id) || newWatcher;
+    return { ok: true, watcher: persisted };
   }],
   ["DELETE", /^\/api\/reddit\/watchers\/([\w-]+)$/, (req, id) => {
     const s = settings.get();
@@ -1173,12 +1236,12 @@ const routes = [
   ["DELETE", /^\/api\/automations\/([\w-]+)$/, (req, id) => missions.automations.remove(id)],
 
   // Local Markdown Notes Vault (Obsidian/Logseq compatible)
-  ["GET", /^\/api\/notes-vault$/, (req, id, url) => localNotes.listNotes({ limit: Number(url.searchParams.get("limit")) || 50 })],
-  ["GET", /^\/api\/notes-vault\/search$/, (req, id, url) => localNotes.searchNotes(url.searchParams.get("q") || "")],
-  ["GET", /^\/api\/notes-vault\/note$/, (req, id, url) => localNotes.readNote(url.searchParams.get("title") || "")],
-  ["POST", /^\/api\/notes-vault\/note$/, async (req) => { const b = await readJson(req); return localNotes.writeNote(b.title, b.content, { tags: b.tags }); }],
-  ["POST", /^\/api\/notes-vault\/append$/, async (req) => { const b = await readJson(req); return localNotes.appendToNote(b.title, b.text); }],
-  ["DELETE", /^\/api\/notes-vault\/note$/, (req, id, url) => localNotes.deleteNote(url.searchParams.get("title") || "")],
+  ["GET", /^\/api\/notes-vault$/, (req, id, url) => localNotes.listNotes({ ...settings.get(), limit: Number(url.searchParams.get("limit")) || 50 })],
+  ["GET", /^\/api\/notes-vault\/search$/, (req, id, url) => localNotes.searchNotes(settings.get(), url.searchParams.get("q") || "")],
+  ["GET", /^\/api\/notes-vault\/note$/, (req, id, url) => localNotes.readNote(settings.get(), url.searchParams.get("title") || "")],
+  ["POST", /^\/api\/notes-vault\/note$/, async (req) => { const b = await readJson(req); return localNotes.writeNote(settings.get(), b.title, b.content, { tags: b.tags }); }],
+  ["POST", /^\/api\/notes-vault\/append$/, async (req) => { const b = await readJson(req); return localNotes.appendToNote(settings.get(), b.title, b.text); }],
+  ["DELETE", /^\/api\/notes-vault\/note$/, (req, id, url) => localNotes.deleteNote(settings.get(), url.searchParams.get("title") || "")],
 
   // Staying signed in to Google (google.js)
   ["GET", /^\/api\/google\/status$/, () => (settings.get().privacy.localOnly ? { private: true } : google.status())],
@@ -1201,7 +1264,7 @@ const routes = [
   ["POST", /^\/api\/updates\/check$/, () => updates.check({ force: true })],
   ["GET", /^\/api\/backups$/, () => ({ dir: backup.dir, backups: backup.list() })],
   ["POST", /^\/api\/backups$/, () => backup.create("manual", { keep: settings.get().backup.keep })],
-  ["POST", /^\/api\/backups\/import$/, async (req, id, url) => backup.restore(await readBody(req, 1024 * 1024 * 1024), { mode: restoreMode(url) })],
+  ["POST", /^\/api\/backups\/import$/, async (req, id, url) => backup.restore(await readBody(req, 256 * 1024 * 1024), { mode: restoreMode(url) })],
   ["POST", /^\/api\/backups\/([\w.-]+)\/restore$/, (req, name, url) => backup.restoreSaved(name, { mode: restoreMode(url) })],
   ["DELETE", /^\/api\/backups\/([\w.-]+)$/, (req, name) => backup.remove(name)],
 
@@ -1292,7 +1355,7 @@ async function handle(req, res) {
     if (!asset) return sendJson(res, 404, { error: "Not found" });
     res.writeHead(200, securityHeaders({ "Content-Type": asset.mime, "Cache-Control": "private, max-age=31536000, immutable", "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'" }));
     if (req.method === "HEAD") return res.end();
-    return fs.createReadStream(asset.file).pipe(res);
+    return pipeFile(asset.file, res);
   }
   const boardUpload = pathname.match(/^\/api\/whiteboards\/([\w-]+)\/assets$/);
   if (boardUpload && req.method === "POST") {
@@ -1447,7 +1510,7 @@ function start(port = PORT, host = HOST, opts = {}) {
   redditCompanion.setHandlers({
     chat: (text, opts) => companion.reply(text, { ...opts, googleToken }),
     missions: {
-      start: (goal, opts) => missions.start(goal, opts),
+      start: (goal, opts) => missions.create(goal, opts),
       stopAll: () => missions.stopAll?.(),
     },
   });
@@ -1463,14 +1526,14 @@ function start(port = PORT, host = HOST, opts = {}) {
   });
   notifications.registerChannel("inapp", {
     send: async (item) => {
-      broadcast("notification", item, { title: item.title, body: item.body, action: item.action });
+      push("notification", item);
       return { ok: true };
     },
   });
   notifications.registerChannel("telegram", {
     send: async (item) => {
       if (telegram.ready()) {
-        await telegram.sendAlert(`${item.title}\n${item.body}`);
+        await telegram.sendAlert(item.data?.telegramText || `${item.title}\n${item.body}`);
         return { ok: true };
       }
       return { ok: false, reason: "Telegram not ready" };
@@ -1485,6 +1548,7 @@ function start(port = PORT, host = HOST, opts = {}) {
       return { ok: false, reason: "Reddit companion not ready" };
     },
   });
+  notifications.init();
 
   // Reddit Watchers daemon
   redditWatcher.start(15);
@@ -1492,15 +1556,18 @@ function start(port = PORT, host = HOST, opts = {}) {
   // The mission engine: it carries on after a restart, and runs its schedules and watches
   missions.init({
     push,
-    notify: ({ title, body, action }) => {
-      notifications.dispatch("watch_alert", { title, body, action });
-      if (nativeNotify) nativeNotify({ title, body, action });
-      else if (!eventClients.size && process.platform === "linux") execFile("notify-send", ["--app-name=Friends", "-i", "friends", "--", title, body], () => {});
+    notify: ({ event = "watch_alert", title, body, action }) => {
+      notifications.dispatch(event, { title, body, action }, {
+        channelOverrides: {
+          telegram: false, // missions send their own rich interactive Telegram messages via telegram.onMissionEvent
+          ...(settings.get().reddit?.notifyMissions === false ? { reddit: false } : {}),
+        },
+      });
     },
     telegram: { send: (text) => telegram.sendAlert(text), ready: () => telegram.ready(), event: (e) => telegram.onMissionEvent(e), alert: (text) => telegram.sendAlert(text) },
     googleToken,
   });
-  process.once("exit", () => (mcp.stopAll(), telegram.stop(), redditWatcher.stop(), redditCompanion.stop()));
+  process.once("exit", () => (mcp.stopAll(), telegram.stop(), redditWatcher.stop(), redditCompanion.stop(), notifications.stopDigestScheduler()));
   const connections = new Set();
   let isShuttingDown = false;
 
@@ -1562,6 +1629,7 @@ function start(port = PORT, host = HOST, opts = {}) {
     telegram.stop();
     redditCompanion.stop();
     redditWatcher.stop();
+    notifications.stopDigestScheduler();
 
     server.close(() => {
       logger.info("Closed HTTP server. Exiting process.");

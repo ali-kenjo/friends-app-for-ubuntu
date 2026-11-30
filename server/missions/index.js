@@ -8,7 +8,16 @@ const templates = require("./templates");
 const models = require("../models");
 const settingsModule = require("../settings");
 
-// fns: { push(type, data) (to the page), notify({ title, body, action }) (desktop), telegram: { send(text, options), ready() },
+const EVENT_NOTIFICATION_TYPES = {
+  "plan-ready": "mission_plan",
+  questions: "mission_question",
+  approval: "mission_approval",
+  done: "mission_done",
+  failed: "mission_trouble",
+  paused: "mission_trouble",
+};
+
+// fns: { push(type, data) (to the page), notify({ event, title, body, action }) (desktop), telegram: { send(text, options), ready() },
 //        googleToken() }
 function init(fns) {
   runner.setHooks({
@@ -20,7 +29,8 @@ function init(fns) {
     fns.push("mission", e);
     if (e.notify) {
       const cfg = settingsModule.get().missions?.notify || {};
-      if (cfg.desktop !== false) fns.notify({ title: e.notify.title, body: e.notify.body, action: { type: "mission", id: e.mission?.id } });
+      const event = EVENT_NOTIFICATION_TYPES[e.type] || "mission_progress";
+      if (cfg.desktop !== false) fns.notify({ event, title: e.notify.title, body: e.notify.body, action: { type: "mission", id: e.mission?.id } });
       if (cfg.telegram !== false) fns.telegram?.event?.(e);
     }
   });
@@ -29,7 +39,7 @@ function init(fns) {
     fire: runner.createFromPlan,
     alert: ({ title, body }) => {
       fns.push("alert", { title, body });
-      fns.notify({ title, body, action: { type: "missions" } });
+      fns.notify({ event: "watch_alert", title, body, action: { type: "missions" } });
       fns.telegram?.alert?.(`${title}\n${body}`);
     },
   });

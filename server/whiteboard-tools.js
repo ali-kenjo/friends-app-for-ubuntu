@@ -873,6 +873,18 @@ async function run(name, args = {}, ctx = {}) {
     case "whiteboard_run_script": {
       const commands = parser.parseWhiteboardCommands(String(args.script ?? ""));
       if (!commands.length) return { error: "I couldn't read any command in that script." };
+      const affected = [];
+      for (const c of commands) {
+        if (!c) continue;
+        if (c.action === "clear") affected.push(...pg.items);
+        else if (c.action === "erase_region") {
+          const hits = c.itemId
+            ? pg.items.filter((it) => it.id === c.itemId)
+            : pg.items.filter((it) => model.hitTestBox(it, c.x, c.y, c.x + c.width, c.y + c.height));
+          affected.push(...hits);
+        }
+      }
+      if (affected.length && !(await mayChange(ctx, affected, "delete"))) return declined(ctx);
       const out = runCommands(commands, doc, pg, ctx);
       if (!out.count) return { error: "Nothing to do in that script." };
       ctx.onActivity?.(`Drew ${out.count} thing${out.count === 1 ? "" : "s"} on the whiteboard`);

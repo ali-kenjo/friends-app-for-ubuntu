@@ -668,7 +668,18 @@ function sanitize(input) {
   m.limits.maxCloudCalls = Math.min(m.caps.maxCloudCalls, clamp(m.limits.maxCloudCalls, 0, 2000));
   m.maxConcurrent = Math.min(4, Math.max(0, Math.round(Number(m.maxConcurrent)) || 0));
   m.commandTimeoutSeconds = clamp(m.commandTimeoutSeconds, 5, 3600);
-  s.specialists.baseUrl = s.specialists.baseUrl.trim().replace(/\/+$/, "").slice(0, 200);
+  const cleanHttpUrl = (raw, fb = "", stripSlash = false) => {
+    const val = String(raw || "").trim().slice(0, 300);
+    if (!val) return fb;
+    try {
+      const u = new URL(val);
+      if ((u.protocol !== "http:" && u.protocol !== "https:") || u.username || u.password) return fb;
+      return stripSlash ? val.replace(/\/+$/, "") : val;
+    } catch {
+      return fb;
+    }
+  };
+  s.specialists.baseUrl = cleanHttpUrl(s.specialists.baseUrl, "", true).slice(0, 200);
   s.specialists.roles = specialistRoles.sanitize(s.specialists.roles);
   s.voice.style = VOICE.styles.includes(s.voice.style) ? s.voice.style : DEFAULTS.voice.style;
   s.voice.interruptSensitivity = VOICE.sensitivities.includes(s.voice.interruptSensitivity) ? s.voice.interruptSensitivity : DEFAULTS.voice.interruptSensitivity;
@@ -844,15 +855,27 @@ function sanitize(input) {
   red.notifyReminders = red.notifyReminders !== false;
   red.notifyMissions = red.notifyMissions !== false;
   red.notifyBriefing = Boolean(red.notifyBriefing);
-  red.watchers = Array.isArray(red.watchers) ? red.watchers.map((w) => ({
-    id: String(w.id || Date.now().toString(36)),
-    subreddit: String(w.subreddit || "").trim().replace(/^r\//, "").slice(0, 50),
-    query: String(w.query || "").trim().slice(0, 150),
-    scoreThreshold: Math.max(0, Number(w.scoreThreshold) || 0),
-    flair: String(w.flair || "").trim().slice(0, 50),
-    minAgeMinutes: Math.max(0, Number(w.minAgeMinutes) || 0),
-    enabled: w.enabled !== false,
-  })).filter((w) => w.subreddit).slice(0, 30) : [];
+  red.watchers = Array.isArray(red.watchers) ? red.watchers.map((w) => {
+    const subreddit = String(w.subreddit || "").trim().replace(/^\/?r\//, "").slice(0, 50);
+    const query = String(w.query || "").trim().slice(0, 150);
+    const rawKeywords = Array.isArray(w.keywords)
+      ? w.keywords
+      : typeof w.keywords === "string"
+        ? w.keywords.split(",")
+        : [];
+    const keywords = rawKeywords.map((k) => String(k || "").trim().slice(0, 80)).filter(Boolean).slice(0, 30);
+    return {
+      id: String(w.id || Date.now().toString(36)).slice(0, 64),
+      name: String(w.name || subreddit || query || "Watcher").trim().slice(0, 80),
+      subreddit,
+      query,
+      keywords,
+      scoreThreshold: Math.max(0, Number(w.scoreThreshold) || 0),
+      flair: String(w.flair || "").trim().slice(0, 50),
+      minAgeMinutes: Math.max(0, Number(w.minAgeMinutes) || 0),
+      enabled: w.enabled !== false,
+    };
+  }).filter((w) => w.subreddit || w.query).slice(0, 30) : [];
 
   // v1.0 sanitization
   s.aiVoice = { ...clone(DEFAULTS.aiVoice), ...(s.aiVoice && typeof s.aiVoice === "object" ? s.aiVoice : {}) };
@@ -865,11 +888,11 @@ function sanitize(input) {
   av.geminiVoice = typeof av.geminiVoice === "string" ? av.geminiVoice.trim().slice(0, 40) : "";
   av.openaiModel = String(av.openaiModel || DEFAULTS.aiVoice.openaiModel).trim().slice(0, 100);
   av.openaiVoice = String(av.openaiVoice || "alloy").trim().slice(0, 40);
-  av.localSttUrl = String(av.localSttUrl || DEFAULTS.aiVoice.localSttUrl).trim().slice(0, 300);
-  av.localLlmUrl = String(av.localLlmUrl || DEFAULTS.aiVoice.localLlmUrl).trim().slice(0, 300);
+  av.localSttUrl = cleanHttpUrl(av.localSttUrl, DEFAULTS.aiVoice.localSttUrl);
+  av.localLlmUrl = cleanHttpUrl(av.localLlmUrl, DEFAULTS.aiVoice.localLlmUrl);
   av.localLlmModel = String(av.localLlmModel || DEFAULTS.aiVoice.localLlmModel).trim().slice(0, 120);
   if (!["piper", "kokoro", "system"].includes(av.localTtsEngine)) av.localTtsEngine = "piper";
-  av.localTtsUrl = String(av.localTtsUrl || DEFAULTS.aiVoice.localTtsUrl).trim().slice(0, 300);
+  av.localTtsUrl = cleanHttpUrl(av.localTtsUrl, DEFAULTS.aiVoice.localTtsUrl);
   av.vadThreshold = Math.max(0.005, Math.min(0.4, Number(av.vadThreshold) || 0.035));
   av.systemPersona = String(av.systemPersona || "").slice(0, 4000);
   av.geminiKey = typeof av.geminiKey === "string" ? av.geminiKey.trim().slice(0, 300) : "";
@@ -983,8 +1006,8 @@ function storeRedditSecret(s) {
     } catch {}
     s.reddit.clientSecret = "";
   }
-  s.reddit.hasSecret = Boolean(keys.getSecret(REDDIT_SECRET_KEY));
-  s.reddit.hasRefreshToken = Boolean(keys.getSecret(REDDIT_REFRESH_TOKEN_KEY));
+  s.reddit.hasSecret = Boolean(keys.getSecret(REDDIT_SECRET_KEY) || keys.getSecret("connector-reddit-clientSecret"));
+  s.reddit.hasRefreshToken = Boolean(keys.getSecret(REDDIT_REFRESH_TOKEN_KEY) || keys.getSecret("connector-reddit-refreshToken"));
   return Boolean(secret);
 }
 

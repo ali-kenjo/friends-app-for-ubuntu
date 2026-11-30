@@ -16,36 +16,42 @@ class SandboxError extends Error {
 }
 
 let customBwrap = null; // For testing
+let checkCache = { bin: null, result: null };
 
 function getBwrapBin() {
   return customBwrap || process.env.FRIENDS_BWRAP_BIN || "bwrap";
 }
 
-// Probes system bubblewrap availability and user namespace support
+// Probes system bubblewrap availability and user namespace support (cached per binary)
 function check() {
   const bin = getBwrapBin();
+  if (checkCache.bin === bin && checkCache.result) return checkCache.result;
+  const cacheAndReturn = (res) => {
+    checkCache = { bin, result: res };
+    return res;
+  };
   try {
-    const versionCheck = spawnSync(bin, ["--version"], { stdio: "pipe" });
+    const versionCheck = spawnSync(bin, ["--version"], { stdio: "pipe", timeout: 3000 });
     if (versionCheck.error) {
       if (versionCheck.error.code === "ENOENT") {
-        return {
+        return cacheAndReturn({
           ok: false,
           reason: "missing",
           message: "bubblewrap (bwrap) executable was not found.",
-        };
+        });
       }
-      return {
+      return cacheAndReturn({
         ok: false,
         reason: "failed",
         message: versionCheck.error.message,
-      };
+      });
     }
   } catch (err) {
-    return {
+    return cacheAndReturn({
       ok: false,
       reason: err.code === "ENOENT" ? "missing" : "failed",
       message: err.message,
-    };
+    });
   }
 
   // Probe user namespaces creation
@@ -84,29 +90,29 @@ function check() {
       : "true";
     probeArgs.push(trueBin);
 
-    const probe = spawnSync(bin, probeArgs, { stdio: "pipe" });
+    const probe = spawnSync(bin, probeArgs, { stdio: "pipe", timeout: 3000 });
 
     if (probe.status !== 0) {
       const stderr = probe.stderr?.toString().trim() || "";
-      return {
+      return cacheAndReturn({
         ok: false,
         reason: "userns",
         message: stderr || "Unprivileged user namespaces are disabled or restricted by AppArmor.",
-      };
+      });
     }
   } catch (err) {
-    return {
+    return cacheAndReturn({
       ok: false,
       reason: "userns",
       message: err.message,
-    };
+    });
   }
 
-  return { ok: true };
+  return cacheAndReturn({ ok: true });
 }
 
 // Builds the array of bwrap command arguments
-function buildBwrapArgs({ workdir, folders = [], allowNet = false, shareNet = false, permissions = {} }) {
+function buildBwrapArgs({ workdir, folders = [], allowNet = false, shareNet = false, permissions = {}, scope = null }) {
   const permitNet = Boolean(allowNet || shareNet);
   const args = [
     "--die-with-parent",
@@ -161,10 +167,22 @@ function buildBwrapArgs({ workdir, folders = [], allowNet = false, shareNet = fa
     args.push("--ro-bind-try", f, f);
   }
 
-  // Node prefix bind: if Node.js is outside /usr (e.g. nvm in home directory)
+  const realHome = (() => {
+    try {
+      return fs.realpathSync(os.homedir());
+    } catch {
+      return os.homedir();
+    }
+  })();
+
+  // Node prefix bind: if Node.js is outside /usr (e.g. nvm in home directory), never bind home root itself
   if (process.execPath && !process.execPath.startsWith("/usr")) {
     const nodePrefix = path.resolve(process.execPath, "../..");
-    args.push("--ro-bind", nodePrefix, nodePrefix);
+    if (nodePrefix !== "/" && nodePrefix !== realHome && nodePrefix !== path.join(realHome, ".local")) {
+      args.push("--ro-bind", nodePrefix, nodePrefix);
+    } else if (fs.existsSync(path.dirname(process.execPath))) {
+      args.push("--ro-bind", path.dirname(process.execPath), path.dirname(process.execPath));
+    }
   }
 
   // Mission workdir: full read-write access
@@ -172,20 +190,40 @@ function buildBwrapArgs({ workdir, folders = [], allowNet = false, shareNet = fa
   args.push("--bind", absWorkdir, absWorkdir);
   args.push("--chdir", absWorkdir);
 
-  // Allowed folders from permissions
-  const realHome = os.homedir();
-  const friendsData = process.env.FRIENDS_DATA_DIR || path.join(realHome, ".config", "friends");
+  // Allowed folders from permissions (never mount home root, Friends data, or credential stores)
+  const friendsData = path.resolve(process.env.FRIENDS_DATA_DIR || path.join(realHome, ".config", "friends"));
+  const sensitiveDirs = [
+    friendsData,
+    path.join(realHome, ".config", "friends-app-for-ubuntu"),
+    path.join(realHome, ".ssh"),
+    path.join(realHome, ".gnupg"),
+    path.join(realHome, ".aws"),
+    path.join(realHome, ".local", "share", "keyrings"),
+  ];
+  const isSensitive = (p) =>
+    p === "/" ||
+    p === realHome ||
+    sensitiveDirs.some((s) => p === s || p.startsWith(s + path.sep) || s.startsWith(p + path.sep));
 
   const canWrite = Boolean(permissions.files?.create || permissions.files?.edit);
+  const expandHome = (p) => (p === "~" ? realHome : String(p).startsWith("~/") ? path.join(realHome, String(p).slice(2)) : String(p));
+  const scopeAllowsWrite = (realFolder) => {
+    if (!Array.isArray(scope)) return true;
+    return scope.some((d) => {
+      if ((d.type !== "file_write" && d.type !== "file_delete") || !d.path) return false;
+      const dp = path.resolve(expandHome(d.path));
+      return dp === realFolder || dp.startsWith(realFolder + path.sep) || realFolder.startsWith(dp + path.sep);
+    });
+  };
+
   for (const folder of folders) {
     try {
-      const real = fs.realpathSync(folder);
-      // Strictly prevent mounting the user's home root or ~/.config/friends
-      if (real === realHome || real === friendsData || real.startsWith(friendsData + path.sep)) {
+      const real = fs.realpathSync(expandHome(folder));
+      if (isSensitive(real)) {
         logger.warn(`Skipping mounting sensitive folder in sandbox: ${real}`);
         continue;
       }
-      args.push(canWrite ? "--bind" : "--ro-bind", real, real);
+      args.push(canWrite && scopeAllowsWrite(real) ? "--bind" : "--ro-bind", real, real);
     } catch {}
   }
 
@@ -223,6 +261,7 @@ async function run({
   allowNet = false,
   shareNet = false,
   permissions = {},
+  scope = null,
   gitIdentity = {},
   timeout = 120000,
   timeoutMs,
@@ -246,7 +285,7 @@ async function run({
     );
   }
 
-  const bwrapArgs = buildBwrapArgs({ workdir, folders, allowNet: allowNetwork, permissions });
+  const bwrapArgs = buildBwrapArgs({ workdir, folders, allowNet: allowNetwork, permissions, scope });
   // Add command to run: bash -c <command>
   bwrapArgs.push("bash", "-c", command);
 
@@ -343,6 +382,12 @@ module.exports = {
   buildEnv,
   run,
   SandboxError,
-  setBwrapBinForTesting: (bin) => (customBwrap = bin),
-  setCustomBwrap: (bin) => (customBwrap = bin),
+  setBwrapBinForTesting: (bin) => {
+    customBwrap = bin;
+    checkCache = { bin: null, result: null };
+  },
+  setCustomBwrap: (bin) => {
+    customBwrap = bin;
+    checkCache = { bin: null, result: null };
+  },
 };

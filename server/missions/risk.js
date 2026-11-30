@@ -122,7 +122,7 @@ const INSTALLERS = [
 function pathWords(command) {
   return String(command)
     .split(/[\s=;&|<>()`"']+/)
-    .filter((w) => /^(~|\/|\.\.\/|\$HOME)/.test(w) || w === "..");
+    .filter((w) => /^(~|\/|\.\.\/|\$HOME|\$\{HOME\})/.test(w) || w === ".." || /(^|\/)\.\.(\/|$)/.test(w));
 }
 
 function safeRealpath(p) {
@@ -154,8 +154,8 @@ function classifyCommand(command, { workdir, folders = [] } = {}) {
   // Check symbolic link creation pointing outside allowed roots
   if (/\bln\s+(-[a-zA-Z]*s[a-zA-Z]*|--symbolic)\b/.test(text)) {
     const lnArgs = text.split(/\s+/).filter((w) => w && !w.startsWith("-") && w !== "ln");
-    if (lnArgs.length > 0) {
-      const target = lnArgs[0].replace(/^\$\{?HOME\}?/, base || home).replace(/^~(?=\/|$)/, base || home);
+    for (const rawArg of lnArgs) {
+      const target = rawArg.replace(/^\$\{?HOME\}?/, base || home).replace(/^~(?=\/|$)/, base || home);
       const resTarget = path.isAbsolute(target) ? path.resolve(target) : (base ? path.resolve(base, target) : path.resolve(target));
       const realTarget = safeRealpath(resTarget);
       if (!safeRoots.some((r) => inside(realTarget, r))) {
@@ -165,9 +165,10 @@ function classifyCommand(command, { workdir, folders = [] } = {}) {
   }
 
   for (const word of pathWords(text)) {
-    if (word === ".." || word.startsWith("../")) {
+    if (word === ".." || /(^|\/)\.\.(\/|$)/.test(word)) {
       if (!base) return { always: true, reason: "it reaches outside the project folder" };
-      const resolved = path.resolve(base, word);
+      const expandedWord = word.replace(/^\$\{?HOME\}?/, base || home).replace(/^~(?=\/|$)/, base || home);
+      const resolved = path.isAbsolute(expandedWord) ? path.resolve(expandedWord) : path.resolve(base, expandedWord);
       const realResolved = safeRealpath(resolved);
       if (!safeRoots.some((r) => inside(realResolved, r))) return { always: true, reason: "it reaches outside the project folder" };
       continue;
@@ -189,15 +190,20 @@ function classifyCommand(command, { workdir, folders = [] } = {}) {
   return {};
 }
 
-// "npm test", "node *", "git *": a listed command ending in * covers any arguments
+// "npm test", "node *", "git *": a listed command ending in * covers simple arguments, never shell chaining/redirection
 function commandMatches(listed, command) {
+  if (/[\r\n]/.test(String(command ?? ""))) return false;
   const want = normalizeText(listed);
   const got = normalizeText(command);
   if (!want) return false;
   if (want === got) return true;
   if (want.endsWith(" *")) {
     const head = want.slice(0, -2);
-    return got === head || got.startsWith(head + " ");
+    if (got !== head && !got.startsWith(head + " ")) return false;
+    const tail = got.slice(head.length).trim();
+    // Wildcard arguments may not chain commands, redirect files, or run subshells
+    if (/[;&|`<>]|\$\(/.test(tail)) return false;
+    return true;
   }
   if (want === "*") return false; // a bare * would cover everything: never
   return false;

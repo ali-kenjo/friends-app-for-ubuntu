@@ -86,7 +86,7 @@ function getOptionalKey(id) {
   return key || loadFileSecrets()[String(id)] || "";
 }
 
-function getKey(id) {
+function getKey(id, { provider = "gemini" } = {}) {
   let key = null;
 
   // 1. Check system keyring
@@ -102,8 +102,8 @@ function getKey(id) {
     key = secrets[String(id)] || null;
   }
 
-  // 3. Check environment variable fallback
-  if (!key && process.env.GEMINI_API_KEY) {
+  // 3. Check environment variable fallback (strictly for Gemini only — never send GEMINI_API_KEY to other cloud providers)
+  if (!key && provider === "gemini" && process.env.GEMINI_API_KEY) {
     key = process.env.GEMINI_API_KEY;
   }
 

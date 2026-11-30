@@ -199,11 +199,13 @@ function familyTemplate(family, { system = "", tools = [] } = {}) {
 function sanitize(list) {
   const out = [];
   const seen = new Set();
+  let customCount = 0;
   for (const r of Array.isArray(list) ? list : []) {
     const id = clip(r?.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, "-");
     if (!id || seen.has(id) || id === "manager") continue;
-    if (!BUILTIN.has(id) && seen.size >= BUILTIN.size + MAX_CUSTOM) continue;
+    if (!BUILTIN.has(id) && customCount >= MAX_CUSTOM) continue;
     seen.add(id);
+    if (!BUILTIN.has(id)) customCount++;
     const entry = { id, model: clip(r.model, 200), fallback: clip(r.fallback, 200), system: clip(r.system, 4000), enabled: r.enabled !== false };
     if (Array.isArray(r.tools)) entry.tools = r.tools.map((t) => clip(t, 60)).filter(Boolean).slice(0, 80);
     const ctx = Math.round(Number(r.contextSize));

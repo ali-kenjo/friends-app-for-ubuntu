@@ -264,22 +264,25 @@ async function pull(model, onProgress, signal) {
   if (!res.ok) throw new Error(`Ollama couldn't pull ${model} (${res.status}). Is the name right?`);
   const decoder = new TextDecoder();
   let buffer = "";
+  const handleLine = (line) => {
+    if (!line.trim()) return;
+    let p;
+    try {
+      p = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (p.error) throw new Error(p.error);
+    onProgress({ status: p.status, completed: p.completed || 0, total: p.total || 0, percent: p.total ? Math.round((p.completed / p.total) * 100) : null });
+  };
   for await (const bytes of res.body) {
     buffer += decoder.decode(bytes, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop();
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      let p;
-      try {
-        p = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      if (p.error) throw new Error(p.error);
-      onProgress({ status: p.status, completed: p.completed || 0, total: p.total || 0, percent: p.total ? Math.round((p.completed / p.total) * 100) : null });
-    }
+    for (const line of lines) handleLine(line);
   }
+  buffer += decoder.decode();
+  if (buffer) handleLine(buffer);
 }
 
 module.exports = { overview, saveRole, removeRole, addRole, reset, test, benchmark, deleteModel, pull, BASE_ROLES };

@@ -448,7 +448,7 @@ function missionSection() {
 
 // What the AI says first when voice mode opens (Settings → Characters → Companion → greeting).
 // An app note, not something you said; it's never saved as yours.
-function greeting(settings, { chatId = null, onAir = false } = {}) {
+function greeting(settings, { chatId = null, onAir = false, withhold = false } = {}) {
   const user = userName(settings);
   const me = characters.active(settings).name;
   const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -460,7 +460,7 @@ function greeting(settings, { chatId = null, onAir = false } = {}) {
   } else {
     parts.push(`Say hello to ${user}.`);
     const c = settings.companion || {};
-    if (c.greeting !== false && c.recall !== false) {
+    if (!withhold && c.greeting !== false && c.recall !== false) {
       const last = episodes.recent(1)[0];
       const open = c.followUps === false ? [] : episodes.followUps();
       if (open.length) parts.push(`If it feels natural, ask about this, the way a friend remembers (never mention notes or follow-ups): ${open.at(-1).text}`);

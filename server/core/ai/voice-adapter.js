@@ -64,11 +64,13 @@ class VoiceProviderAdapter extends EventEmitter {
 
 /** Probe localhost ports for local OpenAI-compatible / Ollama / Whisper servers. */
 async function detectLocalEndpoints() {
+  const voicePort = Number(process.env.FRIENDS_VOICE_PORT) || 8178;
   const probes = [
     { id: "ollama", name: "Ollama", url: "http://127.0.0.1:11434/api/tags", endpoint: "http://127.0.0.1:11434/v1/chat/completions" },
     { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1/models", endpoint: "http://127.0.0.1:1234/v1/chat/completions" },
     { id: "vllm", name: "vLLM", url: "http://127.0.0.1:8000/v1/models", endpoint: "http://127.0.0.1:8000/v1/chat/completions" },
     { id: "localai", name: "LocalAI", url: "http://127.0.0.1:8080/v1/models", endpoint: "http://127.0.0.1:8080/v1/chat/completions" },
+    { id: "friends_voice", name: "Friends Local Voice (Whisper/Piper)", url: `http://127.0.0.1:${voicePort}/health`, endpoint: `http://127.0.0.1:${voicePort}/v1` },
     { id: "local_voice", name: "Local Whisper/TTS", url: "http://127.0.0.1:18492/health", endpoint: "http://127.0.0.1:18492" },
   ];
   const found = [];
@@ -114,8 +116,11 @@ function createAdapter(providerId, options = {}) {
     const LocalPipelineAdapter = require("./adapters/local-pipeline-adapter");
     return new LocalPipelineAdapter(options);
   }
-  const GeminiLiveAdapter = require("./adapters/gemini-live-adapter");
-  return new GeminiLiveAdapter(options);
+  if (id === "gemini-live") {
+    const GeminiLiveAdapter = require("./adapters/gemini-live-adapter");
+    return new GeminiLiveAdapter(options);
+  }
+  throw new Error(`Unsupported voice provider: ${id}`);
 }
 
 const PROVIDER_CATALOG = [

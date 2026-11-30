@@ -5,8 +5,8 @@
 //   Local TTS (Piper / Kokoro / system fallback).
 const { VoiceProviderAdapter, detectLocalEndpoints } = require("../voice-adapter");
 const roomContext = require("../room-context");
-const local = require("../../../local");
-const { execFile } = require("child_process");
+const openai = require("../../../openai");
+const voice = require("../../../voice");
 
 function computeRms(pcmBuffer) {
   if (!pcmBuffer || pcmBuffer.length < 2) return 0;
@@ -37,35 +37,37 @@ function pcmToWav(pcmBuffer, sampleRate = 16000) {
   return Buffer.concat([header, pcmBuffer]);
 }
 
-function toOpenAIChatTools(tools = []) {
-  return tools.map((t) => ({
-    type: "function",
-    function: {
-      name: t.name,
-      description: t.description || "",
-      parameters: {
-        type: "object",
-        properties: Object.fromEntries(
-          Object.entries(t.parameters?.properties || {}).map(([k, v]) => [
-            k,
-            { ...v, type: String(v.type || "string").toLowerCase() },
-          ])
-        ),
-        ...(Array.isArray(t.parameters?.required) ? { required: t.parameters.required } : {}),
-      },
-    },
-  }));
+function parseWav(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 44 || buf.subarray(0, 4).toString("ascii") !== "RIFF" || buf.subarray(8, 12).toString("ascii") !== "WAVE") {
+    return { pcm: buf, sampleRate: 22050 };
+  }
+  let sampleRate = 22050;
+  let offset = 12;
+  while (offset + 8 <= buf.length) {
+    const id = buf.subarray(offset, offset + 4).toString("ascii");
+    const size = buf.readUInt32LE(offset + 4);
+    if (id === "fmt " && offset + 16 <= buf.length) {
+      sampleRate = buf.readUInt32LE(offset + 12) || 22050;
+    } else if (id === "data") {
+      const start = offset + 8;
+      const end = size > 0 && start + size <= buf.length ? start + size : buf.length;
+      return { pcm: buf.subarray(start, end), sampleRate };
+    }
+    if (size < 0) break;
+    offset += 8 + size + (size % 2);
+  }
+  return { pcm: buf.subarray(44), sampleRate };
 }
 
 class LocalPipelineAdapter extends VoiceProviderAdapter {
   constructor(options = {}) {
     super("local-pipeline", options);
     const av = options.settings?.aiVoice || {};
-    this.sttUrl = options.sttUrl || av.localSttUrl || "http://127.0.0.1:18492/transcribe";
+    this.sttUrl = options.sttUrl || av.localSttUrl || "http://127.0.0.1:18492/v1/audio/transcriptions";
     this.llmUrl = options.llmUrl || av.localLlmUrl || "http://127.0.0.1:11434/v1/chat/completions";
     this.llmModel = options.model || av.localLlmModel || "llama3.2";
     this.ttsEngine = options.ttsEngine || av.localTtsEngine || "piper";
-    this.ttsUrl = options.ttsUrl || av.localTtsUrl || "http://127.0.0.1:18492/speak";
+    this.ttsUrl = options.ttsUrl || av.localTtsUrl || "http://127.0.0.1:18492/v1/audio/speech";
     this.vadThreshold = Number(options.vadThreshold || av.vadThreshold || 0.035);
     this.systemPrompt = options.systemPrompt || "";
     this.tools = Array.isArray(options.tools) ? options.tools : [];
@@ -76,11 +78,12 @@ class LocalPipelineAdapter extends VoiceProviderAdapter {
     this.abortCtrl = null;
     this.history = [];
     this.latestRoomCtx = roomContext.get();
+    this.sampleRate = 22050;
+    this.pendingTools = null;
   }
 
   async start() {
     await super.start();
-    // Auto-detect Ollama/LM Studio/vLLM/LocalAI when default localhost URL is configured
     try {
       const detected = await detectLocalEndpoints();
       const firstLlm = detected.find((d) => ["ollama", "lmstudio", "vllm", "localai"].includes(d.id));
@@ -89,7 +92,7 @@ class LocalPipelineAdapter extends VoiceProviderAdapter {
         if (firstLlm.models?.length && !this.llmModel) this.llmModel = firstLlm.models[0];
       }
     } catch {}
-    this.emit("audio_format", { rate: 22050 });
+    this.emit("audio_format", { rate: this.sampleRate });
     this.emit("ready", { provider: this.id, model: this.llmModel, endpoint: this.llmUrl });
   }
 
@@ -126,22 +129,33 @@ class LocalPipelineAdapter extends VoiceProviderAdapter {
     this.processVoiceUtterance(audio).catch((err) => this.emit("error", err));
   }
 
+  async transcribeWav(wavBuffer, endpoint) {
+    const form = new FormData();
+    form.append("file", new Blob([wavBuffer], { type: "audio/wav" }), "speech.wav");
+    form.append("model", "whisper");
+    form.append("response_format", "json");
+    const res = await fetch(endpoint, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return "";
+    const data = await res.json().catch(() => ({}));
+    return String(data.text || "").trim();
+  }
+
   async processVoiceUtterance(pcm16) {
     this.setInteractionStatus("IN_PROGRESS");
+    const wav = pcmToWav(pcm16, 16000);
     let text = "";
     try {
-      const res = await fetch(this.sttUrl, {
-        method: "POST",
-        headers: { "Content-Type": "audio/wav" },
-        body: pcmToWav(pcm16, 16000),
-        signal: AbortSignal.timeout(15000),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        text = String(data.text || "").trim();
-      }
-    } catch {
-      // Fallback gracefully if no local STT daemon is active
+      text = await this.transcribeWav(wav, this.sttUrl);
+    } catch {}
+    if (!text) {
+      try {
+        const ownBase = await voice.ensure();
+        if (ownBase) text = await this.transcribeWav(wav, `${ownBase}/audio/transcriptions`);
+      } catch {}
     }
     if (!text) {
       this.setInteractionStatus("IDLE");
@@ -158,74 +172,114 @@ class LocalPipelineAdapter extends VoiceProviderAdapter {
     await this.runLlmTurn(clean);
   }
 
+  trimHistory() {
+    while (this.history.length > 24) {
+      const nextUserIdx = this.history.findIndex((m, idx) => idx > 0 && m.role === "user");
+      if (nextUserIdx <= 0) break;
+      this.history = this.history.slice(nextUserIdx);
+    }
+  }
+
   async runLlmTurn(userText) {
     this.abortCtrl?.abort();
-    this.abortCtrl = new AbortController();
+    const ctrl = new AbortController();
+    this.abortCtrl = ctrl;
 
     this.history.push({ role: "user", content: userText });
-    if (this.history.length > 20) this.history = this.history.slice(-20);
+    this.trimHistory();
 
     const persona = this.options.settings?.aiVoice?.systemPersona
       ? `\n\n${this.options.settings.aiVoice.systemPersona}`
       : "";
     const systemMsg = {
       role: "system",
-      content: `${this.systemPrompt}${persona}\n\n${roomContext.formatPromptBlock(this.latestRoomCtx)}`.trim(),
+      content: `${this.systemPrompt}${persona}\n\n${roomContext.formatPromptBlock(this.latestRoomCtx, { settings: this.options.settings })}`.trim(),
     };
 
     try {
-      const payload = {
-        model: this.llmModel,
-        messages: [systemMsg, ...this.history],
-        ...(this.tools.length ? { tools: toOpenAIChatTools(this.tools), tool_choice: "auto" } : {}),
-        stream: false,
-      };
-      const res = await fetch(this.llmUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: this.abortCtrl.signal,
-      });
-      if (!res.ok) {
-        throw new Error(`Local LLM endpoint returned HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      const msg = data.choices?.[0]?.message || data.message || {};
-      const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-
-      if (calls.length) {
-        const parsedCalls = calls.map((c, idx) => {
-          let args = c.function?.arguments;
-          if (typeof args === "string") {
-            try {
-              args = JSON.parse(args);
-            } catch {
-              args = {};
-            }
-          }
-          return {
-            id: c.id || `local-${Date.now()}-${idx}`,
-            name: c.function?.name || c.name,
-            args: args || {},
-          };
+      for (let round = 0; round < 5 && !this.closed && !ctrl.signal.aborted; round++) {
+        const payload = {
+          model: this.llmModel,
+          messages: [systemMsg, ...this.history],
+          ...(this.tools.length ? { tools: openai.toTools(this.tools), tool_choice: "auto" } : {}),
+          stream: false,
+        };
+        const res = await fetch(this.llmUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal,
         });
-        this.emit("tool_calls", parsedCalls);
-      }
+        if (!res.ok) {
+          throw new Error(`Local LLM endpoint returned HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const msg = data.choices?.[0]?.message || data.message || {};
+        const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+        const replyText = openai.stripThinking(String(msg.content || ""));
 
-      const replyText = String(msg.content || "").trim();
-      if (replyText) {
-        this.history.push({ role: "assistant", content: replyText });
-        this.emit("transcript", { role: "model", text: replyText });
-        await this.speakText(replyText);
+        if (calls.length) {
+          const parsedCalls = calls.map((c, idx) => {
+            let args = c.function?.arguments;
+            if (typeof args === "string") {
+              try {
+                args = JSON.parse(args);
+              } catch {
+                args = {};
+              }
+            }
+            return {
+              id: c.id || `local-${Date.now()}-${round}-${idx}`,
+              name: c.function?.name || c.name,
+              args: args || {},
+            };
+          });
+          this.history.push({
+            role: "assistant",
+            content: replyText || null,
+            tool_calls: parsedCalls.map((c) => ({
+              id: c.id,
+              type: "function",
+              function: { name: c.name, arguments: JSON.stringify(c.args || {}) },
+            })),
+          });
+          if (replyText) {
+            this.emit("transcript", { role: "model", text: replyText });
+            await this.speakText(replyText);
+          }
+          await new Promise((resolve) => {
+            const expected = new Set(parsedCalls.map((c) => c.id));
+            const timer = setTimeout(resolve, 30000);
+            timer.unref?.();
+            this.pendingTools = {
+              expected,
+              done: () => {
+                clearTimeout(timer);
+                this.pendingTools = null;
+                resolve();
+              },
+            };
+            this.emit("tool_calls", parsedCalls);
+          });
+          continue;
+        }
+
+        if (replyText) {
+          this.history.push({ role: "assistant", content: replyText });
+          this.emit("transcript", { role: "model", text: replyText });
+          await this.speakText(replyText);
+        }
+        break;
       }
     } catch (err) {
       if (err.name !== "AbortError") {
-        // Offline resilience: try OpenAI compat local server list or emit crisp error
         this.emit("error", err);
       }
     } finally {
-      this.setInteractionStatus("IDLE");
-      this.emit("turn_complete");
+      if (this.abortCtrl === ctrl) {
+        this.setInteractionStatus("IDLE");
+        this.emit("turn_complete");
+      }
     }
   }
 
@@ -236,41 +290,60 @@ class LocalPipelineAdapter extends VoiceProviderAdapter {
       name,
       content: JSON.stringify(result),
     });
+    if (this.pendingTools) {
+      this.pendingTools.expected.delete(callId);
+      if (this.pendingTools.expected.size === 0) {
+        this.pendingTools.done();
+      }
+    }
+  }
+
+  emitWavBuffer(buf) {
+    const { pcm, sampleRate } = parseWav(buf);
+    if (sampleRate && sampleRate !== this.sampleRate) {
+      this.sampleRate = sampleRate;
+      this.emit("audio_format", { rate: sampleRate });
+    }
+    this.emit("audio", pcm);
   }
 
   async speakText(text) {
     if (!text || this.closed) return;
-    // Try configured local TTS HTTP endpoint (Piper / Kokoro / voice/server.py)
+    const signal = this.abortCtrl?.signal || AbortSignal.timeout(12000);
+    // Try configured local TTS HTTP endpoint first
     try {
       const res = await fetch(this.ttsUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, engine: this.ttsEngine }),
-        signal: this.abortCtrl?.signal || AbortSignal.timeout(12000),
+        body: JSON.stringify({ input: text, text, voice: "female", engine: this.ttsEngine }),
+        signal,
       });
       if (res.ok) {
-        const buf = Buffer.from(await res.arrayBuffer());
-        // Strip 44-byte WAV header when returning PCM16 bytes
-        const pcm = buf.length > 44 && buf.subarray(0, 4).toString("ascii") === "RIFF" ? buf.subarray(44) : buf;
-        this.emit("audio", pcm);
+        this.emitWavBuffer(Buffer.from(await res.arrayBuffer()));
         return;
       }
     } catch {}
 
-    // Fallback: try local piper or espeak-ng CLI silently if available on Ubuntu
+    // Fallback to Friends' built-in voice/server.py if installed
     try {
-      await new Promise((resolve) => {
-        execFile("which", ["piper"], (err) => {
-          void err;
-          resolve();
+      const ownBase = await voice.ensure();
+      if (ownBase) {
+        const res = await fetch(`${ownBase}/audio/speech`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ input: text, voice: "female" }),
+          signal,
         });
-      });
+        if (res.ok) {
+          this.emitWavBuffer(Buffer.from(await res.arrayBuffer()));
+        }
+      }
     } catch {}
-    void local;
   }
 
   interrupt() {
     this.abortCtrl?.abort();
+    if (this.pendingTools) this.pendingTools.done();
     this.speechChunks.length = 0;
     this.speaking = false;
     super.interrupt();

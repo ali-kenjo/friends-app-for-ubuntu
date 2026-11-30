@@ -10,23 +10,27 @@ const logger = require("./logger");
 
 const defaultVaultDir = path.join(dataDir, "notes-vault");
 
+function expandHome(s) {
+  if (s === "~") return os.homedir();
+  if (s.startsWith("~/")) return path.join(os.homedir(), s.slice(2));
+  return path.resolve(s);
+}
+
 function getVaultDir(ctx) {
   if (typeof ctx === "string" && ctx.trim()) {
-    const s = ctx.trim();
-    if (s === "~") return os.homedir();
-    if (s.startsWith("~/")) return path.join(os.homedir(), s.slice(2));
-    return path.resolve(s);
+    return expandHome(ctx.trim());
   }
   const custom =
     ctx?.localNotes?.folder?.trim() ||
+    ctx?.settings?.localNotes?.folder?.trim() ||
     ctx?.life?.notesDir?.trim() ||
     ctx?.vaultDir?.trim() ||
     ctx?.dir?.trim();
-  if (custom) {
-    if (custom === "~") return os.homedir();
-    if (custom.startsWith("~/")) return path.join(os.homedir(), custom.slice(2));
-    return path.resolve(custom);
-  }
+  if (custom) return expandHome(custom);
+  try {
+    const saved = require("./settings").get()?.localNotes?.folder?.trim();
+    if (saved) return expandHome(saved);
+  } catch {}
   return defaultVaultDir;
 }
 
@@ -39,8 +43,10 @@ function ensureVault(dir) {
 function slugify(title) {
   return String(title || "")
     .trim()
-    .replace(/[^\w\s-]/g, "")
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
     .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
     .slice(0, 80);
 }
 
@@ -52,13 +58,39 @@ function todayFileName() {
   return path.join("daily", `${yyyy}-${mm}-${dd}.md`);
 }
 
+function resolveExistingAncestor(p) {
+  let cur = path.resolve(p);
+  while (true) {
+    try {
+      return { real: fs.realpathSync(cur), rest: path.relative(cur, p) };
+    } catch {
+      const parent = path.dirname(cur);
+      if (parent === cur) return { real: cur, rest: "" };
+      cur = parent;
+    }
+  }
+}
+
 function resolvePath(dir, filename) {
-  let clean = String(filename || "").trim();
+  let clean = String(filename || "").trim().replace(/^[/\\]+/, "");
+  if (!clean || clean === ".md" || clean === "." || clean === "..") {
+    throw new Error("Note title or filename is required.");
+  }
   if (!clean.endsWith(".md")) clean += ".md";
-  const resolved = path.resolve(dir, clean);
   const normalizedDir = path.resolve(dir);
-  if (!resolved.startsWith(normalizedDir + path.sep) && resolved !== normalizedDir) {
+  const resolved = path.resolve(normalizedDir, clean);
+  if (!resolved.startsWith(normalizedDir + path.sep)) {
     throw new Error("Path traversal blocked: Note path outside notes vault.");
+  }
+  try {
+    const realVault = fs.realpathSync(normalizedDir);
+    const { real, rest } = resolveExistingAncestor(resolved);
+    const realTarget = rest ? path.resolve(real, rest) : real;
+    if (!realTarget.startsWith(realVault + path.sep)) {
+      throw new Error("Path traversal blocked: Symlink escapes notes vault.");
+    }
+  } catch (err) {
+    if (err.message.startsWith("Path traversal blocked")) throw err;
   }
   return resolved;
 }
@@ -105,6 +137,7 @@ async function listNotes(...args) {
   const dir = getVaultDir(vault);
   ensureVault(dir);
   const results = [];
+  const scanCap = Math.max(limit, 2000);
 
   async function walk(current, rel = "") {
     let entries = [];
@@ -114,7 +147,8 @@ async function listNotes(...args) {
       return;
     }
     for (const e of entries) {
-      if (results.length >= limit) return;
+      if (results.length >= scanCap) return;
+      if (e.isSymbolicLink()) continue;
       const full = path.join(current, e.name);
       const relPath = path.join(rel, e.name);
       if (e.isDirectory() && !e.name.startsWith(".")) {
@@ -138,7 +172,7 @@ async function listNotes(...args) {
   }
 
   await walk(dir);
-  return results.sort((a, b) => b.updatedAt - a.updatedAt);
+  return results.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, Math.max(1, limit));
 }
 
 async function readNote(...args) {
@@ -234,8 +268,8 @@ async function writeNote(...args) {
     header = `---\ntags: [${tagList.join(", ")}]\ndate: ${new Date().toISOString()}\n---\n\n`;
   }
 
-  await fsp.mkdir(path.dirname(file), { recursive: true });
-  await fsp.writeFile(file, header + body + "\n", { encoding: "utf8" });
+  await fsp.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  await fsp.writeFile(file, header + body + "\n", { encoding: "utf8", mode: 0o600 });
   logger.info(`Saved local note: ${relPath}`);
   return { path: relPath, title: extractTitle(file, body), ok: true };
 }
@@ -271,10 +305,15 @@ async function appendToNote(...args) {
   const stamp = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const addition = `\n- [${stamp}] ${String(text || "").trim()}\n`;
 
-  await fsp.mkdir(path.dirname(file), { recursive: true });
-  await fsp.appendFile(file, addition, { encoding: "utf8" });
+  await fsp.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  await fsp.appendFile(file, addition, { encoding: "utf8", mode: 0o600 });
+  let resolvedTitle = path.basename(file, ".md");
+  try {
+    const fullContent = await fsp.readFile(file, "utf8");
+    resolvedTitle = extractTitle(file, fullContent);
+  } catch {}
   logger.info(`Appended to local note: ${relPath}`);
-  return { path: relPath, ok: true };
+  return { path: relPath, title: resolvedTitle, ok: true };
 }
 
 async function searchNotes(...args) {

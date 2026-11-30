@@ -21,33 +21,46 @@ const lineFor = (m) => {
   return `${m.role === "user" ? "User" : "AI"}: ${[text, drafts].filter(Boolean).join(" ")}`;
 };
 
+const inflight = new Map();
+
 // Brings the summary up to date when enough messages have dropped out of the
 // window. Resolves with the summary (or null); failures leave the old one.
 async function update(chatId, { api = gemini, key, model, window = 20 }) {
-  const chat = chats.get(chatId);
-  const cut = chat.messages.length - window;
-  const from = chat.summary?.upTo || 0;
-  if (cut - from < STEP) return chat.summary || null;
+  if (inflight.has(chatId)) return inflight.get(chatId);
+  const run = (async () => {
+    const chat = chats.get(chatId);
+    const cut = chat.messages.length - window;
+    const from = chat.summary?.upTo || 0;
+    if (cut - from < STEP) return chat.summary || null;
 
-  const prompt = [
-    "Update the running summary of a conversation between a user and their AI companion.",
-    "Keep what matters later: who the user is, their goals and projects, decisions made, facts and preferences they shared, drafts written (titles and key lines), and open questions. Drop small talk.",
-    "Write it in the language(s) the conversation uses, as compact notes, at most 350 words. Reply with the summary only.",
-    "",
-    "Current summary:",
-    chat.summary?.text || "(none yet)",
-    "",
-    "Messages to add:",
-    ...chat.messages.slice(from, cut).map(lineFor),
-  ].join("\n");
-  const text = await api.generateText({ key, model, prompt });
-  if (!text) return chat.summary || null;
+    const prompt = [
+      "Update the running summary of a conversation between a user and their AI companion.",
+      "Keep what matters later: who the user is, their goals and projects, decisions made, facts and preferences they shared, drafts written (titles and key lines), and open questions. Drop small talk.",
+      "Write it in the language(s) the conversation uses, as compact notes, at most 350 words. Reply with the summary only.",
+      "",
+      "Current summary:",
+      chat.summary?.text || "(none yet)",
+      "",
+      "Messages to add:",
+      ...chat.messages.slice(from, cut).map(lineFor),
+    ].join("\n");
+    const text = await api.generateText({ key, model, prompt });
+    if (!text) return chat.summary || null;
 
-  // Read and write in one go, so messages saved meanwhile aren't lost
-  const latest = chats.get(chatId);
-  latest.summary = { text: text.slice(0, 4000), upTo: cut, at: Date.now() };
-  chats.save(latest, { touch: false });
-  return latest.summary;
+    // Read and write in one go, so messages saved meanwhile aren't lost
+    const latest = chats.get(chatId);
+    if (!latest.summary || cut > latest.summary.upTo) {
+      latest.summary = { text: text.slice(0, 4000), upTo: cut, at: Date.now() };
+      chats.save(latest, { touch: false });
+    }
+    return latest.summary;
+  })();
+  inflight.set(chatId, run);
+  try {
+    return await run;
+  } finally {
+    inflight.delete(chatId);
+  }
 }
 
 module.exports = { update, windowStart };

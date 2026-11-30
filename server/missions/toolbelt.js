@@ -112,6 +112,7 @@ function create(opts) {
       folders,
       allowNet: Boolean(hasInternet),
       permissions: settings.permissions,
+      scope: mission.scope,
       gitIdentity: opts.gitIdentity,
       timeout,
       signal,
@@ -153,8 +154,12 @@ function create(opts) {
     }
 
     const verdict = risk.covered(action, mission.scope, { workdir, folders });
-    // An action you allowed earlier in this mission, exactly as it is, isn't asked again (the commands that always ask included)
-    const granted = mission.scope.some((d) => d.grantedAt && d.type === action.type && d.summary === action.summary);
+    // An action you allowed earlier in this mission, matched on full command/fields (never on a truncated summary; ALWAYS_ASK commands still match only the exact command string)
+    const granted = mission.scope.some((d) => {
+      if (!d.grantedAt || d.type !== action.type) return false;
+      if (action.type === "command" || action.type === "install") return d.command === action.command;
+      return d.summary === action.summary;
+    });
     if (!verdict.ok && !granted) {
       const asking = opts.requestApproval({ action, why: verdict.why, step });
       // While you decide, other missions can use the model

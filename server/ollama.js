@@ -44,6 +44,7 @@ function create({ baseUrl, contextSize = 0, keepAlive = 0, numGpu = undefined, s
     else err = new LocalAiError(detail || say("Ollama returned an error ({status}).", { status: res.status }));
     err.status = res.status;
     err.detail = detail;
+    err.retryable = res.status === 429 || res.status >= 500;
     return err;
   }
 
@@ -53,8 +54,8 @@ function create({ baseUrl, contextSize = 0, keepAlive = 0, numGpu = undefined, s
       res = await fetch(`${base}${path}`, options);
     } catch (err) {
       if (err.name === "AbortError") throw err;
-      if (err.name === "TimeoutError") throw new LocalAiError(say("Ollama at {where} didn't answer in time.", { where }));
-      throw new LocalAiError(say("Couldn't reach Ollama at {where}. Is it running? (Start it with: ollama serve)", { where }));
+      if (err.name === "TimeoutError") throw Object.assign(new LocalAiError(say("Ollama at {where} didn't answer in time.", { where })), { retryable: true });
+      throw Object.assign(new LocalAiError(say("Couldn't reach Ollama at {where}. Is it running? (Start it with: ollama serve)", { where })), { retryable: true });
     }
     if (!res.ok) throw await toError(res, model);
     return res;
@@ -102,9 +103,9 @@ function create({ baseUrl, contextSize = 0, keepAlive = 0, numGpu = undefined, s
     await postChat(settingsFor({ model, messages: [{ role: "user", content: "Hi" }], stream: false }), undefined);
   }
 
-  async function generateText({ model, system, prompt, temperature = 0.3, signal, json = false }) {
+  async function generateText({ model, system, prompt, temperature = 0.3, maxTokens, topP, signal, json = false }) {
     const messages = toOllamaMessages([{ role: "user", parts: [{ text: prompt }] }], system);
-    const res = await postChat(settingsFor({ model, messages, stream: false, ...(json ? { format: "json" } : {}) }, temperature), signal);
+    const res = await postChat(settingsFor({ model, messages, stream: false, ...(json ? { format: "json" } : {}) }, temperature, { maxTokens, topP }), signal);
     const data = await res.json();
     return stripThinking(String(data.message?.content || ""));
   }

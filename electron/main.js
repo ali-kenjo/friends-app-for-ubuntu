@@ -232,7 +232,7 @@ function setUpTray() {
 
 // Settings → Characters → Daily life (or the tray menu) changed the desktop options
 function applyDesktop(s) {
-  desktop.setAutostart(s.desktop?.autostart === true, desktop.launchCommand({ execPath: process.execPath, appPath: app.getAppPath(), packaged: app.isPackaged }));
+  desktop.setAutostart(s.desktop?.autostart === true, desktop.launchCommand({ execPath: process.execPath, appImage: process.env.APPIMAGE, appPath: app.getAppPath(), packaged: app.isPackaged }));
   tray?.setContextMenu(trayMenu());
 }
 

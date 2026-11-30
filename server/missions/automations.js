@@ -25,6 +25,7 @@ let alert = () => {}; // the notification (desktop + Telegram), set by init()
 const seen = new Map(); // automation id → what its trigger saw last (files seen, whether the threshold was crossed)
 let snapshotCache = { at: 0, value: null };
 let killSwitch = false;
+let ticking = false;
 
 const setKillSwitch = (v) => (killSwitch = Boolean(v));
 const getKillSwitch = () => killSwitch;
@@ -236,44 +237,49 @@ async function onBattery() {
 }
 
 async function tick(now = Date.now()) {
-  if (killSwitch) return;
-  const saving = await onBattery();
-  for (const a of load()) {
-    if (!a.enabled) continue;
-    try {
-      if (a.watch) {
-        if (!a.lastRun || now - a.lastRun >= a.watch.everyMinutes * 60000) await check(a);
-      } else if (saving && (a.schedule || a.trigger?.kind === "file")) {
-        continue;
-      } else if (a.schedule) {
-        if (a.nextRun && now >= a.nextRun) start(a, `its schedule (${describe(a)})`, now);
-      } else if (a.trigger?.kind === "file") {
-        const names = folderFiles(a);
-        if (!names) continue;
-        const known = seen.get(a.id)?.files;
-        if (!known) seen.set(a.id, { files: new Set(names) }); // the first look only learns what's there
-        else {
-          const fresh = names.filter((n) => !known.has(n));
-          fresh.forEach((n) => known.add(n));
-          if (fresh.length) start(a, `a new file appeared in ${a.trigger.folder}: ${fresh.slice(0, 5).join(", ")}`, now);
+  if (killSwitch || ticking) return;
+  ticking = true;
+  try {
+    const saving = await onBattery();
+    for (const a of load()) {
+      if (!a.enabled) continue;
+      try {
+        if (a.watch) {
+          if (!a.lastRun || now - a.lastRun >= a.watch.everyMinutes * 60000) await check(a);
+        } else if (saving && (a.schedule || a.trigger?.kind === "file")) {
+          continue;
+        } else if (a.schedule) {
+          if (a.nextRun && now >= a.nextRun) start(a, `its schedule (${describe(a)})`, now);
+        } else if (a.trigger?.kind === "file") {
+          const names = folderFiles(a);
+          if (!names) continue;
+          const known = seen.get(a.id)?.files;
+          if (!known) seen.set(a.id, { files: new Set(names) }); // the first look only learns what's there
+          else {
+            const fresh = names.filter((n) => !known.has(n));
+            seen.set(a.id, { files: new Set(names) });
+            if (fresh.length) start(a, `a new file appeared in ${a.trigger.folder}: ${fresh.slice(0, 5).join(", ")}`, now);
+          }
+        } else if (a.trigger?.kind === "disk" || a.trigger?.kind === "system") {
+          const snap = await snapshot(now);
+          const value = triggerValue(a.trigger, snap);
+          if (value === null) continue;
+          const was = seen.get(a.id)?.over === true;
+          const over = value >= a.trigger.percent || value >= (a.trigger.threshold ?? Infinity);
+          // fires when it crosses the threshold, and again only after it has dropped well below it
+          const limit = a.trigger.percent ?? a.trigger.threshold;
+          const rearm = value < limit - 5;
+          if (over && !was) {
+            seen.set(a.id, { over: true });
+            start(a, a.trigger.kind === "disk" ? `${a.trigger.mount} is ${value}% full (limit ${a.trigger.percent}%)` : `${a.trigger.metric} reached ${value} (limit ${a.trigger.threshold})`, now);
+          } else if (!over && rearm) seen.set(a.id, { over: false });
         }
-      } else if (a.trigger?.kind === "disk" || a.trigger?.kind === "system") {
-        const snap = await snapshot(now);
-        const value = triggerValue(a.trigger, snap);
-        if (value === null) continue;
-        const was = seen.get(a.id)?.over === true;
-        const over = value >= a.trigger.percent || value >= (a.trigger.threshold ?? Infinity);
-        // fires when it crosses the threshold, and again only after it has dropped well below it
-        const limit = a.trigger.percent ?? a.trigger.threshold;
-        const rearm = value < limit - 5;
-        if (over && !was) {
-          seen.set(a.id, { over: true });
-          start(a, a.trigger.kind === "disk" ? `${a.trigger.mount} is ${value}% full (limit ${a.trigger.percent}%)` : `${a.trigger.metric} reached ${value} (limit ${a.trigger.threshold})`, now);
-        } else if (!over && rearm) seen.set(a.id, { over: false });
+      } catch (err) {
+        logger.warn(`Automation ${a.name}:`, err.message);
       }
-    } catch (err) {
-      logger.warn(`Automation ${a.name}:`, err.message);
     }
+  } finally {
+    ticking = false;
   }
 }
 
@@ -313,6 +319,9 @@ function init(fns) {
 }
 
 const stop = () => clearInterval(timer);
-const reload = () => (list = null);
+const reload = () => {
+  list = null;
+  seen.clear();
+};
 
 module.exports = { create, update, remove, all, find, runNow, tick, init, stop, reload, nextAfter, cleanSchedule, cleanTrigger, describe, view, setKillSwitch, getKillSwitch };

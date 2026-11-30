@@ -678,8 +678,30 @@ async function handleCommand(chatId, text, msg = {}) {
 
     case "/note": {
       if (!arg) return sendMessage(chatId, say("Say it like this: /note a thought"));
-      await localNotes.appendToNote("today", arg);
+      await localNotes.appendToNote(settingsModule.get(), "today", arg);
       return sendMessage(chatId, say("Added to today's note."));
+    }
+
+    case "/ask": {
+      if (!arg) return sendMessage(chatId, say("Usage: /ask <question>"));
+      const isGroup = msg.chat?.type === "group" || msg.chat?.type === "supergroup";
+      return chatReply(chatId, arg, { fromId, isGroup });
+    }
+
+    case "/mute": {
+      if (!canUserAdmin(fromId)) {
+        return sendMessage(chatId, say("Only admin users may toggle notifications."));
+      }
+      const s = settingsModule.get();
+      const dndOn = !(s.notifications?.dnd?.enabled === true && (!s.notifications.dnd.until || Date.now() < s.notifications.dnd.until));
+      settingsModule.set({
+        ...s,
+        notifications: {
+          ...s.notifications,
+          dnd: { enabled: dndOn, until: 0 },
+        },
+      });
+      return sendMessage(chatId, dndOn ? say("Do Not Disturb is now ON.") : say("Do Not Disturb is now OFF."));
     }
 
     case "/mission": {
@@ -845,9 +867,8 @@ async function handleMessage(msg) {
     }
 
     if (gMode === "mention_only") {
-      const botMention = `@${botUsername}`.toLowerCase();
-      const hasMention = text.toLowerCase().includes(botMention);
-      const isReplyToBot = msg.reply_to_message?.from?.id === botId;
+      const hasMention = Boolean(botUsername) && text.toLowerCase().includes(`@${botUsername}`.toLowerCase());
+      const isReplyToBot = Boolean(botId) && msg.reply_to_message?.from?.id === botId;
       if (!hasMention && !isReplyToBot) {
         return; // Ignore general chatter
       }
@@ -866,7 +887,7 @@ async function handleMessage(msg) {
   }
 
   // Strip bot username mention if in group: e.g. /mission@my_bot -> /mission
-  const cleanText = text.replace(new RegExp(`@${botUsername}\\b`, "i"), "").trim();
+  const cleanText = botUsername ? text.replace(new RegExp(`@${botUsername.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"), "").trim() : text;
 
   if (cleanText.startsWith("/")) {
     return handleCommand(chatId, cleanText, msg);
@@ -924,16 +945,21 @@ async function chatReply(chatId, text, { fromId, isGroup = false } = {}) {
   const streamEnabled = cfg().streaming !== false;
   if (streamEnabled && typeof handlers.chatStream === "function") {
     const streamer = createStreamReply(chatId);
+    let latestFull = "";
     try {
-      await handlers.chatStream(text, {
+      const streamed = await handlers.chatStream(text, {
         platform: "telegram",
         fromId,
         chatId,
         isGroup,
         onAir,
         withhold,
-        onToken: (tok, full) => streamer.update(full),
+        onToken: (tok, full) => {
+          latestFull = full;
+          return streamer.update(full);
+        },
       });
+      await streamer.finish(typeof streamed === "string" && streamed ? streamed : latestFull);
       return;
     } catch (err) {
       logger.debug("Chat stream error, falling back to batch:", err.message);
@@ -1144,17 +1170,23 @@ async function loop(gen) {
 function sync(force = false) {
   const wanted = cfg().enabled === true && Boolean(getToken());
   if (wanted && (force || !polling)) {
-    generation++;
+    const gen = ++generation;
     logger.info("Starting Telegram bot listener…");
     testConnection()
-      .then(() => registerCommands())
-      .then(() => loop(generation))
+      .then(() => {
+        if (gen !== generation) return;
+        return registerCommands();
+      })
+      .then(() => {
+        if (gen !== generation) return;
+        return loop(gen);
+      })
       .catch((err) => {
+        if (gen !== generation) return;
         lastError = err.message;
         if (err.isInvalidToken) isInvalidToken = true;
         if (err.isConflict) isConflict = true;
         logger.warn("Telegram connection failed:", err.message);
-        const gen = generation;
         setTimeout(() => gen === generation && sync(true), 30000).unref?.();
       });
   } else if (!wanted && polling) {

@@ -6,10 +6,26 @@ const currentLevel = () => {
   return LEVELS[env] !== undefined ? LEVELS[env] : LEVELS.info;
 };
 
+function safeStringify(value) {
+  const seen = new WeakSet();
+  try {
+    return JSON.stringify(value, (_k, v) => {
+      if (typeof v === "bigint") return v.toString();
+      if (v && typeof v === "object") {
+        if (seen.has(v)) return "[Circular]";
+        seen.add(v);
+      }
+      return v;
+    });
+  } catch {
+    return String(value);
+  }
+}
+
 function formatMessage(level, message, ...meta) {
   const timestamp = new Date().toISOString();
   const prefix = `[${timestamp}] [${level.toUpperCase()}]`;
-  const metaStr = meta.length ? " " + meta.map((m) => (m instanceof Error ? m.stack || m.message : typeof m === "object" ? JSON.stringify(m) : m)).join(" ") : "";
+  const metaStr = meta.length ? " " + meta.map((m) => (m instanceof Error ? m.stack || m.message : typeof m === "object" && m !== null ? safeStringify(m) : m)).join(" ") : "";
   return `${prefix} ${message}${metaStr}`;
 }
 

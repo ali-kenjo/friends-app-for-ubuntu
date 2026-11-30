@@ -33,14 +33,20 @@ function parseDuckDuckGo(html) {
 async function search(query, ctx) {
   const q = String(query || "").trim();
   if (!q) throw new Error("What should be searched for?");
-  const brain = require("../brains").getByKind("cloud");
+  const s = ctx?.settings || require("../settings").get();
+  const redact = require("../redact");
+  const redactOpts = s?.privacy?.redact;
+  const safeQuery = redact.active(redactOpts) ? redact.redactText(q, redactOpts) : q;
+  const allowCloudAi = s?.routing?.mode !== "local" && s?.privacy?.localOnly !== true;
+  const brain = allowCloudAi ? require("../brains").getByKind("cloud") : null;
   if (brain?.provider === "gemini") {
     try {
-      const { answer, sources } = await require("../gemini").searchWeb({ key: brain.key, model: brain.model, query: q, signal: ctx?.signal });
+      const searchFn = brain.api?.searchWeb || require("../gemini").searchWeb;
+      const { answer, sources } = await searchFn({ key: brain.key, model: brain.model, query: safeQuery, signal: ctx?.signal });
       if (answer) return { via: "Google Search", answer, sources };
     } catch {} // e.g. the quota: DuckDuckGo instead
   }
-  const results = await duckDuckGo(q);
+  const results = await duckDuckGo(safeQuery);
   return { via: "DuckDuckGo", results, tip: results.length ? "Open a result with read_webpage for the details." : "Nothing found." };
 }
 

@@ -16,14 +16,16 @@ async function make({ googleAccessToken = null } = {}) {
   const current = settings.get();
   const brain = brains.forTask();
   if (!brain) throw new Error("NO_BRAIN");
+  const withhold = brain.kind === "cloud" && current.privacy?.shareMemoryWithCloud === false;
   if (!googleAccessToken && !current.privacy.localOnly) googleAccessToken = await require("./google").token().catch(() => null);
   const data = await tools.briefing({ settings: current, googleAccessToken });
+  if (withhold) delete data.followUps;
   const character = characters.active(current);
   const user = prompt.userName(current);
   const text = await brain.api.generateText({
     key: brain.key,
     model: brain.model,
-    system: prompt.build(current, {}),
+    system: prompt.build(current, { withhold }),
     prompt: [
       `Write ${user}'s daily briefing for ${data.date}, as ${character.name}, in your own voice and style.`,
       "Start with a short greeting that fits the time of day. Then, in short Markdown sections: what's on today (calendar and reminders, in time order), tasks (overdue first, then due today), habits to keep going, and anything else worth knowing (weather, a headline or two, something to follow up on). Skip sections that are empty. End with one encouraging, specific line. Keep it under 250 words.",
@@ -45,6 +47,7 @@ async function make({ googleAccessToken = null } = {}) {
 
 // Every morning at the set time (once a day, also when the computer wakes up a bit later)
 let lastDay = null;
+let lastFailedAt = 0;
 let timer = null;
 
 async function tick(now = Date.now(), notify = () => {}) {
@@ -54,17 +57,20 @@ async function tick(now = Date.now(), notify = () => {}) {
   const d = new Date(now);
   const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   if (lastDay === day || hhmm < s.briefing.time) return null;
+  if (lastFailedAt && now - lastFailedAt < 10 * 60 * 1000) return null;
   // Not again today if one was already made (e.g. before a restart)
   if (chats.list().some((c) => c.title.startsWith("Briefing · ") && life.dayOf(c.updatedAt) === day)) {
     lastDay = day;
     return null;
   }
-  lastDay = day;
   try {
     const made = await make();
+    lastDay = day;
+    lastFailedAt = 0;
     notify(made);
     return made;
   } catch (err) {
+    lastFailedAt = now;
     logger.warn("The morning briefing failed:", err.message);
     return null;
   }

@@ -2,8 +2,11 @@
 // node:test checks them). The window only ever shows this app's own helper
 // (http://localhost:<port>, served from 127.0.0.1); everything else goes to the real browser.
 
-// Google sign-in (Firebase) opens a popup on these hosts
-const SIGN_IN_HOSTS = /^([a-z0-9-]+\.)*(google\.com|googleapis\.com|gstatic\.com|firebaseapp\.com)$/;
+// Google sign-in (Firebase / OAuth) opens a popup only on genuine sign-in endpoints
+const isSignInUrl = (u) =>
+  u.hostname === "accounts.google.com" ||
+  u.hostname === "accounts.youtube.com" ||
+  (/^([a-z0-9-]+\.)*firebaseapp\.com$/i.test(u.hostname) && u.pathname.startsWith("/__/auth/"));
 
 // What the page may ask the system for: the microphone and camera (voice
 // mode, Follow my face), fullscreen, and copying text out
@@ -29,7 +32,7 @@ function openAction(url, origin) {
   const u = parse(url);
   if (!u) return "deny";
   if (u.origin === origin) return "inside";
-  if (u.protocol === "https:" && SIGN_IN_HOSTS.test(u.hostname)) return "popup";
+  if (u.protocol === "https:" && isSignInUrl(u)) return "popup";
   if (u.protocol === "https:" || u.protocol === "http:" || u.protocol === "mailto:") return "external";
   return "deny";
 }

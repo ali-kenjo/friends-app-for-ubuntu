@@ -149,6 +149,11 @@ class Client {
     this.proc.stdout.setEncoding("utf8");
     this.proc.stdout.on("data", (chunk) => {
       this.buffer += chunk;
+      if (this.buffer.length > 4 * 1024 * 1024) {
+        this.buffer = "";
+        this.failAll("MCP stdout message exceeded 4 MB buffer limit.");
+        return;
+      }
       let nl;
       while ((nl = this.buffer.indexOf("\n")) >= 0) {
         const line = this.buffer.slice(0, nl).trim();
@@ -200,13 +205,13 @@ class Client {
     this.pending.clear();
   }
 
-  send(msg) {
+  send(msg, timeout = TIMEOUT_MS) {
     if (this.server.transport === "stdio") {
       if (!this.proc?.stdin.writable) throw new Error("The app isn't running.");
       this.proc.stdin.write(JSON.stringify(msg) + "\n");
       return Promise.resolve();
     }
-    return this.post(msg);
+    return this.post(msg, timeout);
   }
 
   notify(method, params) {
@@ -221,7 +226,7 @@ class Client {
         reject(new Error(`It didn't answer within ${Math.round(timeout / 1000)} seconds.`));
       }, timeout);
       this.pending.set(id, { resolve, reject, timer });
-      Promise.resolve(this.send({ jsonrpc: "2.0", id, method, params })).catch((err) => {
+      Promise.resolve(this.send({ jsonrpc: "2.0", id, method, params }, timeout)).catch((err) => {
         clearTimeout(timer);
         this.pending.delete(id);
         reject(err);
@@ -230,14 +235,14 @@ class Client {
   }
 
   // Streamable HTTP: one POST per message; the answer is JSON or a short event stream
-  async post(msg) {
+  async post(msg, timeout = TIMEOUT_MS) {
     const token = keys.getSecret(secretName(this.server.id, "token"));
     const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": this.protocol || PROTOCOL };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (this.session) headers["Mcp-Session-Id"] = this.session;
     let res;
     try {
-      res = await fetch(this.server.url, { method: "POST", headers, body: JSON.stringify(msg), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      res = await fetch(this.server.url, { method: "POST", headers, body: JSON.stringify(msg), signal: AbortSignal.timeout(timeout) });
     } catch (err) {
       throw new Error(`Couldn't reach ${this.server.url} (${err.cause?.code || err.message}).`);
     }
@@ -305,6 +310,11 @@ function restart(id) {
   stop(id);
   const server = load().find((s) => s.id === id);
   if (!server?.enabled) return null;
+  let privateMode = false;
+  try {
+    privateMode = require("./settings").get().privacy?.localOnly === true;
+  } catch {}
+  if (privateMode && server.transport === "http" && !server.local) return null;
   const client = new Client(server);
   clients.set(id, client);
   return client.start().then(() => client);

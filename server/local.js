@@ -8,8 +8,9 @@ if (process.env.OLLAMA_HOST) {
   try {
     const host = process.env.OLLAMA_HOST.trim();
     const url = new URL(/^[a-z]+:\/\//i.test(host) ? host : `http://${host}`);
-    if (url.hostname === "0.0.0.0" || url.hostname === "::") url.hostname = "127.0.0.1";
-    const origin = url.port ? url.origin : `${url.origin}:11434`;
+    const bareHost = url.hostname.replace(/^\[|\]$/g, "");
+    if (bareHost === "0.0.0.0" || bareHost === "::") url.hostname = "127.0.0.1";
+    const origin = url.port || url.protocol === "https:" ? url.origin : `${url.origin}:11434`;
     const ollama = KNOWN.find((s) => s.id === "ollama");
     if (ollama) ollama.url = origin;
   } catch {}

@@ -75,7 +75,7 @@ class ThinkFilter {
   constructor() {
     this.buffer = "";
     this.thinking = false;
-    this.emitted = false; // some text was already shown
+    this.emitted = false; // some non-whitespace text was already shown
   }
 
   // The longest ending of `text` that could still become `tag`
@@ -95,32 +95,34 @@ class ThinkFilter {
           return this.show(out);
         }
         this.buffer = this.buffer.slice(end + 8);
-        if (!this.emitted && !out) this.buffer = this.buffer.replace(/^\s+/, ""); // the blank line after leading thoughts
+        if (!this.emitted && !out.trim()) this.buffer = this.buffer.replace(/^\s+/, ""); // the blank line after leading thoughts
         this.thinking = false;
       } else {
         const start = this.buffer.indexOf("<think>");
-        if (start >= 0) {
-          out += this.buffer.slice(0, start);
-          this.buffer = this.buffer.slice(start + 7);
-          this.thinking = true;
-          continue;
+        if (start < 0) {
+          const keep = ThinkFilter.partial(this.buffer, "<think>");
+          out += this.buffer.slice(0, this.buffer.length - keep);
+          this.buffer = this.buffer.slice(this.buffer.length - keep);
+          return this.show(out);
         }
-        const keep = ThinkFilter.partial(this.buffer, "<think>");
-        out += this.buffer.slice(0, this.buffer.length - keep);
-        this.buffer = this.buffer.slice(this.buffer.length - keep);
-        return this.show(out);
+        out += this.buffer.slice(0, start);
+        this.buffer = this.buffer.slice(start + 7);
+        this.thinking = true;
       }
     }
   }
 
   show(text) {
-    if (text) this.emitted = true;
+    if (text && text.trim()) this.emitted = true;
     return text;
   }
 
   flush() {
+    // If max_tokens cut off inside <think> and nothing visible was ever emitted, drop thoughts;
+    // otherwise flush remaining buffered visible characters.
     const rest = this.thinking ? "" : this.buffer;
     this.buffer = "";
+    this.thinking = false;
     return this.show(rest);
   }
 }
@@ -273,6 +275,7 @@ function create({ baseUrl, speechUrl = "", speechModel = "", cloud = false, labe
     const decoder = new TextDecoder();
     const think = new ThinkFilter();
     const calls = [];
+    let visibleText = "";
     let buffer = "";
 
     const handle = (line) => {
@@ -290,7 +293,10 @@ function create({ baseUrl, speechUrl = "", speechModel = "", cloud = false, labe
       if (!delta) return;
       if (typeof delta.content === "string" && delta.content) {
         const visible = think.push(delta.content);
-        if (visible) onText(visible);
+        if (visible) {
+          visibleText += visible;
+          onText(visible);
+        }
       }
       for (const call of delta.tool_calls || []) {
         const at = call.index ?? calls.length;
@@ -310,8 +316,11 @@ function create({ baseUrl, speechUrl = "", speechModel = "", cloud = false, labe
     buffer += decoder.decode();
     if (buffer) handle(buffer);
     const rest = think.flush();
-    if (rest) onText(rest);
-    return calls.filter((c) => c && c.name);
+    if (rest) {
+      visibleText += rest;
+      onText(rest);
+    }
+    return { calls: calls.filter((c) => c && c.name), text: visibleText };
   }
 
   // Streams a reply and runs tool calls, like gemini.streamChat: at most 8
@@ -329,13 +338,13 @@ function create({ baseUrl, speechUrl = "", speechModel = "", cloud = false, labe
       if (topP !== undefined) body.top_p = topP;
       if (tools.length && !noTools.has(model) && !quirks.noTools) body.tools = toTools(tools);
 
-      const calls = await readStream(await postChat(key, body, signal), onText);
+      const { calls, text } = await readStream(await postChat(key, body, signal), onText);
       if (!calls.length) return;
 
       const withIds = calls.map((c, i) => ({ ...c, id: c.id || `call_${rounds}_${freeRounds}_${i}` }));
       messages.push({
         role: "assistant",
-        content: null,
+        content: text || null,
         tool_calls: withIds.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments || "{}" } })),
       });
       for (const call of withIds) {
@@ -370,15 +379,29 @@ function create({ baseUrl, speechUrl = "", speechModel = "", cloud = false, labe
     form.append("file", new Blob([Buffer.from(audio, "base64")], { type: "audio/wav" }), "speech.wav");
     form.append("model", speechModel || (target.own ? "whisper" : "whisper-1"));
     form.append("response_format", "json");
-    const res = await request(`${target.base}/audio/transcriptions`, { method: "POST", headers: headers(key), body: form }, speechModel);
+    // Never forward the brain's API key to Friends' own local voice daemon
+    const speechKey = target.own ? "" : key;
+    const res = await request(`${target.base}/audio/transcriptions`, { method: "POST", headers: headers(speechKey), body: form }, speechModel);
     const data = await res.json().catch(() => ({}));
     return String(data.text || "").trim();
   }
 
-  // Text to speech, with Friends' own local voice. Without it the page uses
-  // your browser's own voice, which is local too.
-  async function speak({ text, voice: wanted, gender } = {}) {
-    const own = speechBase ? null : await voice.ensure();
+  // Text to speech, with a configured OpenAI-compatible speech server or Friends' own local voice.
+  async function speak({ key, text, voice: wanted, gender } = {}) {
+    if (speechBase) {
+      const res = await request(`${speechBase}/audio/speech`, {
+        method: "POST",
+        headers: headers(key, { "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          model: speechModel || "tts-1",
+          input: text,
+          voice: wanted || (gender === "male" ? "onyx" : "nova"),
+          response_format: "wav",
+        }),
+      });
+      return Buffer.from(await res.arrayBuffer());
+    }
+    const own = await voice.ensure();
     if (!own) throw new LocalAiError("NO_TTS");
     const res = await request(`${own}/audio/speech`, {
       method: "POST",
@@ -414,7 +437,7 @@ function normalizeUrl(value, { required = true, protocol = "openai" } = {}) {
   return `${url.origin}${pathname}`;
 }
 
-// The address of a cloud service as it is: https, no key in it, no /v1 added (each service has its own path)
+// The address of a cloud service as it is: https (or loopback in tests/tunnels), no key in it, no /v1 added
 function cloudUrl(value) {
   const text = String(value || "").trim();
   if (!text) throw new Error(say("Enter the address of the service, e.g. https://api.example.com/v1"));
@@ -424,9 +447,13 @@ function cloudUrl(value) {
   } catch {
     throw new Error(say("\"{text}\" isn't a valid address.", { text }));
   }
-  if (!["http:", "https:"].includes(url.protocol)) throw new Error(say("The address must start with https://"));
+  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback)) {
+    throw new Error(say("The address must start with https://"));
+  }
   if (url.username || url.password) throw new Error(say("Put the API key in the key field, not in the address."));
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
-module.exports = { create, normalizeUrl, cloudUrl, toMessages, toTools, ThinkFilter, stripThinking, LocalAiError };
+module.exports = { create, normalizeUrl, cloudUrl, toMessages, toTools, lowerTypes, ThinkFilter, stripThinking, LocalAiError };

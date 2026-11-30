@@ -35,7 +35,7 @@ const privateMessage = () => say("Private mode is on, so only a local AI can ans
 
 // Local servers rarely have a key; a service of your own address may have none; the others always do
 const needsKey = (brain) => !isLocalProvider(brain.provider) && brain.service !== "custom";
-const keyFor = (brain) => (needsKey(brain) ? keys.getKey(brain.id) : keys.getOptionalKey(brain.id));
+const keyFor = (brain) => (needsKey(brain) ? keys.getKey(brain.id, { provider: brain.provider }) : keys.getOptionalKey(brain.id));
 const file = path.join(dataDir, "brains.json");
 
 let state = null;
@@ -191,7 +191,8 @@ async function listModels({ id, key, provider = "gemini", protocol, baseUrl, ser
 // ---------- Saving ----------
 // Add (no id) or update a brain. The key is checked against the provider
 // before anything is saved.
-async function saveBrain({ id, provider, name, model, key, protocol, baseUrl, service, speechUrl, speechModel, contextSize, keepAlive, params, note }) {
+async function saveBrain(opts, internal = {}) {
+  let { id, provider, name, model, key, protocol, baseUrl, service, speechUrl, speechModel, contextSize, keepAlive, params, note } = opts || {};
   key = typeof key === "string" ? key.trim() : key;
   id = id ? Number(id) : id;
   if (!PROVIDERS[provider]) throw new Error(say("That kind of AI isn't supported."));
@@ -205,13 +206,16 @@ async function saveBrain({ id, provider, name, model, key, protocol, baseUrl, se
   const keyless = local || extra.service === "custom";
   if (!keyless && !plainKey) throw new Error(say("Paste an API key first."));
 
-  const api = apiFor(target);
-  let models = [];
-  try {
-    models = await api.listModels(plainKey);
-  } catch (err) {
-    // A server without a models list can still work when you name the model
-    if (!keyless || !model) throw err;
+  const api = internal.api || apiFor(target);
+  let models = internal.models;
+  if (!Array.isArray(models)) {
+    models = [];
+    try {
+      models = await api.listModels(plainKey);
+    } catch (err) {
+      // A server without a models list can still work when you name the model
+      if (!keyless || !model) throw err;
+    }
   }
   if (!model) {
     model = local ? models[0] : pickDefaultModel(models, provider);
@@ -248,7 +252,7 @@ async function saveBrain({ id, provider, name, model, key, protocol, baseUrl, se
     s.brains.push(brain);
     if (!s.defaultBrainId) s.defaultBrainId = brainId;
   }
-  persist();
+  if (!internal.deferPersist) persist();
   return publicState();
 }
 
@@ -260,13 +264,39 @@ async function saveMany({ provider, key, protocol, baseUrl, service, models, par
   const out = { added: [], skipped: [], failed: [] };
   const same = (b, extra, model) => b.provider === provider && b.model === model && (b.baseUrl || "") === (extra.baseUrl || "") && (b.service || "") === (extra.service || "");
   const fields = providerFields(provider, { protocol, baseUrl, service });
-  for (const model of [...new Set(models.map(String))]) {
-    if (load().brains.some((b) => same(b, fields, model))) {
-      out.skipped.push(model);
-      continue;
+  const uniqueModels = [...new Set(models.map(String))];
+  const pending = [];
+  for (const model of uniqueModels) {
+    if (load().brains.some((b) => same(b, fields, model))) out.skipped.push(model);
+    else pending.push(model);
+  }
+  if (!pending.length) return { state: publicState(), ...out };
+
+  const cleanKey = typeof key === "string" ? key.trim() : "";
+  const local = isLocalProvider(provider);
+  const keyless = local || fields.service === "custom";
+  const api = apiFor({ provider, ...fields });
+  let prefetchedModels = null;
+  if (!privateMode() || local) {
+    if (keyless || cleanKey) {
+      try {
+        prefetchedModels = await api.listModels(cleanKey);
+      } catch (err) {
+        if (!keyless) {
+          out.failed.push({ model: pending[0], error: err.message });
+          return { state: publicState(), ...out };
+        }
+        prefetchedModels = [];
+      }
     }
+  }
+
+  for (const model of pending) {
     try {
-      await saveBrain({ provider, key, protocol, baseUrl, service, model, params, speechUrl, speechModel, contextSize, keepAlive });
+      await saveBrain(
+        { provider, key, protocol, baseUrl, service, model, params, speechUrl, speechModel, contextSize, keepAlive },
+        { api, models: prefetchedModels ?? undefined, deferPersist: true }
+      );
       out.added.push(model);
     } catch (err) {
       out.failed.push({ model, error: err.message });
@@ -274,6 +304,7 @@ async function saveMany({ provider, key, protocol, baseUrl, service, models, par
       if (!out.added.length && /key|reach|answer in time|isn't supported|Private mode/i.test(err.message)) break;
     }
   }
+  if (out.added.length) persist();
   return { state: publicState(), ...out };
 }
 

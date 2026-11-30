@@ -28,8 +28,14 @@ function nvidia() {
       if (err) return resolve(null);
       const line = String(out).split("\n").find(Boolean);
       if (!line) return resolve(null);
-      const [name, total, used, free] = line.split(",").map((s) => s.trim());
-      resolve({ name, totalMb: Number(total), usedMb: Number(used), freeMb: Number(free), vendor: "nvidia" });
+      const parts = line.split(",").map((s) => s.trim());
+      if (parts.length < 4) return resolve(null);
+      const free = Number(parts.pop());
+      const used = Number(parts.pop());
+      const total = Number(parts.pop());
+      const name = parts.join(", ");
+      if (!Number.isFinite(total) || total <= 0) return resolve(null);
+      resolve({ name, totalMb: total, usedMb: Number.isFinite(used) ? used : 0, freeMb: Number.isFinite(free) ? free : Math.max(0, total - (used || 0)), vendor: "nvidia" });
     })
   );
 }
@@ -37,8 +43,12 @@ function nvidia() {
 async function gpu() {
   if (process.env.FRIENDS_FAKE_GPU) {
     if (process.env.FRIENDS_FAKE_GPU === "none") return null;
-    const f = JSON.parse(process.env.FRIENDS_FAKE_GPU);
-    return { name: f.name || "Fake GPU", totalMb: f.totalMb, usedMb: f.usedMb ?? 0, freeMb: f.totalMb - (f.usedMb ?? 0), vendor: f.vendor || "nvidia" };
+    try {
+      const f = JSON.parse(process.env.FRIENDS_FAKE_GPU);
+      return { name: f.name || "Fake GPU", totalMb: f.totalMb, usedMb: f.usedMb ?? 0, freeMb: f.totalMb - (f.usedMb ?? 0), vendor: f.vendor || "nvidia" };
+    } catch {
+      return null;
+    }
   }
   const card = await nvidia();
   if (card) return card;
@@ -187,8 +197,9 @@ async function prepare(brain, info = {}) {
       decision = d2;
     }
   }
-  if (decision.placement === "cpu") target = { ...target, numGpu: 0, api: brains.apiFor({ ...target, numGpu: 0 }) };
-  else if (target !== brain && target.model !== brain.model) target = { ...target, api: brains.apiFor(target) };
+  const wrapTarget = (next) => ({ ...next, api: require("./ai-wrapper").wrap(brains.apiFor(next), next, require("./settings").get) });
+  if (decision.placement === "cpu") target = wrapTarget({ ...target, numGpu: 0 });
+  else if (target !== brain && target.model !== brain.model) target = wrapTarget(target);
   // Loaded now, with its context size and the placement chosen
   await target.api.warm?.({ model: target.model }).catch(() => {});
   let sizeVram = 0;

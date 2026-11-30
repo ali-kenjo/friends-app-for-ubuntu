@@ -3,7 +3,7 @@
 // touched. It is a safety net, not magic: it knows the usual shapes of these things, nothing more.
 const KEY_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g,
-  /\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{20,}|nvapi-[A-Za-z0-9_-]{20,}|csk-[A-Za-z0-9]{20,}|fw_[A-Za-z0-9]{20,})/g,
+  /\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{20,}|nvapi-[A-Za-z0-9_-]{20,}|csk-[A-Za-z0-9]{20,}|fw_[A-Za-z0-9]{20,}|\d{8,10}:AA[A-Za-z0-9_-]{33})/g,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}/g,
 ];
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
@@ -53,7 +53,9 @@ const active = (options) => Boolean(options && Object.values(options).some(Boole
 function redactDeep(value, options) {
   if (typeof value === "string") return redactText(value, options);
   if (Array.isArray(value)) return value.map((v) => redactDeep(v, options));
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactDeep(v, options)]));
+  if (value && typeof value === "object" && Object.prototype.toString.call(value) === "[object Object]") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactDeep(v, options)]));
+  }
   return value;
 }
 

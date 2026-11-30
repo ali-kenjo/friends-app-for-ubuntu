@@ -39,9 +39,10 @@ function setAutostart(on, exec) {
 }
 
 // How to start this very program hidden: the installed one, or Electron with the app folder
-function launchCommand({ execPath, appPath, packaged }) {
+function launchCommand({ execPath, appImage, appPath, packaged }) {
   const quote = (p) => (/[\s"]/.test(p) ? `"${p.replace(/"/g, '\\"')}"` : p);
-  return packaged ? `${quote(execPath)} --hidden` : `${quote(execPath)} ${quote(appPath)} --no-sandbox --hidden`;
+  const bin = packaged ? (appImage || execPath) : execPath;
+  return packaged ? `${quote(bin)} --hidden` : `${quote(bin)} ${quote(appPath)} --no-sandbox --hidden`;
 }
 
 // Where a click on a notification or tray item takes the page

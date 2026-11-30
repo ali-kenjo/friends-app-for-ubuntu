@@ -53,11 +53,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 let usage = null;
 
 function loadUsage() {
-  if (usage) return usage;
-  try {
-    usage = JSON.parse(fs.readFileSync(usageFile(), "utf8"));
-  } catch {
-    usage = {};
+  if (usage && usage.day === today()) return usage;
+  if (!usage) {
+    try {
+      usage = JSON.parse(fs.readFileSync(usageFile(), "utf8"));
+    } catch {
+      usage = {};
+    }
   }
   if (usage.day !== today()) usage = { day: today(), calls: 0, byModel: {}, waits: 0 };
   return usage;
@@ -104,7 +106,7 @@ let lastCall = 0;
 async function call(fn, ctx = {}) {
   const { mission, signal } = ctx;
   if (mission?.limits && mission.limits.maxCloudCalls >= 0 && mission.usage.cloudCalls >= mission.limits.maxCloudCalls) {
-    throw new LimitReached(`This mission has used its ${mission.limits.maxCloudCalls} cloud calls.`, "cloudCalls");
+    throw new LimitReached(`This mission has used its ${mission.limits.maxCloudCalls} cloud calls.`, "maxCloudCalls");
   }
   const turn = queue;
   let release;

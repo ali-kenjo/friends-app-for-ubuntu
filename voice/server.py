@@ -25,6 +25,7 @@ from email.parser import BytesParser
 from email.policy import HTTP
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 MAX_BODY = 40 * 1024 * 1024
 APP = "friends-voice"
@@ -59,8 +60,10 @@ def decode_wav(data):
             if wav.getsampwidth() != 2:
                 return None
             channels, rate = wav.getnchannels(), wav.getframerate()
+            if channels <= 0 or rate <= 0:
+                return None
             samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
-    except (wave.Error, EOFError):
+    except (wave.Error, EOFError, ZeroDivisionError):
         return None
     if channels > 1:
         samples = samples.reshape(-1, channels).mean(axis=1)
@@ -73,10 +76,11 @@ def decode_wav(data):
 class Engines:
     """The two models, loaded when first needed (they take memory)."""
 
-    def __init__(self, data_dir, whisper_name, threads):
+    def __init__(self, data_dir, whisper_name, threads, offline=False):
         self.data_dir = Path(data_dir)
         self.whisper_name = whisper_name
         self.threads = threads
+        self.offline = offline or os.environ.get("FRIENDS_OFFLINE") == "1"
         self.lock = threading.Lock()  # the models aren't thread-safe
         self._whisper = None
         self._voices = {}
@@ -91,6 +95,7 @@ class Engines:
                 compute_type="int8",
                 cpu_threads=self.threads,
                 download_root=str(self.data_dir / "whisper"),
+                local_files_only=self.offline,
             )
         return self._whisper
 
@@ -101,6 +106,8 @@ class Engines:
             folder = self.data_dir / "voices"
             model = folder / f"{name}.onnx"
             if not model.exists():
+                if self.offline:
+                    raise RuntimeError(f"Voice '{name}' is not installed locally and offline mode is active.")
                 from piper.download_voices import download_voice
 
                 folder.mkdir(parents=True, exist_ok=True)
@@ -160,17 +167,18 @@ def make_handler(engines, state):
 
         def body(self):
             length = int(self.headers.get("Content-Length") or 0)
-            if length > MAX_BODY:
-                raise ValueError("The request is too large.")
+            if length < 0 or length > MAX_BODY:
+                raise ValueError("Invalid request body length.")
             return self.rfile.read(length)
 
         def do_GET(self):
             if not self.trusted():
                 return self.reply(403, {"error": "Forbidden"})
             state["last"] = time.time()
-            if self.path == "/health":
+            route = urlsplit(self.path).path
+            if route == "/health":
                 return self.reply(200, {"app": APP, "ok": True, "whisper": engines.whisper_name})
-            if self.path == "/v1/models":
+            if route == "/v1/models":
                 return self.reply(200, {"data": [{"id": engines.whisper_name}, {"id": "piper"}]})
             self.reply(404, {"error": "Not found"})
 
@@ -178,8 +186,9 @@ def make_handler(engines, state):
             if not self.trusted():
                 return self.reply(403, {"error": "Forbidden"})
             state["last"] = time.time()
+            route = urlsplit(self.path).path
             try:
-                if self.path == "/v1/audio/transcriptions":
+                if route == "/v1/audio/transcriptions":
                     message = BytesParser(policy=HTTP).parsebytes(
                         b"Content-Type: " + self.headers.get("Content-Type", "").encode() + b"\r\n\r\n" + self.body()
                     )
@@ -190,12 +199,12 @@ def make_handler(engines, state):
                         return self.reply(400, {"error": "No audio file."})
                     language = (fields.get("language") or b"").decode() or None
                     return self.reply(200, {"text": engines.transcribe(fields["file"], language)})
-                if self.path == "/v1/warm":
+                if route == "/v1/warm":
                     # Loads the models now, so the first answer isn't slow (the helper calls this when voice mode opens)
                     engines.whisper()
                     engines.voice(VOICES["en"]["female"])
                     return self.reply(200, {"ok": True})
-                if self.path == "/v1/audio/speech":
+                if route == "/v1/audio/speech":
                     request = json.loads(self.body() or b"{}")
                     text = str(request.get("input") or "").strip()
                     if not text:
@@ -214,10 +223,11 @@ def main():
     parser.add_argument("--whisper", default=os.environ.get("FRIENDS_WHISPER_MODEL", "small"))
     parser.add_argument("--data-dir", default=str(Path(__file__).resolve().parent / "data"))
     parser.add_argument("--idle-exit", type=int, default=0, help="seconds without a request before it quits (0: never)")
+    parser.add_argument("--offline", action="store_true", help="never download missing models from the internet")
     parser.add_argument("--prepare", action="store_true", help="download the models and exit")
     args = parser.parse_args()
 
-    engines = Engines(args.data_dir, args.whisper, max(2, (os.cpu_count() or 4) // 2))
+    engines = Engines(args.data_dir, args.whisper, max(2, (os.cpu_count() or 4) // 2), offline=args.offline and not args.prepare)
     if args.prepare:
         engines.prepare()
         return

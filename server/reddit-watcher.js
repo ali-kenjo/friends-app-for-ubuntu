@@ -46,9 +46,19 @@ async function checkWatcher(watcher, redditCfg) {
   }
 
   const matches = [];
+  const safeMode = redditCfg?.safeMode !== false;
+  const minScore = Math.max(0, Number(watcher.scoreThreshold) || 0);
+  const flairFilter = String(watcher.flair || "").trim().toLowerCase();
+  const minAgeSec = Math.max(0, Number(watcher.minAgeMinutes) || 0) * 60;
+  const nowSec = Date.now() / 1000;
+
   for (const post of rawPosts) {
     if (!post || !post.id) continue;
     if (seenPostIds.has(post.id)) continue;
+    if (safeMode && post.over_18) continue;
+    if (minScore > 0 && Number(post.score || 0) < minScore) continue;
+    if (flairFilter && !String(post.link_flair_text || "").toLowerCase().includes(flairFilter)) continue;
+    if (minAgeSec > 0 && post.created_utc && nowSec - Number(post.created_utc) < minAgeSec) continue;
 
     // Track as seen
     seenPostIds.add(post.id);

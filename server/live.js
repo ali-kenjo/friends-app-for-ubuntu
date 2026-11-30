@@ -99,10 +99,12 @@ class LiveSession {
     this.onBoardOps = (event) => this.boardChanged(event);
     whiteboard.events.on("ops", this.onBoardOps);
     // The room changed, or how the robot is: the AI is told quietly (a second after the last change)
-    this.roomNote = { timer: null };
+    this.roomNote = { timer: null, tries: 0 };
     this.onRoomChange = () => {
+      this.roomNote.tries = 0;
       clearTimeout(this.roomNote.timer);
       this.roomNote.timer = setTimeout(() => this.sendRoomNote(), 1000);
+      this.roomNote.timer.unref?.();
     };
     roomContext.on("change", this.onRoomChange);
 
@@ -150,8 +152,13 @@ class LiveSession {
     else if (msg.type === "echo") this.turn.echo = true;
     // Something the app tells the AI (a reminder went off): it says it, and it isn't saved as yours
     else if (msg.type === "note" && typeof msg.text === "string" && msg.text.trim() && this.ready) {
-      if (this.adapter) this.adapter.sendText(msg.text.trim().slice(0, 1000));
-      else this.toGemini({ realtimeInput: { text: prompt.appNote(this.settings || settings.get(), msg.text.trim().slice(0, 1000)) } });
+      const noteText = msg.text.trim().slice(0, 1000);
+      if (this.adapter) {
+        const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
+        this.adapter.sendText(isCloudAdapter ? this.scrub(noteText) : noteText);
+      } else {
+        this.toGemini({ realtimeInput: { text: this.scrub(prompt.appNote(this.settings || settings.get(), noteText)) } });
+      }
     }
   }
 
@@ -169,12 +176,16 @@ class LiveSession {
     }
     const block = roomContext.formatPromptBlock(latest, { settings: this.settings || settings.get() });
     if (!block) return;
-    // Not in the middle of its own answer: a little later
-    if (!this.ready || this.turn.model) {
-      this.onRoomChange();
+    // Not in the middle of its own answer: a little later (capped so it never loops forever)
+    if (!this.ready || this.turn.model || this.turn.user) {
+      if (++this.roomNote.tries <= 5) {
+        clearTimeout(this.roomNote.timer);
+        this.roomNote.timer = setTimeout(() => this.sendRoomNote(), 2000);
+        this.roomNote.timer.unref?.();
+      }
       return;
     }
-    this.toGemini({ realtimeInput: { text: `(Room update — silent context; don't mention it unless asked):\n${block}` } });
+    this.toGemini({ realtimeInput: { text: this.scrub(`(Room update — silent context; don't mention it unless asked):\n${block}`) } });
   }
 
   // The person changed what the robot is to them (a teacher, a coach…) while talking: the AI is told what that means now.
@@ -189,16 +200,23 @@ class LiveSession {
     const text = section
       ? `${user} just changed what you are to them. From now on, until they change it again:\n${this.scrub(section)}`
       : `${user} took your special role away: you are simply their companion again.`;
-    this.toGemini({ realtimeInput: { text: prompt.appNote(current, text) } });
+    const notePayload = prompt.appNote(current, text);
+    if (this.adapter) {
+      const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
+      this.adapter.sendText(isCloudAdapter ? this.scrub(notePayload) : notePayload);
+      return;
+    }
+    this.toGemini({ realtimeInput: { text: notePayload } });
   }
 
   // Active grounding document for voice discussion / acting
   setDoc(doc) {
     this.doc = doc && doc.content ? doc : null;
+    if (this.adapter) return;
     this.system = null;
     if (this.everReady) {
       this.switchSetup = true;
-      if (this.ready && !this.turn.model && !this.toolsRunning) this.reconnect({ quiet: true });
+      if (this.ready && !this.turn.model && !this.turn.user && !this.toolsRunning) this.reconnect({ quiet: true });
     }
   }
 
@@ -207,10 +225,10 @@ class LiveSession {
   setStyle(style) {
     if (!this.started || !voiceStyle.STYLES.includes(style) || style === this.style) return;
     this.style = style;
-    if (!this.everReady) return;
+    if (this.adapter || !this.everReady) return;
     this.system = null;
     this.switchSetup = true;
-    if (this.ready && !this.turn.model && !this.toolsRunning) this.reconnect({ quiet: true });
+    if (this.ready && !this.turn.model && !this.turn.user && !this.toolsRunning) this.reconnect({ quiet: true });
   }
 
   // Co-host mode went on or off (filming, recording, or the On air button).
@@ -219,10 +237,10 @@ class LiveSession {
   setOnAir(on) {
     if (!this.started || on === this.onAir) return;
     this.onAir = on;
-    if (!this.everReady) return;
+    if (this.adapter || !this.everReady) return;
     this.system = null; // rebuilt for the new mode
     this.switchSetup = true;
-    if (this.ready && !this.turn.model && !this.toolsRunning) this.reconnect({ quiet: true });
+    if (this.ready && !this.turn.model && !this.turn.user && !this.toolsRunning) this.reconnect({ quiet: true });
   }
 
   // The robot body appeared or went away (e.g. the Robot style was picked after
@@ -231,10 +249,11 @@ class LiveSession {
   setRobot(on) {
     if (!this.started || on === this.robot) return;
     this.robot = on;
+    if (this.adapter) return;
     const model = this.models[this.modelIndex];
     if (!this.everReady || !gemini.liveAsyncTools(model) || on === this.robotTools) return;
     this.switchSetup = true;
-    if (this.ready && !this.turn.model && !this.toolsRunning) this.reconnect({ quiet: true });
+    if (this.ready && !this.turn.model && !this.turn.user && !this.toolsRunning) this.reconnect({ quiet: true });
   }
 
   async start({ chatId, brainId, googleAccessToken, robot, onAir, doc, style, provider }) {
@@ -248,11 +267,17 @@ class LiveSession {
     const currentSettings = settings.get();
     this.settings = currentSettings;
     const chosenProvider = provider || currentSettings.aiVoice?.provider || "gemini-live";
+    this.providerId = chosenProvider;
     if (chatId) {
       try {
         chats.get(chatId);
         this.chatId = chatId;
       } catch {} // deleted meanwhile: a new chat starts with the first turn
+    }
+
+    const isLocalAdapter = chosenProvider === "local-pipeline" || chosenProvider === "text-sandbox";
+    if (currentSettings.privacy?.localOnly && !isLocalAdapter) {
+      return this.fail("PRIVATE_MODE");
     }
 
     if (chosenProvider !== "gemini-live") {
@@ -279,22 +304,30 @@ class LiveSession {
 
   async startAdapterSession(providerId, current) {
     const withTools = this.robot;
-    this.withhold = current.privacy?.shareMemoryWithCloud === false;
+    const isCloudAdapter = providerId !== "local-pipeline" && providerId !== "text-sandbox";
+    this.withhold = isCloudAdapter && current.privacy?.shareMemoryWithCloud === false;
     this.offered = tools.declarations(current, { voice: true, robot: withTools, nonBlocking: true, onAir: this.onAir, live: false, withhold: this.withhold, source: "voice" });
     this.robotTools = this.offered.some((t) => tools.isRobotTool(t.name));
     const apiKey = voiceAdapter.resolveProviderKey(providerId, current);
     const av = current.aiVoice || {};
-    const sys = prompt.build(current, { voice: true, live: true, toolsOffered: this.offered, onAir: this.onAir, chatId: this.chatId, doc: this.doc, style: this.currentStyle(), withhold: this.withhold });
+    const rawSys = prompt.build(current, { voice: true, live: true, toolsOffered: this.offered, onAir: this.onAir, chatId: this.chatId, doc: this.doc, style: this.currentStyle(), withhold: this.withhold });
+    const sys = isCloudAdapter ? this.scrub(rawSys) : rawSys;
 
-    this.adapter = voiceAdapter.createAdapter(providerId, {
-      settings: current,
-      apiKey,
-      model: providerId === "openai-realtime" ? av.openaiModel : av.localLlmModel,
-      voiceName: providerId === "openai-realtime" ? av.openaiVoice : av.localTtsEngine,
-      vadThreshold: av.vadThreshold,
-      systemPrompt: sys,
-      tools: providerId === "local-pipeline" ? tools.forLocal(this.offered, current) : this.offered,
-    });
+    try {
+      this.adapter = voiceAdapter.createAdapter(providerId, {
+        settings: current,
+        apiKey,
+        model: providerId === "openai-realtime" ? av.openaiModel : av.localLlmModel,
+        voiceName: providerId === "openai-realtime" ? av.openaiVoice : av.localTtsEngine,
+        vadThreshold: av.vadThreshold,
+        systemPrompt: sys,
+        tools: providerId === "local-pipeline" ? tools.forLocal(this.offered, current) : this.offered,
+      });
+    } catch (err) {
+      this.toPage({ type: "error", error: String(err?.message || err) });
+      this.client.close();
+      return;
+    }
 
     this.adapter.on("ready", ({ model }) => {
       this.ready = true;
@@ -305,9 +338,14 @@ class LiveSession {
     this.adapter.on("audio", (pcm) => {
       if (this.client.readyState === WebSocket.OPEN) this.client.send(pcm, { binary: true });
     });
-    this.adapter.on("transcript", ({ role, text }) => {
-      if (role === "user") this.turn.user += (this.turn.user ? " " : "") + text;
-      else this.turn.model += (this.turn.model ? " " : "") + text;
+    this.adapter.on("transcript", ({ role, text, delta }) => {
+      if (role === "user") {
+        this.turn.user += (this.turn.user ? " " : "") + text;
+      } else if (delta) {
+        this.turn.model += text;
+      } else {
+        this.turn.model += (this.turn.model && !/\s$/.test(this.turn.model) && !/^\s/.test(text) ? " " : "") + text;
+      }
       this.toPage({ type: "transcript", role, text });
     });
     this.adapter.on("interaction_status", ({ status }) => this.toPage({ type: "interaction_status", status }));
@@ -336,9 +374,12 @@ class LiveSession {
 
   async runOneAdapterTool(call) {
     if (this.closed || !this.adapter) return;
+    const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
     const result = await tools.run(call.name, call.args || {}, {
       settings: this.settings || settings.get(),
       source: "voice",
+      onAir: this.onAir,
+      withhold: this.withhold === true,
       googleAccessToken: null,
       confirm: (s, d) => this.confirm(s, d),
       onActivity: (text) => {
@@ -350,15 +391,17 @@ class LiveSession {
         this.toPage({ type: "draft", draft });
       },
       onRobot: (event) => this.toPage({ type: "robot", ...event }),
+      onWhiteboard: (event) => this.toPage({ type: "whiteboard", ...event }),
     });
-    this.adapter.sendToolResult(call.id, call.name, this.withhold ? redact.redactDeep(result, (this.settings || settings.get()).privacy?.redact) : result);
+    this.adapter.sendToolResult(call.id, call.name, isCloudAdapter ? this.scrub(result) : result);
   }
 
   // Typed in voice mode: Gemini answers it like something you said
   sendText(text) {
     if (this.adapter) {
       this.turn.user += (this.turn.user ? " " : "") + text;
-      this.adapter.sendText(text);
+      const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
+      this.adapter.sendText(isCloudAdapter ? this.scrub(text) : text);
       return;
     }
     if (!this.ready) {
@@ -366,7 +409,7 @@ class LiveSession {
       return;
     }
     this.turn.user += (this.turn.user ? " " : "") + text;
-    this.toGemini({ realtimeInput: { text } });
+    this.toGemini({ realtimeInput: { text: this.scrub(text) } });
   }
 
   fail(reason) {
@@ -380,6 +423,7 @@ class LiveSession {
   }
 
   connect() {
+    if (this.closed || this.adapter || !this.brain) return;
     const model = this.models[this.modelIndex];
     const upstream = new WebSocket(upstreamUrl(), { headers: { "x-goog-api-key": this.brain.key } });
     this.upstream = upstream;
@@ -517,7 +561,8 @@ class LiveSession {
   // isn't saved: only what you say (transcribed) or type counts as yours.
   greet() {
     this.holdMic();
-    this.toGemini({ realtimeInput: { text: prompt.greeting(this.settings || settings.get(), { chatId: this.chatId, onAir: this.onAir }) } });
+    const text = prompt.greeting(this.settings || settings.get(), { chatId: this.chatId, onAir: this.onAir, withhold: this.withhold });
+    this.toGemini({ realtimeInput: { text: this.scrub(text) } });
   }
 
   // Your mic isn't sent until its voice is on its way (then the page holds the mic itself while
@@ -604,8 +649,12 @@ class LiveSession {
   }
 
   summarize() {
-    if (!this.chatId || !this.brain) return;
-    summary.update(this.chatId, { key: this.brain.key, model: gemini.TASK_MODEL, window: HISTORY }).catch((err) => logger.debug("Summary skipped:", err.message));
+    if (!this.chatId) return;
+    const taskBrain = brains.forTask() || this.brain;
+    if (!taskBrain) return;
+    const cur = this.settings || settings.get();
+    if (taskBrain.kind === "cloud" && cur.privacy?.shareMemoryWithCloud === false) return;
+    summary.update(this.chatId, { api: taskBrain.api || gemini, key: taskBrain.key, model: taskBrain.model || gemini.TASK_MODEL, window: HISTORY }).catch((err) => logger.debug("Summary skipped:", err.message));
   }
 
   // ---------- Tools ----------
@@ -752,12 +801,12 @@ class LiveSession {
   // Switch between turns, so nothing is cut off; the session continues.
   onGoAway() {
     this.goingAway = true;
-    if (!this.turn.model && !this.toolsRunning) this.reconnect();
+    if (!this.turn.model && !this.turn.user && !this.toolsRunning) this.reconnect();
   }
 
   // quiet: a planned switch (see setRobot), not worth a "Reconnecting…" note
   reconnect({ quiet = false } = {}) {
-    if (this.closed) return;
+    if (this.closed || this.adapter || !this.brain) return;
     const old = this.upstream;
     this.upstream = null; // its close event is ignored from here on
     this.ready = false;

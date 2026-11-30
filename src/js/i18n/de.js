@@ -5786,4 +5786,8 @@ export default {
   "Tidying up: the {name}": "Räumt auf: {name}",
   "Tidy up: what it carried goes back to its place after a while": "Aufräumen: Was er getragen hat, kommt nach einer Weile an seinen Platz zurück",
   "The robot's look and settings, its rooms (with your models and photos in them), voice mode's toolbar and live voice settings, as one file to keep or move to another computer (no keys inside). Imported rooms come in as new rooms.": "Aussehen und Einstellungen des Roboters, seine Räume (mit deinen Modellen und Fotos darin), die Werkzeugleiste des Sprachmodus und die Live-Spracheinstellungen als eine Datei zum Aufbewahren oder Umziehen auf einen anderen Computer (ohne Schlüssel). Importierte Räume kommen als neue Räume hinzu.",
+  "Usage: /ask <question>": "Verwendung: /ask <Frage>",
+  "Only admin users may toggle notifications.": "Nur Administratoren dürfen Benachrichtigungen umschalten.",
+  "Do Not Disturb is now ON.": "Bitte nicht stören ist jetzt AN.",
+  "Do Not Disturb is now OFF.": "Bitte nicht stören ist jetzt AUS.",
 };

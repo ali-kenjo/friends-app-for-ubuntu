@@ -51,6 +51,7 @@ function load() {
 const save = (data) => writeJson(file, data);
 
 let access = null; // { token, expiresAt }
+let refreshPromise = null;
 const pending = new Map(); // state → { verifier, redirect, at }
 
 function status() {
@@ -135,8 +136,9 @@ async function finish({ code, state, error }) {
   if (!p) throw new Error("This sign-in link has expired. Start again from Friends.");
   const s = load();
   const data = await tokenRequest({ client_id: s.clientId, client_secret: keys.getSecret(SECRET), code, code_verifier: p.verifier, grant_type: "authorization_code", redirect_uri: p.redirect });
-  if (!data.refresh_token) throw new Error("Google didn't give Friends a way to stay signed in. Remove Friends' access at myaccount.google.com/permissions and try again.");
-  keys.setSecret(REFRESH, data.refresh_token);
+  const refreshToken = data.refresh_token || keys.getSecret(REFRESH);
+  if (!refreshToken) throw new Error("Google didn't give Friends a way to stay signed in. Remove Friends' access at myaccount.google.com/permissions and try again.");
+  if (data.refresh_token) keys.setSecret(REFRESH, data.refresh_token);
   access = { token: data.access_token, expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
   let account = null;
   try {
@@ -150,22 +152,29 @@ async function finish({ code, state, error }) {
 // A valid access token (renewed with the refresh token when needed), or null when not signed in
 async function token() {
   if (access && access.expiresAt - Date.now() > 2 * 60 * 1000) return access.token;
+  if (refreshPromise) return refreshPromise;
   const s = load();
   const refresh = keys.getSecret(REFRESH);
   if (!s.clientId || !refresh) return null;
-  try {
-    const data = await tokenRequest({ client_id: s.clientId, client_secret: keys.getSecret(SECRET), refresh_token: refresh, grant_type: "refresh_token" });
-    access = { token: data.access_token, expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
-    return access.token;
-  } catch (err) {
-    // Revoked, or expired (an app still in "Testing" on Google's side expires them after 7 days)
-    if (err.code === "invalid_grant") {
-      logger.warn("Google sign-in expired or was revoked; sign in again.");
-      forget();
-      return null;
+  refreshPromise = (async () => {
+    try {
+      const data = await tokenRequest({ client_id: s.clientId, client_secret: keys.getSecret(SECRET), refresh_token: refresh, grant_type: "refresh_token" });
+      if (data.refresh_token) keys.setSecret(REFRESH, data.refresh_token);
+      access = { token: data.access_token, expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
+      return access.token;
+    } catch (err) {
+      // Revoked, or expired (an app still in "Testing" on Google's side expires them after 7 days)
+      if (err.code === "invalid_grant") {
+        logger.warn("Google sign-in expired or was revoked; sign in again.");
+        forget();
+        return null;
+      }
+      throw err;
+    } finally {
+      refreshPromise = null;
     }
-    throw err;
-  }
+  })();
+  return refreshPromise;
 }
 
 async function disconnect() {

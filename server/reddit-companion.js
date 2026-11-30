@@ -243,6 +243,7 @@ async function processIncomingMessage(item) {
     return;
   }
 
+  const isPublicComment = item.was_comment === true || item.name?.startsWith("t1_") || item.name?.startsWith("t3_");
   const isCommand = rawText.startsWith("/");
   const [cmd, ...argsList] = isCommand ? rawText.split(/\s+/) : ["", ""];
   const args = argsList.join(" ").trim();
@@ -255,8 +256,8 @@ async function processIncomingMessage(item) {
         ``,
         `Commands:`,
         `• \`/status\` - View bot status, model & active missions`,
-        `• \`/today\` or \`/tasks\` - View your daily tasks and schedule`,
-        `• \`/remind <text>\` - Set a quick reminder`,
+        `• \`/today\` or \`/tasks\` - View your daily tasks and schedule (PM only)`,
+        `• \`/remind <text> in <minutes>\` - Set a quick reminder`,
         `• \`/mission <goal>\` - Launch an autonomous background task`,
         `• \`/stop\` - Stop active missions`,
         `• \`/ask <question>\` or reply directly - Chat with your companion`,
@@ -279,12 +280,20 @@ async function processIncomingMessage(item) {
     }
 
     if (command === "/today" || command === "/tasks") {
+      if (isPublicComment) {
+        await sendReply(item, "🔒 For privacy, `/today` and `/tasks` are only available in private messages (PMs).");
+        return;
+      }
       let tasksText = "No schedule found.";
       try {
-        const todayData = await life.today?.();
-        if (todayData && todayData.tasks) {
-          const list = todayData.tasks.map((t) => `• [${t.done ? "x" : " "}] ${t.text}`).join("\n");
-          tasksText = list || "No pending tasks for today.";
+        if (command === "/tasks") {
+          const openTasks = life.listTasks().filter((t) => !t.done);
+          tasksText = openTasks.length
+            ? openTasks.slice(0, 15).map((t) => `• [ ] ${t.title}${t.due ? ` (due ${t.due})` : ""}`).join("\n")
+            : "No pending tasks.";
+        } else {
+          const agendaLines = life.agenda();
+          tasksText = agendaLines.length ? agendaLines.join("\n") : "No pending tasks or events for today.";
         }
       } catch (err) {
         tasksText = `Schedule lookup: ${err.message}`;
@@ -295,12 +304,15 @@ async function processIncomingMessage(item) {
 
     if (command === "/remind") {
       if (!args) {
-        await sendReply(item, "Usage: `/remind <text>`");
+        await sendReply(item, "Usage: `/remind <text> in <minutes>`");
         return;
       }
       try {
-        await life.addReminder?.(args);
-        await sendReply(item, `✅ Reminder set: "${args}"`);
+        const match = args.match(/^(.*?)\s+in\s+(\d+)\s*(?:m|min|mins|minutes)?$/i);
+        const remText = match ? match[1].trim() : args;
+        const mins = match ? Number(match[2]) : 30;
+        life.addReminder({ text: remText, inMinutes: mins });
+        await sendReply(item, `✅ Reminder set for "${remText}" in ${mins} minute${mins === 1 ? "" : "s"}.`);
       } catch (err) {
         await sendReply(item, `Failed to set reminder: ${err.message}`);
       }
@@ -339,13 +351,20 @@ async function processIncomingMessage(item) {
       return;
     }
 
-    // Direct chat
+    // Direct chat (public thread comments withhold personal memory/life data)
     const chatPrompt = command === "/ask" ? args : rawText;
+    if (!chatPrompt) {
+      await sendReply(item, "Usage: `/ask <your question>`");
+      return;
+    }
     if (handlers.chat) {
       const response = await handlers.chat(chatPrompt, {
+        platform: "Reddit",
         from: author,
         channel: "reddit",
         role,
+        onAir: isPublicComment,
+        withhold: isPublicComment,
       });
       const replyText = typeof response === "string" ? response : (response?.text || "Received.");
       await sendReply(item, replyText);

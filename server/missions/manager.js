@@ -93,7 +93,7 @@ async function ask({ system, prompt, tier = "plan", json = false, temperature = 
   if (!local) {
     throw Object.assign(new Error(isPrivate ? "Private mode is on, and there is no local model for the manager. Add one in Settings → AI & privacy." : "There is no AI to plan with. Add Gemini or a local model in Settings → AI & privacy."), { code: "NO_MANAGER" });
   }
-  const text = await models.use(local, { role: "manager", why: "The manager (local)", mission: mission?.id }, (brain) => brain.api.generateText({ key: "", model: brain.model, system, prompt, temperature, json, signal: ctx.signal }));
+  const text = await models.use(local, { role: "manager", why: "The manager (local)", mission: mission?.id, signal: ctx.signal }, (brain) => brain.api.generateText({ key: "", model: brain.model, system, prompt, temperature, json, signal: ctx.signal }));
   if (mission) {
     mission.usage.localCalls++;
     ctx.onCall?.({ kind: "local", model: local.model, tier });
@@ -168,8 +168,8 @@ async function plan(mission, w, ctx) {
     "- `actions` lists EVERY side effect of the step, exactly. The user approves only what is listed here: anything else stops the mission and asks. Reading, searching and thinking need no action.",
     "  Action types and their fields:",
     '    {"type":"email_send","to":["a@b.com"],"subject":"…"}   {"type":"email_draft","to":[…],"subject":"…"}   {"type":"telegram_send"}',
-    '    {"type":"calendar_create","what":"event title"}   {"type":"file_write","path":"~/Documents/reports"}   {"type":"file_delete","path":"~/Downloads/old.zip"}',
-    '    {"type":"vault_write","title":"note title"}   {"type":"data_write","kind":"tasks|reminders|calendar|habits|journal|memory"}',
+    '    {"type":"calendar_create","what":"event title"}   {"type":"calendar_change","what":"event title"}   {"type":"file_write","path":"~/Documents/reports"}   {"type":"file_delete","path":"~/Downloads/old.zip"}',
+    '    {"type":"vault_write","title":"note title"}   {"type":"data_write","kind":"tasks|reminders|calendar|habits|journal|memory|focus|whiteboard"}   {"type":"tool","tool":"github_create_issue"}',
     '    {"type":"command","command":"npm test"}  (a trailing * allows any arguments, e.g. "node *")   {"type":"install","what":"express (npm)"}',
     '    {"type":"internet"}  (MUST be declared on any step that needs the network, such as npm install, git clone, curl, downloading datasets; command wildcards never grant network access)',
     "- The mission has its own working folder: files in it need no action. Files anywhere else need file_write or file_delete with the folder or file (only inside the user's allowed folders). Deleting always means moving to the trash.",

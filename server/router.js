@@ -281,7 +281,7 @@ async function execute(plan, io) {
       io.emit(describe({ ...local, reason: "You kept it local" }));
       const r = await attempt(local, { hasNext: false });
       if (r.ok && r.visible) return { step: local, ttftMs: r.ttftMs };
-      if (io.signal?.aborted) throw r.err;
+      if (io.signal?.aborted) throw r.err || Object.assign(new Error("Stopped."), { name: "AbortError" });
       note(local, r);
       fail();
     }
@@ -300,11 +300,11 @@ async function execute(plan, io) {
     const results = await Promise.all(plan.steps.map((step) => attempt(step, { claim, register: (ctl) => controllers.set(step, ctl) })));
     const won = results.find((r) => r.step === winner);
     if (won?.ok && won.visible) {
-      forgive(won.step.kind);
+      if (io.track !== false) forgive(won.step.kind);
       return { step: won.step, ttftMs: won.ttftMs };
     }
-    if (won) throw won.err; // it had started: nothing else can take over
-    if (io.signal?.aborted) throw results[0].err;
+    if (won) throw won.err || new Error("The AI stopped."); // it had started: nothing else can take over
+    if (io.signal?.aborted) throw results[0]?.err || Object.assign(new Error("Stopped."), { name: "AbortError" });
     results.forEach((r) => note(r.step, r));
     fail();
   }

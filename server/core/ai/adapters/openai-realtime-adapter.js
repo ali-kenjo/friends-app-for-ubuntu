@@ -3,6 +3,7 @@
 const { WebSocket } = require("ws");
 const { VoiceProviderAdapter } = require("../voice-adapter");
 const roomContext = require("../room-context");
+const { lowerTypes } = require("../../../openai");
 
 const DEFAULT_OPENAI_REALTIME = "wss://api.openai.com/v1/realtime";
 
@@ -11,17 +12,26 @@ function toOpenAITools(tools = []) {
     type: "function",
     name: t.name,
     description: t.description || "",
-    parameters: {
-      type: "object",
-      properties: Object.fromEntries(
-        Object.entries(t.parameters?.properties || {}).map(([k, v]) => [
-          k,
-          { ...v, type: String(v.type || "string").toLowerCase() },
-        ])
-      ),
-      ...(Array.isArray(t.parameters?.required) ? { required: t.parameters.required } : {}),
-    },
+    parameters: lowerTypes(t.parameters || { type: "object", properties: {} }),
   }));
+}
+
+// Upsamples 16kHz mono PCM16 to 24kHz mono PCM16 (ratio 3:2) via linear interpolation
+function upsample16kTo24k(pcm16) {
+  const inSamples = Math.floor(pcm16.length / 2);
+  if (inSamples === 0) return Buffer.alloc(0);
+  const outSamples = Math.floor((inSamples * 3) / 2);
+  const out = Buffer.allocUnsafe(outSamples * 2);
+  for (let i = 0; i < outSamples; i++) {
+    const pos = (i * 2) / 3;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const s0 = pcm16.readInt16LE(Math.min(idx, inSamples - 1) * 2);
+    const s1 = pcm16.readInt16LE(Math.min(idx + 1, inSamples - 1) * 2);
+    const sample = Math.max(-32768, Math.min(32767, Math.round(s0 + (s1 - s0) * frac)));
+    out.writeInt16LE(sample, i * 2);
+  }
+  return out;
 }
 
 class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
@@ -34,7 +44,13 @@ class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
     this.apiKey = options.apiKey || "";
     this.systemPrompt = options.systemPrompt || "";
     this.tools = Array.isArray(options.tools) ? options.tools : [];
-    this.vadThreshold = Number(options.vadThreshold || 0.5);
+    const rawVad = Number(options.vadThreshold);
+    // Settings vadThreshold is RMS [0.005..0.4]; direct Realtime probability is [0.1..0.95]
+    this.serverVadThreshold = Number.isFinite(rawVad) && rawVad > 0
+      ? (rawVad <= 0.4 ? Math.min(0.85, Math.max(0.2, Math.round((0.35 + rawVad * 1.2) * 100) / 100)) : Math.min(0.95, Math.max(0.1, rawVad)))
+      : 0.5;
+    this.pendingFunctionCalls = new Set();
+    this.responseFinished = true;
     this.upstreamUrl = options.upstreamUrl || process.env.FRIENDS_OPENAI_REALTIME_URL || `${DEFAULT_OPENAI_REALTIME}?model=${encodeURIComponent(this.model)}`;
   }
 
@@ -64,7 +80,7 @@ class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
     const persona = this.options.settings?.aiVoice?.systemPersona
       ? `\n\n## Custom Robot Personality\n${this.options.settings.aiVoice.systemPersona}`
       : "";
-    const instructions = `${this.systemPrompt}${persona}\n\n${roomContext.formatPromptBlock()}`.trim();
+    const instructions = `${this.systemPrompt}${persona}\n\n${roomContext.formatPromptBlock(undefined, { settings: this.options.settings })}`.trim();
 
     this.ws.send(
       JSON.stringify({
@@ -78,7 +94,7 @@ class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
           input_audio_transcription: { model: "whisper-1" },
           turn_detection: {
             type: "server_vad",
-            threshold: Math.min(0.95, Math.max(0.1, this.vadThreshold * 10)),
+            threshold: this.serverVadThreshold,
             prefix_padding_ms: 280,
             silence_duration_ms: 480,
           },
@@ -124,10 +140,20 @@ class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
         }
         break;
       }
+      case "response.created": {
+        this.responseFinished = false;
+        break;
+      }
       case "response.audio_transcript.delta": {
         if (msg.delta) {
           this.setInteractionStatus("IN_PROGRESS");
-          this.emit("transcript", { role: "model", text: msg.delta });
+          this.emit("transcript", { role: "model", text: msg.delta, delta: true });
+        }
+        break;
+      }
+      case "response.output_item.added": {
+        if (msg.item?.type === "function_call" && msg.item.call_id) {
+          this.pendingFunctionCalls.add(msg.item.call_id);
         }
         break;
       }
@@ -136,12 +162,16 @@ class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
         try {
           args = JSON.parse(msg.arguments || "{}");
         } catch {}
+        if (msg.call_id) this.pendingFunctionCalls.add(msg.call_id);
         this.emit("tool_calls", [{ id: msg.call_id, name: msg.name, args }]);
         break;
       }
       case "response.done": {
-        this.setInteractionStatus("IDLE");
-        this.emit("turn_complete");
+        this.responseFinished = true;
+        if (this.pendingFunctionCalls.size === 0) {
+          this.setInteractionStatus("IDLE");
+          this.emit("turn_complete");
+        }
         break;
       }
       case "error": {
@@ -155,11 +185,13 @@ class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
 
   sendAudio(pcmBuffer) {
     if (!this.ready || this.ws?.readyState !== WebSocket.OPEN) return;
-    // OpenAI Realtime accepts 24kHz PCM16 cleanly or resampled 16->24kHz; forward buffered PCM bytes
+    // Mic stream from the page is 16kHz mono PCM16; OpenAI Realtime expects 24kHz mono PCM16
+    const pcm24 = upsample16kTo24k(Buffer.from(pcmBuffer));
+    if (!pcm24.length) return;
     this.ws.send(
       JSON.stringify({
         type: "input_audio_buffer.append",
-        audio: Buffer.from(pcmBuffer).toString("base64"),
+        audio: pcm24.toString("base64"),
       })
     );
   }
@@ -212,7 +244,10 @@ class OpenAIRealtimeAdapter extends VoiceProviderAdapter {
         },
       })
     );
-    this.ws.send(JSON.stringify({ type: "response.create" }));
+    this.pendingFunctionCalls.delete(callId);
+    if (this.pendingFunctionCalls.size === 0) {
+      this.ws.send(JSON.stringify({ type: "response.create" }));
+    }
   }
 
   interrupt() {

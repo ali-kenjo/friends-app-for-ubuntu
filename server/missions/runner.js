@@ -93,7 +93,7 @@ function view(m) {
   };
 }
 
-const save = (m) => store.save(m);
+const save = (m) => (store.find(m.id) ? store.save(m) : m);
 const line = (m, type, text, extra) => store.note(m, type, text, extra);
 
 // ---------- What the models are told about this computer and you ----------
@@ -178,6 +178,8 @@ async function prepare(m) {
 
 // ---------- Errors become the right state ----------
 async function settle(m, err, where) {
+  if (!store.find(m.id)) return;
+  if (live.get(m.id)?.pausing) return;
   if (err.name === "AbortError" || live.get(m.id)?.stopping) {
     m.status = "stopped";
     m.pause = null;
@@ -306,7 +308,7 @@ function automate(id, { schedule = null, trigger = null, name = "" } = {}) {
 
 // ---------- 3. Running ----------
 function startLive(m) {
-  const entry = { controller: new AbortController(), approvals: new Map(), timer: null, stopping: false };
+  const entry = { controller: new AbortController(), approvals: new Map(), timer: null, stopping: false, pausing: false };
   live.set(m.id, entry);
   return entry;
 }
@@ -321,23 +323,36 @@ const running = () => [...live.values()].filter((e) => e.running).length;
 
 // How many missions run at once: the rest wait their turn
 const waitingQueue = [];
-function run(m) {
-  const max = settingsModule.get().missions.maxConcurrent || require("../hardware").last()?.fit.missionsAtOnce || 2;
-  if (running() >= max) {
-    m.status = "running";
-    m.pause = { kind: "queued", message: "Another mission is running; this one starts when it's done." };
-    save(m);
-    waitingQueue.push(m.id);
-    emit(m, "queued");
-    return;
+function unqueue(id) {
+  for (let i = waitingQueue.length - 1; i >= 0; i--) {
+    if (waitingQueue[i] === id) waitingQueue.splice(i, 1);
   }
-  execute(m).finally(() => {
+}
+
+function drainWaitingQueue() {
+  const max = settingsModule.get().missions.maxConcurrent || require("../hardware").last()?.fit.missionsAtOnce || 2;
+  while (waitingQueue.length && running() < max) {
     const next = waitingQueue.shift();
     const waiting = next && store.find(next);
     if (waiting && waiting.status === "running" && waiting.pause?.kind === "queued") {
       waiting.pause = null;
       run(waiting);
     }
+  }
+}
+
+function run(m) {
+  const max = settingsModule.get().missions.maxConcurrent || require("../hardware").last()?.fit.missionsAtOnce || 2;
+  if (running() >= max) {
+    m.status = "running";
+    m.pause = { kind: "queued", message: "Another mission is running; this one starts when it's done." };
+    save(m);
+    if (!waitingQueue.includes(m.id)) waitingQueue.push(m.id);
+    emit(m, "queued");
+    return;
+  }
+  execute(m).finally(() => {
+    drainWaitingQueue();
   });
 }
 
@@ -757,6 +772,7 @@ function fallbackReport(m, facts) {
 // ---------- Stop, resume, remove ----------
 function stop(id) {
   const m = store.get(id);
+  unqueue(id);
   if (["done", "failed", "stopped"].includes(m.status)) return view(m);
   const entry = live.get(id);
   if (entry) {
@@ -789,8 +805,11 @@ function stopAll() {
 function pause(id) {
   const m = store.get(id);
   if (m.status !== "running") throw new Error("Only a running mission can be paused.");
+  unqueue(id);
   const entry = live.get(id);
   if (entry) {
+    entry.pausing = true;
+    for (const answer of [...entry.approvals.values()]) answer(false);
     entry.controller.abort();
     clearTimeout(entry.timer);
   }
@@ -850,9 +869,17 @@ function editStepInRun(id, stepId, updates = {}) {
   if (updates.title) s.title = clip(updates.title, 120);
   if (updates.inputs !== undefined) s.inputs = String(updates.inputs).slice(0, 4000);
   if (updates.output !== undefined) s.output = String(updates.output).slice(0, 4000);
-  if (updates.role) s.role = updates.role;
-  if (Array.isArray(updates.tools)) s.tools = updates.tools;
-  if (Array.isArray(updates.actions)) s.actions = updates.actions;
+  if (updates.role) {
+    const validRoles = specialists.list(settingsModule.get()).map((r) => r.id).concat("manager");
+    if (validRoles.includes(updates.role)) s.role = updates.role;
+  }
+  if (Array.isArray(updates.actions)) {
+    s.actions = updates.actions.map((a, idx) => planner.normalizeAction(a, s.id, idx)).filter(Boolean);
+  }
+  if (Array.isArray(updates.tools)) {
+    s.tools = [...new Set(updates.tools.map(String).filter(Boolean))].slice(0, 40);
+  }
+  planner.finish(m.plan);
   line(m, "step", `Edited step ${s.id}: ${s.title}`);
   store.audit(m.id, { type: "step-edited", step: s.id, updates });
   save(m);
@@ -921,8 +948,9 @@ function resume(id, { extend = false } = {}) {
     return view(m);
   }
   if (extend && m.pause?.which) {
-    const key = m.pause.which;
-    m.limits[key] = Math.min(settingsModule.get().missions.caps[key] * 2 || Infinity, Math.max(1, m.limits[key] * 2));
+    const key = m.pause.which === "cloudCalls" ? "maxCloudCalls" : m.pause.which;
+    const capVal = settingsModule.get().missions.caps[key];
+    m.limits[key] = Math.min((capVal ? capVal * 2 : Infinity), Math.max(1, (m.limits[key] || 1) * 2));
     if (m.plan.limits) m.plan.limits[key] = m.limits[key];
   }
   const entry = live.get(m.id);
@@ -945,8 +973,16 @@ function resume(id, { extend = false } = {}) {
 }
 
 function remove(id) {
-  const m = store.get(id);
-  if (["running", "planning"].includes(m.status) && live.get(id)?.running) stop(id);
+  store.get(id);
+  unqueue(id);
+  const entry = live.get(id);
+  if (entry) {
+    entry.stopping = true;
+    for (const answer of [...entry.approvals.values()]) answer(false);
+    entry.controller.abort();
+    clearTimeout(entry.timer);
+    live.delete(id);
+  }
   store.remove(id);
   events.emit("event", { type: "removed", mission: { id } });
   return { ok: true };

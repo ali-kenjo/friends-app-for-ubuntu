@@ -57,19 +57,47 @@ async function use(brain, info = {}, fn) {
   const isChat = isChatTask(info);
   const prio = isChat ? 10 : (info.priority === "high" ? 5 : (info.preload ? -1 : 0));
 
+  let holding = false;
+
   const acquireTurn = () => {
+    if (info.signal?.aborted) {
+      return Promise.reject(Object.assign(new Error("Stopped."), { name: "AbortError" }));
+    }
     if (!busy) {
       busy = true;
+      holding = true;
       currentChat = isChat;
       return Promise.resolve();
     }
     return new Promise((resolve, reject) => {
-      const item = { priority: prio, resolve, reject, info, isChat };
+      const item = {
+        priority: prio,
+        info,
+        isChat,
+        resolve: () => {
+          info.signal?.removeEventListener("abort", onAbort);
+          holding = true;
+          resolve();
+        },
+        reject,
+      };
+      const onAbort = () => {
+        const at = waiters.indexOf(item);
+        if (at >= 0) waiters.splice(at, 1);
+        reject(Object.assign(new Error("Stopped."), { name: "AbortError" }));
+      };
+      info.signal?.addEventListener("abort", onAbort, { once: true });
       // Insert in priority order: higher priority first; for equal priority, FIFO
       const idx = waiters.findIndex((w) => w.priority < prio);
       if (idx === -1) waiters.push(item);
       else waiters.splice(idx, 0, item);
     });
+  };
+
+  const releaseTurn = () => {
+    if (!holding) return;
+    holding = false;
+    dispatchNext();
   };
 
   // Gets the model ready (when another one was loaded, or this role takes over) and says so
@@ -100,7 +128,7 @@ async function use(brain, info = {}, fn) {
   let prepared = {};
   const control = {
     async pause(promise) {
-      dispatchNext();
+      releaseTurn();
       try {
         return await promise;
       } finally {
@@ -110,13 +138,13 @@ async function use(brain, info = {}, fn) {
     },
   };
 
+  await acquireTurn();
   try {
-    await acquireTurn();
     if (info.signal?.aborted) throw Object.assign(new Error("Stopped."), { name: "AbortError" });
     prepared = await ready();
     return await fn(prepared.brain || brain, control);
   } finally {
-    dispatchNext();
+    releaseTurn();
   }
 }
 

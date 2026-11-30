@@ -18,11 +18,11 @@ const logger = require("./logger");
 const dir = path.join(dataDir, "backups");
 const FORMAT = "friends-backup";
 const NAME = /^friends-[0-9TZ-]+-(auto|manual|before-restore|import)\.json\.gz$/;
-// Never in a backup: API keys, the desktop window's browser cache, the speech
+// Never in a backup: API keys, session auth tokens, the desktop window's browser cache, the speech
 // models (~1 GB, downloaded again by the setup), the backups, half-written files
-const SKIP = [/^secrets\.json$/, /^desktop(\/|$)/, /^voice(\/|$)/, /^backups(\/|$)/, /\.tmp$/, /(^|\/)\.health-probe$/, /(^|\/)\.env/, /\.key$/];
+const SKIP = [/^secrets\.json$/, /^session-token$/, /^desktop(\/|$)/, /^voice(\/|$)/, /^backups(\/|$)/, /\.tmp$/, /(^|\/)\.health-probe$/, /(^|\/)\.env/, /\.key$/];
 // Only with files: true
-const LARGE = [/^attachments\//, /^robot\/.*\.glb$/, /^whiteboards\/[\w-]+\.assets\//];
+const LARGE = [/^attachments\//, /^robot\/.*\.glb$/, /^whiteboards\/[\w-]+\.assets\//, /^studio-assets\//];
 // What a path inside a backup may look like (nothing outside the data folder)
 const SAFE_PATH = /^[\w][\w.-]*(\/[\w][\w.-]*){0,6}$/;
 const MAX_FILE = 40 * 1024 * 1024;
@@ -87,7 +87,7 @@ const pack = (backup) => zlib.gzipSync(JSON.stringify(backup), { level: 6 });
 function unpack(buffer) {
   let text;
   try {
-    text = (buffer[0] === 0x1f && buffer[1] === 0x8b ? zlib.gunzipSync(buffer, { maxOutputLength: 1024 * 1024 * 1024 }) : buffer).toString("utf8");
+    text = (buffer[0] === 0x1f && buffer[1] === 0x8b ? zlib.gunzipSync(buffer, { maxOutputLength: 256 * 1024 * 1024 }) : buffer).toString("utf8");
   } catch {
     throw new Error("That file isn't a Friends backup (it can't be unpacked).");
   }

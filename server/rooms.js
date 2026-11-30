@@ -395,10 +395,18 @@ function readGlb(buffer) {
   if (buffer.readUInt32LE(16) !== JSON_CHUNK || 20 + jsonLen > buffer.length) throw bad("The model's description is damaged.");
   const json = parseJson(buffer.subarray(20, 20 + jsonLen).toString("utf8"));
   if (!json || typeof json !== "object") throw bad("The model's description is damaged.");
+  for (const list of [json.buffers, json.images]) {
+    for (const item of Array.isArray(list) ? list : []) {
+      if (item && typeof item.uri === "string" && !item.uri.startsWith("data:")) {
+        throw bad("The model references external files; pack everything inside the .glb.");
+      }
+    }
+  }
   let bin = null;
   const binStart = 20 + jsonLen;
   if (binStart + 8 <= buffer.length && buffer.readUInt32LE(binStart + 4) === BIN_CHUNK) {
     const binLen = buffer.readUInt32LE(binStart);
+    if (binStart + 8 + binLen > buffer.length) throw bad("The model's binary data is truncated.");
     bin = buffer.subarray(binStart + 8, binStart + 8 + binLen);
   }
   return { json, bin };
@@ -429,12 +437,21 @@ function imageSize(buf) {
   if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
   if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
     let i = 2;
-    while (i + 9 < buf.length) {
+    while (i + 1 < buf.length) {
       if (buf[i] !== 0xff) return null;
-      const marker = buf[i + 1];
-      const len = buf.readUInt16BE(i + 2);
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
-      i += 2 + len;
+      while (i < buf.length && buf[i] === 0xff) i++;
+      if (i >= buf.length) return null;
+      const marker = buf[i++];
+      if (marker === 0xd9 || marker === 0xda) return null;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (i + 2 > buf.length) return null;
+      const len = buf.readUInt16BE(i);
+      if (len < 2 || i + len > buf.length) return null;
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        if (i + 7 > buf.length) return null;
+        return [buf.readUInt16BE(i + 5), buf.readUInt16BE(i + 3)];
+      }
+      i += len;
     }
   }
   return null;

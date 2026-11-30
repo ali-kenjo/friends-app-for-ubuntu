@@ -189,6 +189,7 @@ async function sweep({ getBrain, getSettings, limit = 3 } = {}) {
   if (s.companion?.recall === false) return 0;
   const brain = getBrain();
   if (!brain) return 0;
+  if (brain.kind === "cloud" && s.privacy?.shareMemoryWithCloud === false) return 0;
   running = true;
   let done = 0;
   try {

@@ -138,6 +138,9 @@ function wrap(api, brain, settings) {
     guard();
     const r = rules();
     const next = { ...args };
+    if (next.temperature === undefined && own(params.temperature) !== undefined) next.temperature = params.temperature;
+    if (next.topP === undefined && own(params.topP) !== undefined && params.topP > 0) next.topP = params.topP;
+    if (params.systemPrefix) next.system = `${params.systemPrefix}\n\n${next.system || ""}`.trim();
     if (redact.active(r.redact)) {
       if (next.prompt) next.prompt = redact.redactText(next.prompt, r.redact);
       if (next.system) next.system = redact.redactText(next.system, r.redact);
@@ -145,7 +148,26 @@ function wrap(api, brain, settings) {
     return run(() => withIdle(args.signal, r.timeout, brain.name || "The AI", (signal) => api.generateText({ ...next, signal })), { started: () => false });
   }
 
-  return { ...api, streamChat, generateText };
+  const wrapped = { ...api, streamChat, generateText };
+  if (typeof api.searchWeb === "function") {
+    wrapped.searchWeb = async (args) => {
+      guard();
+      const r = rules();
+      const next = { ...args };
+      if (redact.active(r.redact) && next.query) next.query = redact.redactText(next.query, r.redact);
+      return run(() => withIdle(args.signal, r.timeout, brain.name || "The AI", (signal) => api.searchWeb({ ...next, signal })), { started: () => false });
+    };
+  }
+  if (typeof api.speak === "function") {
+    wrapped.speak = async (args = {}) => {
+      guard();
+      const r = rules();
+      const next = { ...args };
+      if (redact.active(r.redact) && next.text) next.text = redact.redactText(next.text, r.redact);
+      return api.speak(next);
+    };
+  }
+  return wrapped;
 }
 
 module.exports = { wrap, withIdle, isTransient };

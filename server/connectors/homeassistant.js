@@ -17,27 +17,33 @@ function ha(cfg, path, options = {}) {
   return api(`${base(cfg)}/api${path}`, { ...options, headers: { Authorization: `Bearer ${cfg.token}`, ...(options.headers || {}) }, what: "Home Assistant" });
 }
 
+const SAFE_ENTITY_ID = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/i;
+
 // The service to call for an action on an entity
 function serviceFor(entityId, action, args = {}) {
-  const domain = entityId.split(".")[0];
-  if (!CONTROLLABLE.includes(domain)) throw new Error(`${entityId} can't be controlled from here.`);
-  const data = { entity_id: entityId };
-  let service = action;
-  if (domain === "cover") service = { open: "open_cover", close: "close_cover", turn_on: "open_cover", turn_off: "close_cover", toggle: "toggle" }[action];
-  else if (domain === "lock") service = { lock: "lock", unlock: "unlock", turn_on: "lock", turn_off: "unlock" }[action];
+  const cleanEntity = String(entityId || "").trim();
+  const cleanAction = String(action || "").trim();
+  if (!SAFE_ENTITY_ID.test(cleanEntity)) throw new Error("Invalid Home Assistant entity_id.");
+  if (!ACTIONS.includes(cleanAction)) throw new Error(`Unsupported Home Assistant action: "${cleanAction}".`);
+  const domain = cleanEntity.split(".")[0].toLowerCase();
+  if (!CONTROLLABLE.includes(domain)) throw new Error(`${cleanEntity} can't be controlled from here.`);
+  const data = { entity_id: cleanEntity };
+  let service = cleanAction;
+  if (domain === "cover") service = { open: "open_cover", close: "close_cover", turn_on: "open_cover", turn_off: "close_cover", toggle: "toggle" }[cleanAction];
+  else if (domain === "lock") service = { lock: "lock", unlock: "unlock", turn_on: "lock", turn_off: "unlock" }[cleanAction];
   else if (domain === "scene" || domain === "script") service = "turn_on";
   else if (domain === "button") service = "press";
-  else if (action === "set_temperature") {
+  else if (cleanAction === "set_temperature") {
     if (!Number.isFinite(Number(args.value))) throw new Error("Which temperature?");
     data.temperature = Number(args.value);
-  } else if (action === "play_pause") service = "media_play_pause";
-  else if (action === "volume_set") {
+  } else if (cleanAction === "play_pause") service = "media_play_pause";
+  else if (cleanAction === "volume_set") {
     data.volume_level = Math.min(1, Math.max(0, Number(args.value) / 100));
     service = "volume_set";
-  } else if (action === "activate") service = "turn_on";
+  } else if (cleanAction === "activate") service = "turn_on";
   if (domain === "light" && service === "turn_on" && Number.isFinite(Number(args.value))) data.brightness_pct = Math.min(100, Math.max(1, Number(args.value)));
-  if (!service) throw new Error(`"${action}" doesn't work for ${domain}.`);
-  return { domain: domain === "scene" || domain === "script" || domain === "button" ? domain : domain, service, data };
+  if (!service) throw new Error(`"${cleanAction}" doesn't work for ${domain}.`);
+  return { domain, service, data };
 }
 
 module.exports = {

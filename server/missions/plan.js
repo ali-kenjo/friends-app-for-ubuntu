@@ -28,7 +28,7 @@ const TYPES = {
   install: { risk: "system", fields: ["what"], label: "Install a package in the project" },
   internet: { risk: "external", fields: [], label: "Uses the internet" },
 };
-const DATA_KINDS = ["tasks", "reminders", "calendar", "habits", "journal", "memory", "focus"];
+const DATA_KINDS = ["tasks", "reminders", "calendar", "habits", "journal", "memory", "focus", "whiteboard"];
 const MAX_STEPS_IN_PLAN = 20;
 
 const clip = (value, max) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -153,12 +153,16 @@ function normalizeLimits(raw = {}, defaults = {}, caps = {}) {
 // Derived parts: each step's risk, the tools it may really use, the one list of actions, the plan's risk
 function finish(plan) {
   const listedTypes = new Set(plan.steps.flatMap((s) => s.actions.map((a) => a.type)));
+  const listedToolNames = new Set(plan.steps.flatMap((s) => s.actions.filter((a) => a.type === "tool" && a.tool).map((a) => a.tool)));
   const actions = [];
   for (const step of plan.steps) {
     step.tools = step.tools.filter((tool) => {
+      if (tool === "delete_calendar_event") {
+        return listedTypes.has("calendar_change") || plan.steps.some((s) => s.actions.some((a) => a.type === "data_write" && a.kind === "calendar"));
+      }
       const need = ACTION_FOR_TOOL[tool] || (TOOLS[tool] && NEEDS_LISTING.has(TOOLS[tool].risk) ? "tool" : null);
       if (!need) return true;
-      if (need === "tool") return step.actions.some((a) => a.type === "tool" && a.tool === tool) || listedTypes.has("tool");
+      if (need === "tool") return listedToolNames.has(tool);
       return listedTypes.has(need);
     });
     step.risk = step.actions.reduce((risk, a) => maxRisk(risk, a.risk), "read");

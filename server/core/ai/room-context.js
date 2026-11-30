@@ -17,6 +17,7 @@ const text = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, 
 class RoomContextRegistry extends EventEmitter {
   constructor() {
     super();
+    this.setMaxListeners(0);
     this.latest = { state: {}, filming: false, updatedAt: null };
     rooms.events?.on("change", () => this.emit("change", this.latest));
   }

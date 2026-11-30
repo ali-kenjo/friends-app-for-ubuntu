@@ -8,8 +8,8 @@ const chats = require("./chats");
 const router = require("./router");
 const tools = require("./tools");
 const prompt = require("./prompt");
+const models = require("./models");
 const logger = require("./logger");
-const redact = require("./redact");
 
 const TITLE = "Telegram";
 const WINDOW = 14; // messages the AI sees
@@ -28,7 +28,9 @@ const toContents = (messages) =>
 // googleToken: () → the token the helper keeps (or null). Returns the reply text.
 async function reply(text, { platform = TITLE, googleToken = async () => null, onActivity = () => {}, onAir = false, withhold = false, isGroup = false, chatId: tgChatId = null } = {}) {
   const settings = settingsModule.get();
-  const chatTitle = isGroup && tgChatId ? `Telegram (Group ${tgChatId})` : TITLE;
+  const label = String(platform || TITLE).trim() || TITLE;
+  const source = label.toLowerCase() === "reddit" ? "reddit" : "telegram";
+  const chatTitle = isGroup && tgChatId ? `${label} (Group ${tgChatId})` : label;
   const chat = findChat(chatTitle);
   const userMessage = { id: require("crypto").randomUUID(), role: "user", text: String(text).trim(), at: Date.now() };
   chat.messages.push(userMessage);
@@ -42,7 +44,13 @@ async function reply(text, { platform = TITLE, googleToken = async () => null, o
     voice: false,
     force: null,
     preferId: null,
-    deps: { has: brains.has, byKind: brains.getByKind, chosen: (id) => brains.getForChat(id), privateMode: settings.privacy?.localOnly === true },
+    deps: {
+      has: brains.has,
+      byKind: brains.getByKind,
+      chosen: (id) => brains.getForChat(id),
+      others: brains.othersOfKind,
+      privateMode: settings.privacy?.localOnly === true,
+    },
   });
   if (!routePlan.steps.length) throw new Error("No AI is set up yet. Add one in Settings → AI & privacy.");
 
@@ -61,40 +69,47 @@ async function reply(text, { platform = TITLE, googleToken = async () => null, o
       out = "";
       const brain = rs.brain;
       const effectiveWithhold = withhold || (brain.kind === "cloud" && settings.privacy?.shareMemoryWithCloud === false);
-      const all = tools.declarations(settings, { voice: false, robot: false, workspace: !onAir && !effectiveWithhold && (brain.kind !== "local" || Boolean(token)), onAir, withhold: effectiveWithhold });
+      const all = tools.declarations(settings, { voice: false, robot: false, workspace: !onAir && !effectiveWithhold && (brain.kind !== "local" || Boolean(token)), onAir, withhold: effectiveWithhold, source });
       const offered = brain.kind === "local" ? tools.forLocal(all, settings) : all;
-      const redactOpts = brain.kind === "cloud" ? settings.privacy?.redact : null;
-      const rawSystem = prompt.build(settings, { voice: false, toolsOffered: offered, summary: (onAir || effectiveWithhold) ? "" : chat.summary?.text, chatId: chat.id, onAir, withhold: effectiveWithhold }) + "\n\n# Where you are\nThe user is writing to you on Telegram, on their phone: keep replies short and plain (no tables, no big code blocks). Things that need their OK (sending email, changing files) can't be confirmed here: tell them to do it in the app, or to start it as a mission.";
-      const cleanSystem = redact.active(redactOpts) ? redact.redactText(rawSystem, redactOpts) : rawSystem;
-      const rawContents = toContents(chat.messages);
-      const cleanContents = redact.active(redactOpts) ? redact.redactContents(rawContents, redactOpts) : rawContents;
-      await brain.api.streamChat({
-        key: brain.key,
-        model: brain.model,
-        contents: cleanContents,
-        system: cleanSystem,
-        temperature: prompt.temperature(settings),
-        fast: true,
-        tools: offered,
-        isFreeTool: tools.isRobotTool,
-        signal,
-        onText: (piece) => {
-          if (!started()) throw Object.assign(new Error("Another AI answered first."), { name: "AbortError" });
-          out += piece;
-        },
-        runTool: (name, args) => {
-          if (!started()) throw Object.assign(new Error("Another AI answered first."), { name: "AbortError" });
-          return tools.run(name, args, {
-            settings,
-            googleAccessToken: token,
-            source: "telegram",
-            confirm: async () => false,
-            onActivity: (line) => (activity.push(line), onActivity(line)),
-            onDraft: () => {},
-            onRobot: () => {},
-          }).then((res) => (redact.active(redactOpts) ? redact.redactDeep(res, redactOpts) : res));
-        },
-      });
+      const where = label === TITLE ? "Telegram, on their phone" : label;
+      const system = prompt.build(settings, { voice: false, toolsOffered: offered, summary: (onAir || effectiveWithhold) ? "" : chat.summary?.text, chatId: chat.id, onAir, withhold: effectiveWithhold }) + `\n\n# Where you are\nThe user is writing to you on ${where}: keep replies short and plain (no tables, no big code blocks). Things that need their OK (sending email, changing files) can't be confirmed here: tell them to do it in the app, or to start it as a mission.`;
+      const contents = toContents(chat.messages);
+      const invoke = async (b) => {
+        await b.api.streamChat({
+          key: b.key,
+          model: b.model,
+          contents,
+          system,
+          temperature: prompt.temperature(settings),
+          fast: true,
+          tools: offered,
+          isFreeTool: tools.isRobotTool,
+          signal,
+          onText: (piece) => {
+            if (!started()) throw Object.assign(new Error("Another AI answered first."), { name: "AbortError" });
+            out += piece;
+          },
+          runTool: (name, args) => {
+            if (!started()) throw Object.assign(new Error("Another AI answered first."), { name: "AbortError" });
+            return tools.run(name, args, {
+              settings,
+              googleAccessToken: token,
+              source,
+              onAir,
+              withhold: effectiveWithhold,
+              confirm: async () => false,
+              onActivity: (line) => (activity.push(line), onActivity(line)),
+              onDraft: () => {},
+              onRobot: () => {},
+            });
+          },
+        });
+      };
+      if (brain.kind === "local") {
+        await models.use(brain, { role: "chat", priority: "chat", why: `${label} message`, signal }, invoke);
+      } else {
+        await invoke(brain);
+      }
     },
   });
   let answer = out.trim();
@@ -104,7 +119,7 @@ async function reply(text, { platform = TITLE, googleToken = async () => null, o
   if (step) message.via = { kind: step.kind, name: step.brain.name, model: step.brain.model, reason: step.reason, mode: routePlan.mode };
   if (answer || activity.length) chat.messages.push(message);
   chats.save(chat);
-  logger.debug(`Telegram chat answered via ${step?.brain?.name}`);
+  logger.debug(`${label} chat answered via ${step?.brain?.name}`);
   return answer || (activity.length ? activity.join("\n") : "…");
 }
 

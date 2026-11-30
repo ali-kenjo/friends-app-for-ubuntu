@@ -232,12 +232,12 @@ function generationConfig(model, { temperature, fast, maxTokens, topP } = {}) {
 
 // One reply as plain text, without streaming or tools (e.g. for summaries).
 // json: true asks for a JSON reply (Gemini's JSON mode), which the planning uses.
-async function generateText({ key, model, system, prompt, temperature = 0.3, signal, json = false, thinking = false }) {
+async function generateText({ key, model, system, prompt, temperature = 0.3, maxTokens, topP, signal, json = false, thinking = false }) {
   const body = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
   if (system) body.systemInstruction = { parts: [{ text: system }] };
   return withFallback(key, model, async (current) => {
     // (thinking: planning and checking may think at length; the small jobs don't)
-    const config = { ...(generationConfig(current, { temperature, fast: !thinking }) || {}), ...(json ? { responseMimeType: "application/json" } : {}) };
+    const config = { ...(generationConfig(current, { temperature, maxTokens, topP, fast: !thinking }) || {}), ...(json ? { responseMimeType: "application/json" } : {}) };
     const res = await post(`${API}/models/${encodeURIComponent(current)}:generateContent`, key, Object.keys(config).length ? { ...body, generationConfig: config } : body, signal);
     const data = await res.json();
     return (data.candidates?.[0]?.content?.parts || []).map((p) => (p.thought ? "" : p.text || "")).join("").trim();
@@ -466,8 +466,9 @@ async function speak({ key, text, voice }) {
       if (!audio) throw new GeminiError("Gemini didn't return any audio.");
       lastTtsModel = model;
       const bytes = Buffer.from(audio.data, "base64");
-      if (/wav/i.test(audio.mimeType)) return bytes;
-      const rate = Number(audio.mimeType.match(/rate=(\d+)/)?.[1]) || 24000;
+      const mime = String(audio.mimeType || "");
+      if (/wav/i.test(mime)) return bytes;
+      const rate = Number(mime.match(/rate=(\d+)/)?.[1]) || 24000;
       return pcmToWav(bytes, rate);
     } catch (err) {
       lastErr = err;

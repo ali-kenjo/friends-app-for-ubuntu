@@ -1,4 +1,5 @@
 // Where Friends keeps its data, runtime configuration, and safe storage primitives.
+const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -31,13 +32,20 @@ function chooseDataDir() {
 
 const dataDir = chooseDataDir();
 
-// Write to a temp file first so a crash can't leave a half-written file.
+// Write to a unique temp file first so concurrent or cross-process writes can't collide or leave a half-written file.
 // Files are readable only by the owner (mode 0600, dir 0700).
 function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = file + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {}
+    throw err;
+  }
 }
 
 function checkStorage() {

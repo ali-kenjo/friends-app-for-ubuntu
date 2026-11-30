@@ -14,15 +14,87 @@ const AGENT = "Mozilla/5.0 (X11; Linux x86_64) Friends/1.0 (personal AI app)";
 
 // Loopback, private, link-local, carrier-grade NAT, multicast and other
 // addresses that aren't the public internet
+function parseIpv6Groups(ip) {
+  const parts = ip.split("::");
+  if (parts.length > 2) return null;
+  const parseSide = (s) => {
+    if (!s) return [];
+    const tokens = s.split(":");
+    const out = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (i === tokens.length - 1 && net.isIPv4(t)) {
+        const [a, b, c, d] = t.split(".").map(Number);
+        out.push((a << 8) | b, (c << 8) | d);
+      } else if (/^[0-9a-f]{1,4}$/i.test(t)) {
+        out.push(parseInt(t, 16));
+      } else {
+        return null;
+      }
+    }
+    return out;
+  };
+  const left = parseSide(parts[0]);
+  const right = parts.length === 2 ? parseSide(parts[1]) : [];
+  if (!left || !right) return null;
+  if (parts.length === 1) return left.length === 8 ? left : null;
+  const fill = 8 - left.length - right.length;
+  if (fill < 1) return null;
+  return [...left, ...Array(fill).fill(0), ...right];
+}
+
+function isPrivateIpv4Octets(a, b, c) {
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    a >= 224 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+    (a === 203 && b === 0 && c === 113)
+  );
+}
+
 function isPrivateAddress(address) {
-  let ip = String(address || "").toLowerCase();
-  if (ip.startsWith("::ffff:")) ip = ip.slice(7); // IPv4 written as IPv6
+  let ip = String(address || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  const zoneIdx = ip.indexOf("%");
+  if (zoneIdx >= 0) ip = ip.slice(0, zoneIdx);
+  if (ip.startsWith("::ffff:")) {
+    const tail = ip.slice(7);
+    if (net.isIPv4(tail)) ip = tail;
+  }
   if (net.isIPv4(ip)) {
-    const [a, b] = ip.split(".").map(Number);
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19));
+    const [a, b, c] = ip.split(".").map(Number);
+    return isPrivateIpv4Octets(a, b, c);
   }
   if (net.isIPv6(ip)) {
-    return ip === "::" || ip === "::1" || /^f[cd]/.test(ip) || /^fe[89ab]/.test(ip) || /^ff/.test(ip) || ip.startsWith("64:ff9b:") || ip.startsWith("2001:db8:");
+    const g = parseIpv6Groups(ip);
+    if (!g) return true;
+    const allZeroPrefix = g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0;
+    // Unspecified (::) or loopback (::1, including expanded 0:0:0:0:0:0:0:1)
+    if (allZeroPrefix && g[5] === 0 && g[6] === 0 && (g[7] === 0 || g[7] === 1)) return true;
+    // IPv4-mapped (::ffff:w.x.y.z), IPv4-translated (::ffff:0:w.x.y.z), or IPv4-compatible (::w.x.y.z)
+    if ((allZeroPrefix && (g[5] === 0xffff || g[5] === 0)) || (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0xffff && g[5] === 0)) {
+      const a = (g[6] >> 8) & 0xff;
+      const b = g[6] & 0xff;
+      const c = (g[7] >> 8) & 0xff;
+      return isPrivateIpv4Octets(a, b, c);
+    }
+    // 6to4 (2002::/16) embedding private IPv4
+    if (g[0] === 0x2002) {
+      return isPrivateIpv4Octets((g[1] >> 8) & 0xff, g[1] & 0xff, (g[2] >> 8) & 0xff);
+    }
+    // Unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8)
+    if ((g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xff00) === 0xff00) return true;
+    // NAT64 well-known/local (64:ff9b::/96, 64:ff9b:1::/48), discard (100::/64), documentation (2001:db8::/32), Teredo/special (2001:0000::/23)
+    if (g[0] === 0x0064 && g[1] === 0xff9b) return true;
+    if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+    if (g[0] === 0x2001 && (g[1] === 0x0db8 || (g[1] & 0xfe00) === 0)) return true;
+    return false;
   }
   return true; // not an address at all: refuse
 }

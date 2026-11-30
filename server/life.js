@@ -47,18 +47,31 @@ function dayOf(ms = Date.now()) {
 // Also takes "today", "tomorrow". Returns the string to keep, or "" for none.
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
+function addDays(ms, delta) {
+  const d = new Date(ms);
+  d.setDate(d.getDate() + delta);
+  return d.getTime();
+}
+
+function localIsoMinutes(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}T${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+}
+
 function parseDue(value, now = Date.now(), { fixYear = false } = {}) {
   const v = String(value ?? "").trim().toLowerCase();
   if (!v) return "";
   if (v === "today") return dayOf(now);
-  if (v === "tomorrow") return dayOf(now + DAY);
+  if (v === "tomorrow") return dayOf(addDays(now, 1));
   // "friday": the next one (a week from today when it's today)
   const weekday = WEEKDAYS.indexOf(v.replace(/^next /, ""));
-  if (weekday >= 0) return dayOf(now + (((weekday - new Date(now).getDay() + 7) % 7) || 7) * DAY);
+  if (weekday >= 0) return dayOf(addDays(now, ((weekday - new Date(now).getDay() + 7) % 7) || 7));
   const m = v.match(/^(\d{4})-(\d{2}-\d{2})(?:[t ](\d{1,2}:\d{2}))?/);
   if (!m) throw new Error(`"${value}" isn't a date. Use YYYY-MM-DD, or YYYY-MM-DDTHH:MM for a time.`);
   let [, year, monthDay, hm] = m;
-  if (Number.isNaN(new Date(`${year}-${monthDay}T00:00`).getTime())) throw new Error(`"${value}" isn't a real date.`);
+  const checkDate = new Date(`${year}-${monthDay}T00:00`);
+  if (Number.isNaN(checkDate.getTime()) || dayOf(checkDate.getTime()).slice(5) !== monthDay) {
+    throw new Error(`"${value}" isn't a real date.`);
+  }
   // A new due date months in the past is almost always the wrong year (small models do that)
   if (fixYear && new Date(`${year}-${monthDay}T23:59`).getTime() < now - 60 * DAY) {
     year = String(new Date(now).getFullYear());
@@ -82,15 +95,28 @@ function parseWhen({ at, inMinutes } = {}, now = Date.now()) {
 
 // The next time a repeating reminder goes off after `from`
 function nextAt(ms, repeat, from = Date.now()) {
+  if (!REPEATS.includes(repeat) || repeat === "none") return null;
+  const origin = new Date(ms);
+  const origDay = origin.getDate();
   const d = new Date(ms);
+  let count = 0;
   const step = () => {
+    count++;
     if (repeat === "daily") d.setDate(d.getDate() + 1);
     else if (repeat === "weekdays") do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6);
     else if (repeat === "weekly") d.setDate(d.getDate() + 7);
-    else if (repeat === "monthly") d.setMonth(d.getMonth() + 1);
-    else if (repeat === "yearly") d.setFullYear(d.getFullYear() + 1);
+    else if (repeat === "monthly") {
+      const targetYear = origin.getFullYear();
+      const targetMonth = origin.getMonth() + count;
+      const lastOfMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+      d.setFullYear(targetYear, targetMonth, Math.min(origDay, lastOfMonth));
+    } else if (repeat === "yearly") {
+      const targetYear = origin.getFullYear() + count;
+      const targetMonth = origin.getMonth();
+      const lastOfMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+      d.setFullYear(targetYear, targetMonth, Math.min(origDay, lastOfMonth));
+    }
   };
-  if (!REPEATS.includes(repeat) || repeat === "none") return null;
   do step();
   while (d.getTime() <= from);
   return d.getTime();
@@ -233,16 +259,16 @@ function listHabits(now = Date.now()) {
 function streak(log, now = Date.now()) {
   const days = new Set(log);
   let n = 0;
-  let t = now;
-  if (!days.has(dayOf(t))) t -= DAY;
-  while (days.has(dayOf(t))) {
+  let offset = 0;
+  if (!days.has(dayOf(now))) offset = -1;
+  while (days.has(dayOf(addDays(now, offset)))) {
     n++;
-    t -= DAY;
+    offset--;
   }
   return n;
 }
 
-const last7 = (log, now) => Array.from({ length: 7 }, (_, i) => log.includes(dayOf(now - (6 - i) * DAY)));
+const last7 = (log, now) => Array.from({ length: 7 }, (_, i) => log.includes(dayOf(addDays(now, -(6 - i)))));
 
 function addHabit({ name, emoji } = {}) {
   const n = clean(name, 60);
@@ -334,12 +360,14 @@ function addCalendarEvent({ title, start, end, location = "", description = "", 
   if (!cleanTitle) throw new Error("An event needs a title.");
   const s = String(start || "").trim();
   if (!s) throw new Error("When does the event start?");
+  const startDt = new Date(s.includes("T") ? s : `${s}T00:00`);
+  if (Number.isNaN(startDt.getTime())) throw new Error(`"${s}" isn't a valid event start date/time.`);
   let e = String(end || "").trim();
   if (!e) {
     if (s.includes("T")) {
       const dt = new Date(s);
       dt.setHours(dt.getHours() + 1);
-      e = dt.toISOString().slice(0, 16);
+      e = s.endsWith("Z") ? dt.toISOString().slice(0, 16) + "Z" : localIsoMinutes(dt);
     } else {
       e = s;
     }
@@ -352,7 +380,7 @@ function addCalendarEvent({ title, start, end, location = "", description = "", 
     end: e,
     location: clean(location, 200),
     description: clean(description, 1000),
-    allDay: Boolean(allDay),
+    allDay: Boolean(allDay || !s.includes("T")),
     createdAt: Date.now(),
   };
   events.push(event);
@@ -374,17 +402,30 @@ function exportCalendarIcs() {
     "PRODID:-//Friends//Personal AI Life//EN",
     "CALSCALE:GREGORIAN",
   ];
+  const esc = (str) => String(str || "").replace(/\\/g, "\\\\").replace(/[,;]/g, "\\$&").replace(/\r?\n/g, "\\n");
+  const fmtIcs = (d) => {
+    const raw = String(d || "").trim();
+    if (!raw.includes("T")) return { prop: ";VALUE=DATE", val: raw.replace(/-/g, "").slice(0, 8) };
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) {
+      const digits = raw.replace(/[^\d]/g, "");
+      return { prop: "", val: `${digits.slice(0, 8)}T${(digits.slice(8, 14) || "000000").padEnd(6, "0")}` };
+    }
+    return { prop: "", val: dt.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z" };
+  };
   for (const e of events) {
-    const fmt = (d) => d.replace(/[-:]/g, "").slice(0, 15) + (d.includes("T") ? "Z" : "");
+    const stamp = new Date(e.createdAt || Date.now()).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+    const sFmt = fmtIcs(e.start);
+    const eFmt = fmtIcs(e.end || e.start);
     lines.push(
       "BEGIN:VEVENT",
       `UID:${e.id}@friends.local`,
-      `DTSTAMP:${fmt(new Date(e.createdAt || Date.now()).toISOString())}`,
-      `DTSTART:${fmt(e.start)}`,
-      `DTEND:${fmt(e.end)}`,
-      `SUMMARY:${e.title.replace(/[,;]/g, "\\$&")}`,
-      ...(e.location ? [`LOCATION:${e.location.replace(/[,;]/g, "\\$&")}`] : []),
-      ...(e.description ? [`DESCRIPTION:${e.description.replace(/[,;\n]/g, "\\$&")}`] : []),
+      `DTSTAMP:${stamp}`,
+      `DTSTART${sFmt.prop}:${sFmt.val}`,
+      `DTEND${eFmt.prop}:${eFmt.val}`,
+      `SUMMARY:${esc(e.title)}`,
+      ...(e.location ? [`LOCATION:${esc(e.location)}`] : []),
+      ...(e.description ? [`DESCRIPTION:${esc(e.description)}`] : []),
       "END:VEVENT"
     );
   }
@@ -463,8 +504,15 @@ function checkFocus() {
   const now = Date.now();
   const remainingMs = currentFocus.endsAt - now;
   if (remainingMs <= 0) {
-    const finished = currentFocus;
+    const finished = { task: currentFocus.task, minutes: currentFocus.minutes };
     currentFocus = null;
+    for (const fn of focusListeners) {
+      try {
+        fn(finished);
+      } catch (err) {
+        logger.warn("A focus listener failed:", err.message);
+      }
+    }
     return { active: false, finished: true, task: finished.task };
   }
   const remainingSeconds = Math.max(0, Math.round(remainingMs / 1000));

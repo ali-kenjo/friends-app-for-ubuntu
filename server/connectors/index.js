@@ -44,6 +44,7 @@ function config(id, { secrets = false } = {}) {
   const out = { enabled: typeof stored.enabled === "boolean" ? stored.enabled : def.defaultOn === true };
   for (const f of def.fields || []) {
     if (f.secret) out[f.key] = secrets ? keys.getSecret(secretName(id, f.key)) : Boolean(keys.getSecret(secretName(id, f.key)));
+    else if (f.type === "BOOLEAN" || f.type === "boolean") out[f.key] = typeof stored[f.key] === "boolean" ? stored[f.key] : Boolean(f.default);
     else out[f.key] = typeof stored[f.key] === "string" ? stored[f.key] : f.default || "";
   }
   return out;
@@ -62,6 +63,8 @@ function save(id, input = {}) {
     if (f.secret) {
       if (value === null) keys.deleteSecret(secretName(id, f.key));
       else if (typeof value === "string" && value.trim()) keys.setSecret(secretName(id, f.key), value.trim());
+    } else if (f.type === "BOOLEAN" || f.type === "boolean") {
+      stored[f.key] = Boolean(value);
     } else {
       const clean = typeof value === "string" ? value.trim().slice(0, f.max || 300) : "";
       if (clean && f.pattern && !new RegExp(f.pattern).test(clean)) throw new Error(`${f.label}: ${f.patternHelp || "that doesn't look right."}`);
@@ -174,6 +177,8 @@ async function test(id) {
   const def = byId.get(id);
   if (!def) throw new Error("There's no such app.");
   const cfg = config(id, { secrets: true });
+  const currentSettings = require("../settings").get();
+  if (blockedByPrivate(def, currentSettings, cfg)) throw new Error(`Private mode is on, so ${def.name} is off.`);
   if (!ready(def, cfg)) throw new Error("Fill in what it needs first.");
   return { ok: true, message: await def.test(cfg) };
 }

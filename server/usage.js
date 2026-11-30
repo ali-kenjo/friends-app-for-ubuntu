@@ -94,4 +94,8 @@ const clearCache = () => {
   data = null;
 };
 
+process.once("exit", () => {
+  if (saveTimer) flush();
+});
+
 module.exports = { record, forBrain, overLimit, summary, forget, reset, flush, clearCache };

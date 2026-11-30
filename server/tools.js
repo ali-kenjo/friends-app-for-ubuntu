@@ -405,6 +405,8 @@ const MISSION_TOOL = fn(
 );
 
 const ONLINE_TOOLS = new Set(Object.keys(WORKSPACE_TOOLS));
+// delete_calendar_event is shared between Friends' local calendar and Google Calendar: local deletions work offline
+ONLINE_TOOLS.delete("delete_calendar_event");
 const LIFE_NAMES = new Set(Object.keys(LIFE_TOOLS));
 const VAULT_NAMES = new Set(Object.keys(VAULT_TOOLS));
 
@@ -477,9 +479,9 @@ function declarations(settings, { voice = false, robot: onScreen = false, nonBlo
   if (hidden) workspace = false;
   if (p.folders.length && !hidden) {
     if (p.dirs.read) list.push(FILE_TOOLS.list_folder);
-    if (p.files.read) list.push(FILE_TOOLS.read_file);
+    if (p.files.read) list.push(FILE_TOOLS.read_file, FILE_TOOLS.read_file_lines, FILE_TOOLS.search_files);
     if (p.files.create) list.push(FILE_TOOLS.create_file);
-    if (p.files.edit) list.push(FILE_TOOLS.edit_file);
+    if (p.files.edit) list.push(FILE_TOOLS.edit_file, FILE_TOOLS.edit_file_part);
     if (p.dirs.create) list.push(FILE_TOOLS.create_folder);
     if (p.files.edit || p.dirs.edit) list.push(FILE_TOOLS.move_item);
     if (p.files.delete || p.dirs.delete) list.push(FILE_TOOLS.delete_item);
@@ -528,7 +530,8 @@ function declarations(settings, { voice = false, robot: onScreen = false, nonBlo
     for (const tool of Object.values(ROBOT_TOOLS)) if (robotAllowed(settings, tool.name)) list.push(nonBlocking ? { ...tool, behavior: "NON_BLOCKING" } : tool);
     if ((settings.robot?.ai?.rearrange || "ask") !== "off" && !hidden) list.push(ROOM_EDIT_TOOL);
   }
-  return list;
+  const seen = new Set();
+  return list.filter((d) => d && !seen.has(d.name) && (seen.add(d.name), true));
 }
 
 // Small local models do better with fewer tools, and every tool takes room in
@@ -652,29 +655,30 @@ async function planFileAction(name, args, settings) {
 // ---------- Local Markdown Notes Vault (local-notes.js) ----------
 async function runVault(name, args, ctx) {
   const report = (line) => ctx.onActivity?.(line);
+  const s = ctx.settings;
   switch (name) {
     case "search_notes": {
-      const results = await localNotes.searchNotes(args.query);
+      const results = await localNotes.searchNotes(s, args.query);
       report(`Searched vault for "${args.query}": ${results.length} note${results.length === 1 ? "" : "s"} found`);
       return { ok: true, notes: results };
     }
     case "read_note": {
-      const note = await localNotes.readNote(args.title);
+      const note = await localNotes.readNote(s, args.title);
       report(`Read vault note: ${note.title}`);
       return { ok: true, note };
     }
     case "save_note_file": {
-      const note = await localNotes.writeNote(args.title, args.content, { tags: args.tags });
+      const note = await localNotes.writeNote(s, args.title, args.content, { tags: args.tags });
       report(`Saved note in vault: ${note.title}`);
       return { ok: true, note };
     }
     case "append_note_file": {
-      const note = await localNotes.appendToNote(args.title, args.text);
+      const note = await localNotes.appendToNote(s, args.title, args.text);
       report(`Appended to note: ${note.title}`);
       return { ok: true, note };
     }
     case "list_notes": {
-      const list = await localNotes.listNotes({ limit: args.limit });
+      const list = await localNotes.listNotes({ ...s, limit: args.limit });
       return { ok: true, notes: list };
     }
   }
@@ -852,10 +856,12 @@ async function run(name, args, ctx) {
   }
   // Gmail and Calendar changes follow "Confirm workspace actions"
   const confirmWorkspace = ctx.settings.aiControl?.confirmTools !== false;
+  const hiddenOnAir = ctx.onAir === true && ctx.settings.onAir?.hidePrivate !== false;
   try {
     // 1. Memory notes
     if (name === "save_note" || name === "delete_note") {
       if (!ctx.settings.aiNotes?.enabled) throw new Error("Memory notes are turned off.");
+      if (ctx.withhold) throw new Error("Memory notes aren't shared with cloud AIs right now.");
       if (name === "delete_note") {
         notes.remove(args.id);
         ctx.onActivity?.("Removed a memory note");
@@ -869,10 +875,25 @@ async function run(name, args, ctx) {
     }
 
     // Tasks, reminders, habits, journal, calendar, focus
-    if (LIFE_NAMES.has(name)) return await runLife(name, args, ctx);
+    if (LIFE_NAMES.has(name)) {
+      if (hiddenOnAir) throw new Error("Personal life tools are hidden while on camera.");
+      if (
+        name === "delete_calendar_event" &&
+        ctx.googleAccessToken &&
+        ctx.settings.privacy?.localOnly !== true &&
+        !life.listCalendarEvents().some((e) => e.id === args.eventId)
+      ) {
+        // Not a local calendar event ID: route to Google Calendar deletion below (with confirmation)
+      } else {
+        return await runLife(name, args, ctx);
+      }
+    }
 
     // Local Markdown Notes Vault
-    if (VAULT_NAMES.has(name)) return await runVault(name, args, ctx);
+    if (VAULT_NAMES.has(name)) {
+      if (hiddenOnAir || ctx.withhold) throw new Error("Your notes vault is hidden for this session.");
+      return await runVault(name, args, ctx);
+    }
 
     // Whiteboard tools
     if (whiteboardTools.isWhiteboardTool(name)) {
@@ -898,12 +919,13 @@ async function run(name, args, ctx) {
 
     // Earlier conversations
     if (name === "recall_conversations") {
-      if (ctx.settings.companion?.recall === false) throw new Error("Remembering conversations is turned off.");
+      if (ctx.settings.companion?.recall === false || hiddenOnAir || ctx.withhold) throw new Error("Remembering conversations is turned off.");
       const found = episodes.search(args.query);
       ctx.onActivity?.(`Remembered ${found.length ? `${found.length} earlier conversation${found.length === 1 ? "" : "s"}` : "nothing about that"}`);
       return { ok: true, conversations: found };
     }
     if (name === "resolve_follow_up") {
+      if (hiddenOnAir || ctx.withhold) throw new Error("Follow-ups aren't available in this session.");
       return episodes.resolve(args.id);
     }
 

@@ -105,6 +105,7 @@ function remove(id) {
   const m = cache.get(String(id));
   if (!m) return false;
   cache.delete(m.id);
+  lastAuditCache.delete(m.id);
   fs.rmSync(dirOf(m.id), { recursive: true, force: true });
   return true;
 }
@@ -112,6 +113,7 @@ function remove(id) {
 // Re-read from disk (after a restored backup)
 function reload() {
   cache.clear();
+  lastAuditCache.clear();
   loaded = false;
 }
 
@@ -124,6 +126,7 @@ function note(mission, type, text, extra = {}) {
 // ---------- The audit log ----------
 const MAX_AUDIT_BYTES = 8 * 1024 * 1024;
 const GENESIS_HASH = "0".repeat(64);
+const lastAuditCache = new Map(); // missionId → { seq, entryHash }
 
 const short = (value, max = 700) => {
   let text;
@@ -142,13 +145,19 @@ function hashEntry(seq, prevHash, at, entry) {
 }
 
 function getLastEntry(missionId) {
+  const cached = lastAuditCache.get(missionId);
+  if (cached) return cached;
   try {
     const file = auditFile(missionId);
     if (!fs.existsSync(file)) return null;
     const content = fs.readFileSync(file, "utf8");
     const lines = content.trim().split("\n").filter(Boolean);
     if (!lines.length) return null;
-    return JSON.parse(lines[lines.length - 1]);
+    const parsed = JSON.parse(lines[lines.length - 1]);
+    if (parsed?.seq && parsed?.entryHash) {
+      lastAuditCache.set(missionId, { seq: parsed.seq, entryHash: parsed.entryHash });
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -172,6 +181,7 @@ function audit(missionId, entry) {
     const line = JSON.stringify(record);
 
     fs.appendFileSync(file, line + "\n", { mode: 0o600 });
+    lastAuditCache.set(missionId, { seq, entryHash });
   } catch {}
 }
 

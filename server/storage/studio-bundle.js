@@ -37,9 +37,9 @@ function studioFile() {
   return path.join(dataDir, "studio-bundle-state.json");
 }
 
-function writeAtomic(filePath, content, mode = 0o644) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+function writeAtomic(filePath, content, mode = 0o600) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
+  const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, content, { mode });
   try {
     fs.chmodSync(tmp, mode);
@@ -93,7 +93,7 @@ function saveStudioState(state) {
       fs.copyFileSync(target, `${target}.bak`);
     } catch {}
   }
-  writeAtomic(target, JSON.stringify(next, null, 2), 0o644);
+  writeAtomic(target, JSON.stringify(next, null, 2), 0o600);
   // Mirror lightweight copy to ~/.config/friends-app-for-ubuntu/ outside test mode
   const ubuntuDir = ubuntuStudioDir();
   if (ubuntuDir !== dataDir) {
@@ -115,26 +115,43 @@ function saveAssetGlb(assetId, buffer) {
   const gltfVersion = buffer.readUInt32LE(4);
   if (gltfVersion !== 2) throw new Error("Only glTF 2.0 binary (.glb) files are supported.");
 
-  // Inspect JSON chunk for expected socket names so UI can display feedback immediately
+  // Inspect JSON chunk for expected socket names and external URI safety
   let sockets = { handGrip: false, robotStand: false, dynamicCanvas: false };
+  const jsonLen = buffer.readUInt32LE(12);
+  const jsonType = buffer.readUInt32LE(16);
+  if (jsonType !== 0x4e4f534a || 20 + jsonLen > buffer.length) {
+    throw new Error("Invalid or truncated GLB JSON chunk.");
+  }
+  let json;
   try {
-    const jsonLen = buffer.readUInt32LE(12);
-    const jsonType = buffer.readUInt32LE(16);
-    if (jsonType === 0x4e4f534a && 20 + jsonLen <= buffer.length) {
-      const json = JSON.parse(buffer.subarray(20, 20 + jsonLen).toString("utf8"));
-      const nodeNames = new Set((json.nodes || []).map((n) => String(n?.name || "")));
-      const matNames = new Set((json.materials || []).map((m) => String(m?.name || "")));
-      const meshNames = new Set((json.meshes || []).map((m) => String(m?.name || "")));
-      sockets = {
-        handGrip: nodeNames.has("socket_hand_grip") || meshNames.has("socket_hand_grip"),
-        robotStand: nodeNames.has("anchor_robot_stand") || meshNames.has("anchor_robot_stand"),
-        dynamicCanvas: nodeNames.has("DynamicCanvas") || matNames.has("DynamicCanvas") || meshNames.has("DynamicCanvas"),
-      };
+    json = JSON.parse(buffer.subarray(20, 20 + jsonLen).toString("utf8"));
+  } catch {
+    throw new Error("Damaged GLB JSON chunk.");
+  }
+  if (!json || typeof json !== "object") throw new Error("Damaged GLB JSON chunk.");
+  for (const list of [json.buffers, json.images]) {
+    for (const item of Array.isArray(list) ? list : []) {
+      if (item && typeof item.uri === "string" && !item.uri.startsWith("data:")) {
+        throw new Error("GLB references external URIs; pack all textures and buffers inside the .glb.");
+      }
     }
-  } catch {}
+  }
+  const binStart = 20 + jsonLen;
+  if (binStart + 8 <= buffer.length && buffer.readUInt32LE(binStart + 4) === 0x004e4942) {
+    const binLen = buffer.readUInt32LE(binStart);
+    if (binStart + 8 + binLen > buffer.length) throw new Error("Truncated GLB binary chunk.");
+  }
+  const nodeNames = new Set((json.nodes || []).map((n) => String(n?.name || "")));
+  const matNames = new Set((json.materials || []).map((m) => String(m?.name || "")));
+  const meshNames = new Set((json.meshes || []).map((m) => String(m?.name || "")));
+  sockets = {
+    handGrip: nodeNames.has("socket_hand_grip") || meshNames.has("socket_hand_grip"),
+    robotStand: nodeNames.has("anchor_robot_stand") || meshNames.has("anchor_robot_stand"),
+    dynamicCanvas: nodeNames.has("DynamicCanvas") || matNames.has("DynamicCanvas") || meshNames.has("DynamicCanvas"),
+  };
 
   const outFile = path.join(assetsGlbDir(), `${id}.glb`);
-  writeAtomic(outFile, buffer, 0o644);
+  writeAtomic(outFile, buffer, 0o600);
   const state = loadStudioState();
   state.customGlbs[id] = { id, bytes: buffer.length, sockets, updatedAt: new Date().toISOString() };
   saveStudioState(state);
@@ -258,8 +275,11 @@ function parseZip(buf) {
   if (eocdOffset < 0) throw new Error("Malformed ZIP directory.");
 
   const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+  if (totalEntries > 1024) throw new Error("ZIP bundle contains too many entries.");
   let ptr = buf.readUInt32LE(eocdOffset + 16);
   const out = new Map();
+  let totalUnpacked = 0;
+  const MAX_TOTAL_UNPACKED = 128 * 1024 * 1024;
 
   for (let i = 0; i < totalEntries; i++) {
     if (ptr + 46 > buf.length || buf.readUInt32LE(ptr) !== 0x02014b50) throw new Error("Corrupted ZIP central header.");
@@ -269,6 +289,7 @@ function parseZip(buf) {
     const extraLen = buf.readUInt16LE(ptr + 30);
     const commentLen = buf.readUInt16LE(ptr + 32);
     const localOffset = buf.readUInt32LE(ptr + 42);
+    if (ptr + 46 + nameLen + extraLen + commentLen > buf.length) throw new Error("Truncated ZIP central entry.");
     const name = buf.subarray(ptr + 46, ptr + 46 + nameLen).toString("utf8");
     ptr += 46 + nameLen + extraLen + commentLen;
 
@@ -276,9 +297,18 @@ function parseZip(buf) {
     const lNameLen = buf.readUInt16LE(localOffset + 26);
     const lExtraLen = buf.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    if (dataStart + compSize > buf.length) throw new Error("Truncated ZIP entry payload.");
     const compData = buf.subarray(dataStart, dataStart + compSize);
-    const data = method === 0 ? Buffer.from(compData) : method === 8 ? zlib.inflateRawSync(compData, { maxOutputLength: 64 * 1024 * 1024 }) : null;
+    const remainingBudget = MAX_TOTAL_UNPACKED - totalUnpacked;
+    if (remainingBudget <= 0) throw new Error("ZIP bundle exceeds maximum unpacked size.");
+    const maxEntry = Math.min(64 * 1024 * 1024, remainingBudget);
+    const data = method === 0
+      ? (compData.length <= maxEntry ? Buffer.from(compData) : (() => { throw new Error("ZIP entry exceeds size limit."); })())
+      : method === 8
+        ? zlib.inflateRawSync(compData, { maxOutputLength: maxEntry })
+        : null;
     if (!data) throw new Error(`Unsupported ZIP compression method ${method}.`);
+    totalUnpacked += data.length;
     out.set(name, data);
   }
   return out;

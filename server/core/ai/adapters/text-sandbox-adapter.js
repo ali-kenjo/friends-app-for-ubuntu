@@ -67,7 +67,7 @@ class TextSandboxAdapter extends VoiceProviderAdapter {
       reply = `Heading over to water the flowers (currently ${ctx.flowerHydration || "healthy"}). Fresh and vibrant!`;
     } else if (/\b(home|come back|return home|stay)\b/.test(lower)) {
       pushCall("return_home", {});
-      pushCall("set_emotion", { emotion: "calm" });
+      pushCall("set_emotion", { emotion: "relieved" });
       reply = "Returning to my Home Standing Spot right away.";
     } else if (/\b(route|patrol|roam|tour)\b/.test(lower)) {
       pushCall("follow_route", { mode: /ping/.test(lower) ? "ping_pong" : /random/.test(lower) ? "random" : "loop" });
@@ -92,13 +92,13 @@ class TextSandboxAdapter extends VoiceProviderAdapter {
       reply = `Walking over to play with ${chosen.replace(/_/g, " ")}!`;
     } else if (/\b(room|what do you see|what's around|props|inventory)\b/.test(lower)) {
       // The robot's room, as it is (the rooms store)
-      const room = roomContext.room(this.settings || settingsStore.get());
+      const room = roomContext.room(this.options?.settings || settingsStore.get());
       const names = room ? room.assets.filter((a) => !a.hidden).map((a) => displayName(a)) : [];
       pushCall("robot_mood", { mood: "curious" });
       reply = room ? `We're in ${room.name}. I see ${names.length} things (${names.slice(0, 8).join(", ") || "open floor"}).` : "My room is still loading.";
     } else {
       // Going to a thing the words name (one the room has)
-      const room = roomContext.room(this.settings || settingsStore.get());
+      const room = roomContext.room(this.options?.settings || settingsStore.get());
       const word = lower.split(/\s+/).find((w) => w.length > 3 && room && roomAI.resolve(room, w, { kinds: ["asset"] }));
       const target = word && roomAI.resolve(room, word, { kinds: ["asset"] });
       const matchedProp = target && room.assets.find((a) => a.id === target.id);

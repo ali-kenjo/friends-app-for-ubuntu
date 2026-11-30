@@ -44,12 +44,13 @@ class GeminiLiveAdapter extends VoiceProviderAdapter {
   }
 
   buildSetupPayload() {
-    const contextBlock = roomContext.formatPromptBlock();
+    const contextBlock = roomContext.formatPromptBlock(undefined, { settings: this.options.settings });
     const persona = this.options.settings?.aiVoice?.systemPersona
       ? `\n\n## Custom Robot Personality\n${this.options.settings.aiVoice.systemPersona}`
       : "";
     const isExtended = gemini.liveSupportsThinking(this.model);
-    const nonBlockingTools = this.tools.map((t) => ({ ...t, behavior: "NON_BLOCKING" }));
+    const asyncTools = gemini.liveAsyncTools(this.model);
+    const mappedTools = this.tools.map((t) => (asyncTools ? { ...t, behavior: "NON_BLOCKING" } : { ...t }));
 
     return {
       model: `models/${this.model}`,
@@ -61,7 +62,7 @@ class GeminiLiveAdapter extends VoiceProviderAdapter {
       systemInstruction: {
         parts: [{ text: `${this.systemPrompt}${persona}\n\n${contextBlock}`.trim() }],
       },
-      tools: nonBlockingTools.length ? [{ functionDeclarations: nonBlockingTools }] : [],
+      tools: mappedTools.length ? [{ functionDeclarations: mappedTools }] : [],
       realtimeInputConfig: { automaticActivityDetection: this.vadConfig },
       contextWindowCompression: { slidingWindow: {} },
       inputAudioTranscription: {},

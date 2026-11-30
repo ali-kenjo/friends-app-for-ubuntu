@@ -150,7 +150,7 @@ async function dispatch(event, payload = {}, options = {}) {
   const title = String(payload.title || event);
   const body = String(payload.body || "");
   const action = payload.action || null;
-  const urgent = Boolean(options.urgent || event === "mission_approval");
+  const urgent = Boolean(options.urgent || payload.urgent || event === "mission_approval");
   const matrix = notifSettings.matrix || {};
   const eventMatrix = matrix[event] || { desktop: true, inapp: true, telegram: true };
 
@@ -288,25 +288,34 @@ async function flushDigest() {
   return items.length;
 }
 
+let lastDigestSlot = "";
+
 function startDigestScheduler() {
   if (digestTimer) clearInterval(digestTimer);
   digestTimer = setInterval(() => {
     const notifSettings = getSettings();
     if (!notifSettings.digest?.enabled || !digestQueue.length) return;
-    
+
     const now = new Date();
     const digestTime = notifSettings.digest.time || "09:00";
     const [h, m] = digestTime.split(":").map(Number);
-    
+
     if (notifSettings.digest.mode === "hourly") {
-      if (now.getMinutes() === 0) flushDigest();
+      const slot = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}`;
+      if (now.getMinutes() === 0 && lastDigestSlot !== slot) {
+        lastDigestSlot = slot;
+        flushDigest().catch(() => {});
+      }
     } else {
-      // Daily
-      if (now.getHours() === (h || 9) && now.getMinutes() === (m || 0)) {
-        flushDigest();
+      const slot = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const targetMin = (h || 9) * 60 + (m || 0);
+      if (nowMin >= targetMin && nowMin <= targetMin + 1 && lastDigestSlot !== slot) {
+        lastDigestSlot = slot;
+        flushDigest().catch(() => {});
       }
     }
-  }, 60000);
+  }, 30000);
   digestTimer.unref?.();
 }
 
