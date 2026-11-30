@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.1.1] - 2026-11-30
+
+A security, privacy, and backend reliability release.
+
+### Security and privacy
+- **Stronger network and SSRF protection**: `safeFetch` and `isPrivateAddress` now normalize and block expanded IPv6 loopback, IPv4-mapped/compatible IPv6, 6to4, Teredo, and benchmark/multicast ranges while keeping public `192.0.78.x` addresses reachable, with streaming response byte limits.
+- **Strict key and session-token isolation**: `GEMINI_API_KEY` environment fallback is restricted to Gemini brains only; `/api/chat` never forwards the local `Bearer` session token as a Google OAuth token; remote OpenAI-compatible cloud URLs require `https://`; backups exclude `session-token` and `.env*` files, keep `session-token` intact across full restores, and cap gzip decompression size.
+- **Broader redaction and safer bundles**: `redact` scrubs Telegram bot tokens, GitHub/Slack/AWS tokens, and JWTs while preserving `Date` and `Buffer` objects; studio `.glb` bundles validate chunk bounds and reject external buffer/image URIs; Electron restricts external popups to safe URL schemes (`https:` and `mailto:`).
+- **Mission and connector guards**: approved shell command wildcards in Missions block shell chaining and redirection (`;`, `&&`, `||`, `|`, `` ` ``, `$()`, `>`, `<`); mission sandboxes reject symlink escapes; Home Assistant validates `entity_id` and `action` against path traversal.
+
+### Fixed
+- **Whiteboard scripts**: `whiteboard_run_script` (`clear` and `erase_region`) now enforces user-item protection, preventing autonomous missions from erasing items created by the user and requiring confirmation in chat.
+- **Tools and offline calendar**: `list_files`, `read_file`, and `search_files` declarations are properly exposed when file access is enabled; duplicate `delete_calendar_event` declarations were removed, and local calendar events (`local_…`) can be deleted in Private mode without a Google token.
+- **Local notes vault**: respects the custom folder chosen in Settings across read, write, append, and listing, keeps Unicode note titles, sorts notes newest-first before slicing, and blocks symlink escapes.
+- **Missions**: pausing a running mission keeps its status as `paused` rather than overwriting it to `stopped`, `resume({ extend: true })` extends the cloud call budget, and plan action limits are tracked per tool.
+- **Notifications, companions, and settings**: reminders, focus completions, briefings, and watch alerts route through unified deduplicated notifications with scheduled digest flushing; Reddit watcher keywords and query-only watchers survive settings saves; Telegram adds `/ask` and `/mute` (translated into German and Arabic).
+
+### Reliability and performance
+- Priority-ordered local model queue (`chat` ahead of background tasks) with swap cooldowns, multi-call parallel tool-turn preservation in Ollama, clean handling of unclosed `<think>` blocks, non-blocking usage logging, and thread-safe request locking in the local Python voice server (`voice/server.py`).
+
 ## [1.1.0] - 2026-11-18
 
 The first release since 0.8.0. It also brings the work of 1.0, which was never released on its own.
