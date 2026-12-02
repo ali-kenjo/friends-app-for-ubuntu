@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1] - 2026-12-02
+
+A security update.
+
+### Security
+- **ws 8.23.1**: the WebSocket library behind live voice could be made to use up memory by a flood of pings (GHSA-37g9-w4hg-h9qr). The helper only listens on this computer, so only a program already running here could have tried it.
+- **cross-spawn** updated in the development tools (GHSA-ghv9-86vm-4v8m, Windows only; not part of the app).
+
 ## [1.2.0] - 2026-12-02
 
 A calmer voice mode, a livelier robot, and a smaller app: Friends is now a cloud-AI companion that keeps your data on your computer.
