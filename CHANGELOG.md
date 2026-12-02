@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.0] - 2026-12-02
 
 A calmer voice mode, a livelier robot, and a smaller app: Friends is now a cloud-AI companion that keeps your data on your computer.
 
@@ -20,6 +20,10 @@ A calmer voice mode, a livelier robot, and a smaller app: Friends is now a cloud
 - **AI on this computer**: Ollama and other local model servers, Private mode, the specialists, the graphics-card planning, local voice (Whisper and Piper) and `npm run voice:setup`. AIs set up as local ones are dropped on first start; your cloud AIs stay.
 - **Coding and local work**: the AI's file tools, the MCP client, the GitHub connector and the Markdown notes vault. Your chats, settings, memories, notes and backups are still kept on this computer.
 - The `.deb` no longer depends on bubblewrap or recommends Python.
+
+### Fixed
+- A whiteboard window you moved, docked or floated could jump back to where it was if another setting was saved in the same moment; now it stays where you put it.
+- **Reset** for a group of settings (Settings → Robot → Graphics and the others) is saved at once instead of a moment later.
 
 ## [1.1.1] - 2026-11-30
 

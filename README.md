@@ -1,8 +1,14 @@
 <p align="center"><img src="build/icon.svg" width="88" alt="Friends: the robot's face"></p>
 
-# Friends (`friends-app-for-ubuntu` v1.1)
+# Friends (`friends-app-for-ubuntu` v1.2)
 
 An open-source desktop AI companion for Ubuntu with a 3D robot body. Talk in real time by voice (Gemini Live or OpenAI Realtime) or by typing, give the robot a room you furnish yourself, direct how it lives in it, and keep your chats, settings and memories on your own computer. The answers come from a cloud AI of your choice (Gemini, ChatGPT, Claude and many more).
+
+## What's new in 1.2
+
+- **A calmer voice mode**: four buttons (type, microphone, Voice options, end); everything else is in Voice options.
+- **A livelier robot**: it moves its arms while it talks, listens when you cut it off, and reacts to more of what is said.
+- **A smaller app**: Missions, Telegram, Reddit, AI on this computer and the coding tools are gone. The answers come from a cloud AI of your choice; your chats, settings and memories stay on this computer. See [the changelog](CHANGELOG.md).
 
 ## What's new in 1.1: The Room
 
