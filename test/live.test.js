@@ -221,6 +221,126 @@ describe("Gemini Live bridge", () => {
     page.ws.close();
   });
 
+  test("a turn's whole transcript sent again at the end is shown and saved once", async () => {
+    const page = openPage(port);
+    await once(page.ws, "open");
+    const upstream = gemini.connection();
+    page.send({ type: "start", chatId: null });
+    const conn = await upstream;
+    await conn.next((m) => m.setup);
+    conn.send({ setupComplete: {} });
+    await page.next("ready");
+    await conn.next((m) => m.realtimeInput?.text); // its greeting
+    const line = "I'm very well, thank you! How are you doing this evening?";
+    for (const text of ["I'm very well,", " thank you!", " How are you doing this evening?", line]) conn.send({ serverContent: { outputTranscription: { text } } });
+    conn.send({ serverContent: { turnComplete: true } });
+    await page.next("turn-complete");
+    const chat = await page.next("chat");
+    const shown = page.events.filter((e) => e.type === "transcript" && e.role === "model").map((e) => e.text).join("");
+    assert.strictEqual(shown, line);
+    assert.deepStrictEqual(chats.get(chat.id).messages.map((m) => [m.role, m.text]), [["model", line]]);
+    page.ws.close();
+  });
+
+  test("a tool called mid-sentence makes Live say it all again: the repeat isn't heard, shown or saved", async () => {
+    const page = openPage(port);
+    await once(page.ws, "open");
+    const upstream = gemini.connection();
+    page.send({ type: "start", chatId: null });
+    const conn = await upstream;
+    await conn.next((m) => m.setup);
+    conn.send({ setupComplete: {} });
+    await page.next("ready");
+    await conn.next((m) => m.realtimeInput?.text); // its greeting
+    const voice = (n) => ({ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from([n, 0, n, 0]).toString("base64") } });
+    const line = "I'm very well, thank you. What's on your mind tonight?";
+    conn.send({ serverContent: { modelTurn: { parts: [voice(1)] }, outputTranscription: { text: line } } });
+    conn.send({ toolCall: { functionCalls: [{ id: "t1", name: "robot_go_to", args: { target: "you" } }] } });
+    // The same answer again, in pieces, then something new
+    conn.send({ serverContent: { modelTurn: { parts: [voice(2)] } } });
+    conn.send({ serverContent: { outputTranscription: { text: "I'm very well, thank" } } });
+    conn.send({ serverContent: { modelTurn: { parts: [voice(3)] }, outputTranscription: { text: " you. What's on your mind tonight?" } } });
+    conn.send({ serverContent: { modelTurn: { parts: [voice(4)] }, outputTranscription: { text: " Oh, and welcome back." } } });
+    conn.send({ serverContent: { turnComplete: true } });
+    await page.next("turn-complete");
+    const chat = await page.next("chat");
+    const shown = page.events.filter((e) => e.type === "transcript" && e.role === "model").map((e) => e.text).join("");
+    assert.strictEqual(shown, `${line} Oh, and welcome back.`);
+    assert.deepStrictEqual(page.audio.slice(-2).map((b) => b[0]), [1, 4]); // the repeat's voice (2, 3) never reached the page
+    assert.deepStrictEqual(chats.get(chat.id).messages.map((m) => m.text), [`${line} Oh, and welcome back.`]);
+    page.ws.close();
+  });
+
+  test("after a tool call, a different sentence is heard as usual", async () => {
+    const page = openPage(port);
+    await once(page.ws, "open");
+    const upstream = gemini.connection();
+    page.send({ type: "start", chatId: null });
+    const conn = await upstream;
+    await conn.next((m) => m.setup);
+    conn.send({ setupComplete: {} });
+    await page.next("ready");
+    await conn.next((m) => m.realtimeInput?.text);
+    const voice = (n) => ({ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from([n, 0, n, 0]).toString("base64") } });
+    conn.send({ serverContent: { modelTurn: { parts: [voice(5)] }, outputTranscription: { text: "Let me come closer." } } });
+    conn.send({ toolCall: { functionCalls: [{ id: "t2", name: "robot_go_to", args: { target: "you" } }] } });
+    conn.send({ serverContent: { modelTurn: { parts: [voice(6)] } } });
+    conn.send({ serverContent: { modelTurn: { parts: [voice(7)] }, outputTranscription: { text: " There we go, much better." } } });
+    conn.send({ serverContent: { turnComplete: true } });
+    await page.next("turn-complete");
+    const shown = page.events.filter((e) => e.type === "transcript" && e.role === "model").map((e) => e.text).join("");
+    assert.strictEqual(shown, "Let me come closer. There we go, much better.");
+    assert.deepStrictEqual(page.audio.slice(-3).map((b) => b[0]), [5, 6, 7]);
+    page.ws.close();
+  });
+
+  test("the robot wandering about isn't news it answers: nothing is said to Gemini while you're quiet", async () => {
+    const page = openPage(port);
+    await once(page.ws, "open");
+    const upstream = gemini.connection();
+    page.send({ type: "start", chatId: null, robot: true });
+    const conn = await upstream;
+    await conn.next((m) => m.setup);
+    conn.send({ setupComplete: {} });
+    await page.next("ready");
+    await conn.next((m) => m.realtimeInput?.text); // its greeting
+    conn.send({ serverContent: { outputTranscription: { text: "Hey Sam." } } });
+    conn.send({ serverContent: { turnComplete: true } });
+    await page.next("turn-complete");
+    const before = conn.messages.filter((m) => m.realtimeInput?.text).length;
+    page.send({ type: "room_context", context: { where: "by the \"Cat tree\"", doing: "looking at the \"Sleeping cat\"", posture: "stand", mood: "curious" } });
+    page.send({ type: "room_context", context: { where: "at home", doing: "resting", posture: "sit", mood: "calm" } });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.strictEqual(conn.messages.filter((m) => m.realtimeInput?.text).length, before);
+    page.ws.close();
+  });
+
+  test("the room itself changed: the session is renewed quietly between turns, with nothing said to Gemini", async () => {
+    const page = openPage(port);
+    await once(page.ws, "open");
+    const first = gemini.connection();
+    page.send({ type: "start", chatId: null, robot: true });
+    const a = await first;
+    await a.next((m) => m.setup);
+    a.send({ setupComplete: {} });
+    await page.next("ready");
+    await a.next((m) => m.realtimeInput?.text); // its greeting
+    a.send({ sessionResumptionUpdate: { newHandle: "handle-room", resumable: true } });
+    a.send({ serverContent: { turnComplete: true } });
+    await page.next("turn-complete");
+    const texts = a.messages.filter((m) => m.realtimeInput?.text).length;
+    const second = gemini.connection();
+    require("../server/rooms").events.emit("change", "room-1");
+    const b = await second;
+    const { setup } = await b.next((m) => m.setup);
+    assert.deepStrictEqual(setup.sessionResumption, { handle: "handle-room" });
+    assert.strictEqual(a.messages.filter((m) => m.realtimeInput?.text).length, texts);
+    b.send({ setupComplete: {} });
+    await page.next("resumed");
+    assert.ok(!page.events.some((e) => e.type === "reconnecting"), "a planned renewal says nothing on the page");
+    page.ws.close();
+  });
+
   test("when Gemini ends the connection, the same session continues", async () => {
     const page = openPage(port);
     await once(page.ws, "open");

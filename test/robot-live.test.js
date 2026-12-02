@@ -109,13 +109,15 @@ describe("Gemini Live moves the robot without pausing", () => {
     return { page, conn, setup };
   }
 
-  test("Gemini 3.8 Live gets the robot tools as non-blocking, with '# Your body'", async () => {
+  test("Gemini 3.8 Live gets the robot tools that move it as non-blocking, with '# Your body'", async () => {
     const { page, conn, setup } = await connect({ robot: true });
     assert.strictEqual(setup.model, "models/gemini-3.8-live");
     const declarations = setup.tools.find((t) => t.functionDeclarations).functionDeclarations;
-    const mood = declarations.find((f) => f.name === "robot_mood");
-    assert.strictEqual(mood.behavior, "NON_BLOCKING");
-    assert.ok(declarations.some((f) => f.name === "robot_gesture" && f.behavior === "NON_BLOCKING"));
+    const goTo = declarations.find((f) => f.name === "robot_go_to");
+    assert.strictEqual(goTo.behavior, "NON_BLOCKING");
+    // Moods, gestures and looks come from its words on the page: called mid-sentence they made Live say it all twice
+    for (const name of ["robot_mood", "robot_gesture", "robot_look_at"]) assert.ok(!declarations.some((f) => f.name === name), name);
+    assert.match(setup.systemInstruction.parts[0].text, /never in the middle of a sentence/);
     assert.match(setup.systemInstruction.parts[0].text, /# Your body/);
     conn.send({ setupComplete: {} });
     assert.strictEqual((await page.next("ready")).robotTools, true);
@@ -124,7 +126,7 @@ describe("Gemini Live moves the robot without pausing", () => {
 
   test("picking the Robot style mid-session resumes Live with the robot tools, between turns", async () => {
     const { page, conn, setup } = await connect({ robot: false });
-    assert.ok(!names(setup).includes("robot_mood"));
+    assert.ok(!names(setup).includes("robot_go_to"));
     conn.send({ setupComplete: {} });
     await page.next("ready");
     conn.send({ sessionResumptionUpdate: { newHandle: "h1", resumable: true } });
@@ -140,7 +142,7 @@ describe("Gemini Live moves the robot without pausing", () => {
 
     const resumed = await next;
     const { setup: again } = await resumed.next((m) => m.setup);
-    assert.ok(names(again).includes("robot_mood"));
+    assert.ok(names(again).includes("robot_go_to"));
     assert.match(again.systemInstruction.parts[0].text, /# Your body/);
     assert.strictEqual(again.sessionResumption.handle, "h1");
     assert.ok(!page.events.some((e) => e.type === "reconnecting"));
@@ -167,7 +169,7 @@ describe("Gemini Live moves the robot without pausing", () => {
 
   test("without the robot on screen, Live gets no robot tools", async () => {
     const { page, setup } = await connect({ robot: false });
-    assert.ok(!names(setup).includes("robot_mood"));
+    assert.ok(!names(setup).includes("robot_go_to"));
     assert.doesNotMatch(setup.systemInstruction.parts[0].text, /# Your body/);
     page.ws.close();
   });
@@ -216,14 +218,14 @@ describe("Gemini Live moves the robot without pausing", () => {
 
   test("on a model that only calls tools blocking, the robot follows captions instead", async () => {
     const { page, conn, setup } = await connect({ robot: true });
-    assert.ok(names(setup).includes("robot_mood"));
+    assert.ok(names(setup).includes("robot_go_to"));
     // 3.8 isn't available: the next model only has synchronous function calling
     const second = gemini.connection();
     conn.socket.close(1008, "models/gemini-3.8-live is not found for API version v1beta");
     const b = await second;
     const { setup: fallback } = await b.next((m) => m.setup);
     assert.strictEqual(fallback.model, "models/gemini-3.1-flash-live-preview");
-    assert.ok(!names(fallback).includes("robot_mood"));
+    assert.ok(!names(fallback).includes("robot_go_to"));
     assert.doesNotMatch(fallback.systemInstruction.parts[0].text, /# Your body/);
     b.send({ setupComplete: {} });
     assert.strictEqual((await page.next("ready")).robotTools, false);

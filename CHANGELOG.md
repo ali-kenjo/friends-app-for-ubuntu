@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **The robot said everything twice in Live voice.** When Gemini Live calls a tool in the middle of a sentence (the robot's mood, a gesture, where it looks), it can start its answer over and say all of it again in the same turn, a known Live bug. Moods, gestures and looks aren't offered to Live any more: the robot's face, arms and gaze already follow its words. Going places and using things still are, and when a tool call does make it start over, the repeated words are neither played, shown nor saved. A turn's transcript sent once more at the end is also only kept once.
+- **It kept talking when you went quiet.** Every couple of seconds, where the robot had wandered, what it was looking at and its mood were sent to Gemini, and Gemini answers everything it is sent, so the robot commented on the cat tree or asked "Still just observing?" while you said nothing, and its own change of mood after an answer could start the next one. How the robot is right now isn't sent any more; when the room itself changes, or you change the whiteboard, the conversation is renewed quietly between turns with the new picture, without a word to it. A note about your whiteboard changes is only sent when you let it remark on them (Settings → Whiteboard → Comments on what I draw: "Now and then").
+- In Listener and Balanced style it's also told not to comment on the room, the board or its own body unless you bring them up.
+- **"Friends couldn't start: EACCES: permission denied"** after `npm run update`, when a file in the source folder was private to you (saved as rw-------): the `.deb` and the AppImage now make every file of the app readable when they're built.
+
 ## [1.2.1] - 2026-12-02
 
 A security update.

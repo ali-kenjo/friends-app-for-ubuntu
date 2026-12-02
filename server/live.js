@@ -38,6 +38,7 @@ const whiteboard = require("./whiteboard");
 const whiteboardTools = require("./whiteboard-tools");
 const roomContext = require("./core/ai/room-context");
 const voiceAdapter = require("./core/ai/voice-adapter");
+const { transcriptDelta, key: words } = require("./transcript");
 
 const UPSTREAM = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const MIC_TYPE = "audio/pcm;rate=16000";
@@ -46,6 +47,16 @@ const EARLY_AUDIO = 50; // mic chunks (~2 s) kept while Gemini is still connecti
 const RECONNECTS = 3; // tries in a row before giving up
 const NEW_CHAT_TITLE = "Voice conversation";
 const GREET_HOLD_MS = 4000; // the mic stays unheard this long at most while it says hello
+const REFRESH_WAIT_MS = 2500; // a changed room or board: how long after the last change the AI's picture of it is renewed
+const REFRESH_GAP_MS = 30000; // and not more often than this
+// Called mid-sentence, a tool makes Gemini Live start its answer over and say it all again in the same turn (a known
+// Live bug, whatever the tool's answer). The robot's face, arms and gaze already follow its words on the page
+// (robot/director.mjs), so these three aren't offered in Live; going places and using things still are.
+const LIVE_LEFT_OUT = new Set(["robot_mood", "robot_gesture", "robot_look_at"]);
+const REPEAT_MIN = 4; // letters said before a tool call for a repeat to be watched for
+const REPEAT_SURE = 10; // letters of the same words again that make it a repeat
+const REPEAT_HOLD_MS = 1500; // its voice is held back at most this long while that's not clear yet
+const REPEAT_DROP_MS = 3000; // and dropped at most this long without a word of transcript
 
 // Tests point this at a fake Gemini
 const upstreamUrl = () => process.env.FRIENDS_LIVE_UPSTREAM || UPSTREAM;
@@ -89,21 +100,23 @@ class LiveSession {
     this.muted = false;
     this.style = null; // the conversation style the page asked for; else the one in the settings
     this.turn = newTurn();
+    this.repeat = null; // a repeat being watched for (see watchRepeat)
     this.turns = 0;
     this.toolsRunning = 0;
     this.confirmations = new Map(); // id → answer(allowed)
     this.cancelled = new Set(); // tool call ids Gemini gave up on
     this.toolChain = Promise.resolve();
-    this.boardNote = { timer: null, last: 0, tries: 0 }; // telling it quietly that you changed the whiteboard
+    this.boardNote = { timer: null, last: 0, tries: 0 }; // telling it that you changed the whiteboard (only when it may remark on it)
     this.onBoardOps = (event) => this.boardChanged(event);
     whiteboard.events.on("ops", this.onBoardOps);
-    // The room changed, or how the robot is: the AI is told quietly (a second after the last change)
-    this.roomNote = { timer: null, tries: 0 };
-    this.onRoomChange = () => {
-      this.roomNote.tries = 0;
-      clearTimeout(this.roomNote.timer);
-      this.roomNote.timer = setTimeout(() => this.sendRoomNote(), 1000);
-      this.roomNote.timer.unref?.();
+    // What the AI knows of the room and the board is renewed between turns, without a word to it (see refreshContext)
+    this.refresh = { timer: null, last: 0 };
+    // The room itself changed (you moved things, or picked another room). How the robot is right now (where it
+    // wandered, what it looks at, its mood) changes every few seconds and isn't sent at all: each note is a turn
+    // Gemini answers out loud, so the robot would comment on its own wandering and keep talking while you're quiet.
+    // The next connection's setup has it (setup() adds the room as it is then).
+    this.onRoomChange = (_latest, kind) => {
+      if (kind === "room") this.roomChanged();
     };
     roomContext.on("change", this.onRoomChange);
 
@@ -166,25 +179,40 @@ class LiveSession {
     roomContext.update(ctx);
   }
 
-  sendRoomNote() {
+  // Between turns: nothing is being said, heard or done
+  idle() {
+    return this.ready && !this.turn.model && !this.turn.user && !this.toolsRunning;
+  }
+
+  roomChanged() {
     if (this.closed || !this.robot) return;
-    const latest = roomContext.get();
     if (this.adapter) {
-      this.adapter.sendRoomContext(latest);
+      // The other services take the room as a silent item (it starts no answer); a few seconds after the last change
+      clearTimeout(this.refresh.timer);
+      this.refresh.timer = setTimeout(() => !this.closed && this.adapter?.sendRoomContext(roomContext.get()), REFRESH_WAIT_MS);
+      this.refresh.timer.unref?.();
       return;
     }
-    const block = roomContext.formatPromptBlock(latest, { settings: this.settings || settings.get() });
-    if (!block) return;
-    // Not in the middle of its own answer: a little later (capped so it never loops forever)
-    if (!this.ready || this.turn.model || this.turn.user) {
-      if (++this.roomNote.tries <= 5) {
-        clearTimeout(this.roomNote.timer);
-        this.roomNote.timer = setTimeout(() => this.sendRoomNote(), 2000);
-        this.roomNote.timer.unref?.();
-      }
-      return;
-    }
-    this.toGemini({ realtimeInput: { text: this.scrub(`(Room update — silent context; don't mention it unless asked):\n${block}`) } });
+    this.refreshContext();
+  }
+
+  // The room or the board changed: the AI gets the new picture of it without being told about it. With Gemini Live
+  // every text it is sent is a turn it answers out loud, however it's worded, so the session is resumed with a new
+  // setup instead (which describes the room and the board as they are now), quietly and between turns, like a
+  // changed conversation style. A few seconds after the last change, and at most every half a minute.
+  refreshContext() {
+    if (this.closed || this.adapter || !this.everReady) return;
+    clearTimeout(this.refresh.timer);
+    const wait = Math.max(REFRESH_WAIT_MS, this.refresh.last + REFRESH_GAP_MS - Date.now());
+    this.refresh.timer = setTimeout(() => {
+      if (this.closed) return;
+      // Reconnecting already: the new connection's setup has it
+      if (!this.ready) return;
+      this.refresh.last = Date.now();
+      this.switchSetup = true; // in the middle of a turn: done when it ends (onContent)
+      if (this.idle()) this.reconnect({ quiet: true });
+    }, wait);
+    this.refresh.timer.unref?.();
   }
 
   // The person changed what the robot is to them (a teacher, a coach…) while talking: the AI is told what that means now.
@@ -331,14 +359,17 @@ class LiveSession {
       if (this.client.readyState === WebSocket.OPEN) this.client.send(pcm, { binary: true });
     });
     this.adapter.on("transcript", ({ role, text, delta }) => {
+      // Only what's new (see transcript.js)
+      const fresh = transcriptDelta(role === "user" ? this.turn.user : this.turn.model, text);
+      if (!fresh) return;
       if (role === "user") {
-        this.turn.user += (this.turn.user ? " " : "") + text;
+        this.turn.user += (this.turn.user ? " " : "") + fresh;
       } else if (delta) {
-        this.turn.model += text;
+        this.turn.model += fresh;
       } else {
-        this.turn.model += (this.turn.model && !/\s$/.test(this.turn.model) && !/^\s/.test(text) ? " " : "") + text;
+        this.turn.model += (this.turn.model && !/\s$/.test(this.turn.model) && !/^\s/.test(fresh) ? " " : "") + fresh;
       }
-      this.toPage({ type: "transcript", role, text });
+      this.toPage({ type: "transcript", role, text: fresh });
     });
     this.adapter.on("interaction_status", ({ status }) => this.toPage({ type: "interaction_status", status }));
     this.adapter.on("interrupted", () => {
@@ -443,7 +474,7 @@ class LiveSession {
     const robotTools = this.robot && gemini.liveAsyncTools(model);
     // Live is Gemini, a cloud AI: what the person keeps from cloud AIs (Settings → Privacy) stays out of it too
     this.withhold = current.privacy?.shareMemoryWithCloud === false;
-    this.offered = tools.declarations(current, { voice: true, robot: robotTools, nonBlocking: true, onAir: this.onAir, live: true, withhold: this.withhold, source: "voice" });
+    this.offered = tools.declarations(current, { voice: true, robot: robotTools, nonBlocking: true, onAir: this.onAir, live: true, withhold: this.withhold, source: "voice" }).filter((t) => !LIVE_LEFT_OUT.has(t.name));
     this.robotTools = this.offered.some((t) => tools.isRobotTool(t.name));
     if (!this.system || this.systemRobot !== this.robotTools) {
       this.systemRobot = this.robotTools;
@@ -571,9 +602,11 @@ class LiveSession {
   }
 
   onContent(content) {
-    if (content.inputTranscription?.text) {
-      this.turn.user += content.inputTranscription.text;
-      this.toPage({ type: "transcript", role: "user", text: content.inputTranscription.text });
+    // Only what's new: some models send a turn's whole transcript again at the end (see transcript.js)
+    const heard = transcriptDelta(this.turn.user, content.inputTranscription?.text);
+    if (heard) {
+      this.turn.user += heard;
+      this.toPage({ type: "transcript", role: "user", text: heard });
     }
     for (const part of content.modelTurn?.parts || []) {
       const audio = part.inlineData;
@@ -584,24 +617,94 @@ class LiveSession {
         this.toPage({ type: "audio-format", rate });
       }
       if (this.micHeld) this.releaseMic();
-      if (this.client.readyState === WebSocket.OPEN) this.client.send(Buffer.from(audio.data, "base64"), { binary: true });
+      this.sendVoice(Buffer.from(audio.data, "base64"));
     }
-    if (content.outputTranscription?.text) {
-      this.turn.model += content.outputTranscription.text;
-      this.toPage({ type: "transcript", role: "model", text: content.outputTranscription.text });
-    }
+    const piece = content.outputTranscription?.text;
+    if (piece) this.repeat ? this.repeatText(piece) : this.sayText(piece);
     if (content.interrupted) {
+      this.endRepeat(false);
       this.releaseMic();
       this.toPage({ type: "interrupted" });
       this.finishTurn();
     }
     if (content.turnComplete) {
+      this.endRepeat(true);
       this.releaseMic();
       this.finishTurn();
       this.toPage({ type: "turn-complete" });
       if (this.goingAway) this.reconnect();
       else if (this.switchSetup && !this.toolsRunning) this.reconnect({ quiet: true });
     }
+  }
+
+  // Its voice to the page (held back or dropped while a repeat is watched for)
+  sendVoice(chunk) {
+    if (this.repeat) {
+      if (!this.repeat.dropping) this.repeat.held.push(chunk);
+      return;
+    }
+    if (this.client.readyState === WebSocket.OPEN) this.client.send(chunk, { binary: true });
+  }
+
+  // What it says, to the turn and the captions: only what's new (see transcript.js)
+  sayText(text) {
+    const said = transcriptDelta(this.turn.model, text);
+    if (!said) return;
+    this.turn.model += said;
+    this.toPage({ type: "transcript", role: "model", text: said });
+  }
+
+  // A tool call in the middle of an answer: what it says next is compared with what it said before. While it's the
+  // same words again, neither its voice nor its words go on; something else, and what was held back is sent after all.
+  watchRepeat() {
+    if (this.repeat || words(this.turn.model).length < REPEAT_MIN) return;
+    this.repeat = { before: this.turn.model, after: "", pending: "", held: [], dropping: false, timer: null };
+    this.repeatTimer();
+  }
+
+  repeatTimer() {
+    const r = this.repeat;
+    clearTimeout(r.timer);
+    r.timer = setTimeout(() => this.endRepeat(!r.dropping), r.dropping ? REPEAT_DROP_MS : REPEAT_HOLD_MS);
+    r.timer.unref?.();
+  }
+
+  // release: what was held back (not yet known to be a repeat) is sent
+  endRepeat(release) {
+    const r = this.repeat;
+    if (!r) return;
+    this.repeat = null;
+    clearTimeout(r.timer);
+    if (!release || r.dropping) return;
+    for (const chunk of r.held) this.sendVoice(chunk);
+    if (r.pending) this.sayText(r.pending);
+  }
+
+  repeatText(piece) {
+    const r = this.repeat;
+    r.after += piece;
+    const before = words(r.before);
+    const after = words(r.after);
+    if (before.startsWith(after)) {
+      // The same words again, so far
+      if (!r.dropping && after.length >= Math.min(before.length, REPEAT_SURE)) {
+        r.dropping = true;
+        r.held = [];
+        r.pending = "";
+      }
+      if (!r.dropping) r.pending += piece;
+      if (r.dropping && after.length === before.length) return this.endRepeat(false); // all of it again: what follows is new
+      return this.repeatTimer();
+    }
+    if (r.dropping) {
+      // All of it again and then something new, or it changed course midway: only what's new goes on
+      const fresh = after.startsWith(before) ? transcriptDelta(r.before, r.after) : piece;
+      this.endRepeat(false);
+      return this.sayText(fresh);
+    }
+    // Not a repeat
+    r.pending += piece;
+    this.endRepeat(true);
   }
 
   // Saves the turn (what you said, what it said, what it did) to the chat
@@ -653,6 +756,7 @@ class LiveSession {
   // Robot moves are answered at once, never behind a slower tool (a file
   // waiting for your OK); everything else runs in order.
   onToolCall(calls) {
+    this.watchRepeat();
     const robotCalls = calls.filter((c) => tools.isRobotTool(c.name));
     const rest = calls.filter((c) => !tools.isRobotTool(c.name));
     if (robotCalls.length) this.answerRobot(robotCalls);
@@ -751,6 +855,9 @@ class LiveSession {
     } catch {
       return;
     }
+    // Unless it may remark on your changes (Settings → Whiteboard → Comments on what I draw: "Now and then"), it isn't told
+    // about them out loud: a note would be a turn it answers. Its picture of the board is renewed quietly instead.
+    if (wb.reactToEdits !== "comment" || this.adapter) return this.refreshContext();
     this.boardNote.tries = 0;
     clearTimeout(this.boardNote.timer);
     this.boardNote.timer = setTimeout(() => this.sendBoardNote(), 2500);
@@ -780,10 +887,9 @@ class LiveSession {
     if (!d.changes) return;
     this.boardNote.last = Date.now();
     const lines = d.text.split("\n").filter((l) => l.startsWith("Changes since") || /\b(is looking|has selected)\b/.test(l));
-    const chatty = cur.whiteboard?.reactToEdits === "comment";
     this.toGemini({
       realtimeInput: {
-        text: this.scrub(`(App note, not from ${user}: ${user} just changed the shared whiteboard. ${lines.join(" ")} This is for your information. ${chatty ? "You may add one short, natural remark if it adds something." : "Do not say anything about it out loud unless it is clearly relevant to what you are talking about or they ask."} If you have nothing to say, say nothing at all.)`),
+        text: this.scrub(`(App note, not from ${user}: ${user} just changed the shared whiteboard. ${lines.join(" ")} You may add one short, natural remark if it adds something. If you have nothing to say, say nothing at all.)`),
       },
     });
   }
@@ -799,6 +905,7 @@ class LiveSession {
   // quiet: a planned switch (see setRobot), not worth a "Reconnecting…" note
   reconnect({ quiet = false } = {}) {
     if (this.closed || this.adapter || !this.brain) return;
+    this.endRepeat(false);
     const old = this.upstream;
     this.upstream = null; // its close event is ignored from here on
     this.ready = false;
@@ -834,6 +941,7 @@ class LiveSession {
     }
     // What was said so far is kept; the new connection starts a new turn instead of
     // adding the rest of an answer that Gemini will not finish to this one
+    this.endRepeat(false);
     this.finishTurn();
     if (this.reconnects++ >= RECONNECTS) return this.fail(why);
     if (!wasReady && this.handle) {
@@ -848,10 +956,11 @@ class LiveSession {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.endRepeat(false);
     clearTimeout(this.micTimer);
     clearTimeout(this.boardNote.timer);
     whiteboard.events.off("ops", this.onBoardOps);
-    clearTimeout(this.roomNote.timer);
+    clearTimeout(this.refresh.timer);
     roomContext.off("change", this.onRoomChange);
     this.adapter?.stop().catch(() => {});
     this.adapter = null;

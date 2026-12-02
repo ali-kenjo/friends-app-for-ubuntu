@@ -7,7 +7,8 @@
 // knows of the room": all, names only, or nothing.
 //
 // The page reports how the robot is (update()); the rooms store says when the room changed. Either way
-// "change" is emitted, and live sessions send the AI a silent update.
+// "change" is emitted with what changed: "state" (how the robot is; every few seconds while it moves about) or
+// "room" (the room itself). Live sessions renew the AI's picture of the room on "room" only (server/live.js).
 const EventEmitter = require("events");
 const rooms = require("../../rooms");
 const roomAI = require("../../../src/js/room/ai.mjs");
@@ -19,7 +20,7 @@ class RoomContextRegistry extends EventEmitter {
     super();
     this.setMaxListeners(0);
     this.latest = { state: {}, filming: false, updatedAt: null };
-    rooms.events?.on("change", () => this.emit("change", this.latest));
+    rooms.events?.on("change", () => this.emit("change", this.latest, "room"));
   }
 
   // How the robot is now, from the page: { where, doing, posture, mood, filming }
@@ -29,7 +30,7 @@ class RoomContextRegistry extends EventEmitter {
     const next = { state: { where: text(s.where, 80), doing: text(s.doing, 80), posture, mood: text(s.mood, 24) }, filming: s.filming === true, updatedAt: new Date().toISOString() };
     if (JSON.stringify(next.state) === JSON.stringify(this.latest.state) && next.filming === this.latest.filming) return this.latest;
     this.latest = next;
-    this.emit("change", this.latest);
+    this.emit("change", this.latest, "state");
     return this.latest;
   }
 

@@ -90,6 +90,9 @@ function turnTaking(style, user, { live }) {
       "- When you're not sure whether they're done, wait. If they carry on, you lost nothing."
     );
   }
+  if (style !== "chatty") {
+    lines.push(`- Your room, the whiteboard and what your robot body is doing are background: don't comment on them unless ${user} brings them up or it helps you answer them.`);
+  }
   if (!live && style !== "chatty") lines.push(`(When you stay silent, your whole reply is ${SILENT}. Never write it together with other words.)`);
   return lines;
 }
@@ -180,15 +183,23 @@ function onAirSection(settings, user, character) {
 }
 
 // The robot body on screen: only when its tools are offered
-function bodySection(user, { voice }) {
-  return [
+function bodySection(user, { voice, expressive = true }) {
+  const lines = [
     "",
     "# Your body",
     `You have a small robot body on ${user}'s screen: a friendly hovering robot with a face screen, two little arms and glowing fins. Its face and hands already move with ${voice ? "your voice" : "what you write"} and follow your mood on their own.`,
-    "- Use robot_mood and robot_gesture sparingly when an emotional beat or moment calls for it (surprise, pride, warmth, laughter, curiosity, encouragement), ideally at the start of a turn and at most once per turn.",
-    "- Wave (robot_gesture \"wave\") when you say hello and when you say goodbye; nod, shrug, tilt, or celebrate naturally when the moment genuinely earns it.",
-    "- Never mention these tools, and never describe or narrate your own expressions or gestures; just let them happen naturally alongside what you say.",
   ];
+  if (expressive) {
+    lines.push(
+      "- Use robot_mood and robot_gesture sparingly when an emotional beat or moment calls for it (surprise, pride, warmth, laughter, curiosity, encouragement), ideally at the start of a turn and at most once per turn.",
+      "- Wave (robot_gesture \"wave\") when you say hello and when you say goodbye; nod, shrug, tilt, or celebrate naturally when the moment genuinely earns it."
+    );
+  } else {
+    // Live voice: a tool called mid-sentence makes it start the sentence over (server/live.js)
+    lines.push(`- Move about or use things in your room only when ${user} asks you to or it clearly fits. Call the tool before you start speaking, never in the middle of a sentence.`);
+  }
+  lines.push("- Never mention these tools, and never describe or narrate your own expressions or gestures; just let them happen naturally alongside what you say.");
+  return lines;
 }
 
 // The shared whiteboard: how to use it together, and the board as it is right now (server/whiteboard-tools.js)
@@ -364,6 +375,7 @@ function build(settings, { voice = false, live = false, toolsOffered = [], summa
   }
   if (onAir) lines.push(...onAirSection(settings, user, character));
   if (offered.includes("robot_mood") || offered.includes("robot_gesture")) lines.push(...bodySection(user, { voice }));
+  else if (offered.some((name) => name.startsWith("robot_"))) lines.push(...bodySection(user, { voice, expressive: false }));
   if (offered.some((n) => n.startsWith("whiteboard_"))) lines.push(...whiteboardSection(settings, user, { voice, offered, board }));
   // The robot's room, when its body is on screen with its tools (server/core/ai/room-context.js)
   if (room && offered.some((n) => n.startsWith("robot_"))) lines.push("", "# Your room", room);

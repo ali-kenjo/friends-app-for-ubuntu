@@ -25,6 +25,19 @@ function ensureElectron() {
   }
 }
 
+// Everyone may read the installed app: the package installs it as root, so a file that is private to you in this
+// folder (some editors and tools save files as rw------- / 600) would stop Friends from starting
+// ("EACCES: permission denied, open '/opt/friends/resources/app/server/…'"). Folders 755, files 644, or 755 when they run.
+function readableByAll(dir) {
+  fs.chmodSync(dir, 0o755);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) readableByAll(file);
+    else if (entry.isFile()) fs.chmodSync(file, fs.statSync(file).mode & 0o111 ? 0o755 : 0o644);
+  }
+}
+
 // Puts Electron (the program is called `friends`) and the app into dest (an empty folder): dest/friends, dest/resources/app
 function stageApp(dest) {
   ensureElectron();
@@ -44,6 +57,7 @@ function stageApp(dest) {
   fs.copyFileSync(path.join(root, "package-lock.json"), path.join(app, "package-lock.json"));
   run("npm", ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: app });
   fs.rmSync(path.join(app, "package-lock.json"));
+  readableByAll(app);
   return app;
 }
 
