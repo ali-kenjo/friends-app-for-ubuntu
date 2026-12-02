@@ -70,17 +70,5 @@ describe("Google sign-in setup", () => {
       assert.ok(!fs.existsSync(file));
       assert.deepStrictEqual((await call("GET")).json, { notConfigured: true });
     });
-
-    test("Private mode: no Google sign-in at all", async () => {
-      const settings = require("../server/settings");
-      await call("PUT", { config: snippet });
-      settings.set({ ...settings.get(), privacy: { localOnly: true } });
-      try {
-        assert.deepStrictEqual((await call("GET")).json, { private: true });
-      } finally {
-        settings.set({ ...settings.get(), privacy: { localOnly: false } });
-        await call("DELETE");
-      }
-    });
   });
 });

@@ -1,11 +1,11 @@
-// The helper's own sentences for a person, in the app's language (English, German, Arabic): what the Telegram bot says,
+// The helper's own sentences for a person, in the app's language (English, German, Arabic):
 // notifications, and the reason an AI didn't answer. The page translates its own texts (src/js/i18n.js); this is the same
-// idea for what is made here. Write the sentence in English with {placeholders}: say("Stopped {count} missions.", { count }).
+// idea for what is made here. Write the sentence in English with {placeholders}: say("Deleted {count} chats.", { count }).
 // The translations are the page's catalogs (src/js/i18n/de.js, ar.js); `npm run i18n` finds every say("…") in server/
 // and checks it has one, like it does for the page.
 //
 // Which language: the one picked in Settings; on "auto" the browser's, which the page tells with every request
-// (Accept-Language) and which is remembered for the next start (Telegram can speak before a page is open).
+// (Accept-Language) and which is remembered for the next start (a reminder can come before a page is open).
 const fs = require("fs");
 const path = require("path");
 const settings = require("./settings");

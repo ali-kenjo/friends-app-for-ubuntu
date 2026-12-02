@@ -202,7 +202,6 @@ function trayMenu() {
     { label: "Voice conversation", click: () => showWindow({ type: "voice" }) },
     { label: "Toggle Clean Stage", click: () => dispatchTrayAction("toggle-clean-stage") },
     { label: "Mute / Unmute Mic", click: () => dispatchTrayAction("mute-mic") },
-    { label: "Missions", click: () => showWindow({ type: "missions" }) },
     { label: "Today", click: () => showWindow({ type: "today" }) },
     { type: "separator" },
     { label: "Keep running in the tray", type: "checkbox", checked: s.desktop?.tray !== false, click: (item) => setDesktop({ tray: item.checked }) },

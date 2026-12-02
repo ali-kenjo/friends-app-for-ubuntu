@@ -40,15 +40,14 @@ function howTo(state) {
 
 function draw(state, { error = "" } = {}) {
   const parts = [];
-  if (state.private) parts.push(t("Private mode is on, so Friends can't ask the internet. Turn it off to check."));
-  else if (state.available) parts.push(t("Friends {version} is available. You have {current}.", { version: state.latest.version, current: state.current }));
+  if (state.available) parts.push(t("Friends {version} is available. You have {current}.", { version: state.latest.version, current: state.current }));
   else if (state.checkedAt) parts.push(t("You have Friends {version}, the newest one.", { version: state.current }));
   else parts.push(t("You have Friends {version}. Not checked for a newer one yet.", { version: state.current }));
-  if (state.checkedAt && !state.private) parts.push(t("Last checked {when}.", { when: formatDateTime(new Date(state.checkedAt)) }));
+  if (state.checkedAt) parts.push(t("Last checked {when}.", { when: formatDateTime(new Date(state.checkedAt)) }));
   line.textContent = parts.join(" ");
   const problem = error || state.error;
-  line.classList.toggle("has-update", state.available && !state.private);
-  checkButton.disabled = state.private;
+  line.classList.toggle("has-update", Boolean(state.available));
+  checkButton.disabled = false;
 
   how.hidden = !state.available;
   if (state.available) how.textContent = howTo(state);
@@ -62,7 +61,7 @@ function draw(state, { error = "" } = {}) {
 
   // A failed check says so under the line, in the language of the page
   let problemEl = $("update-problem");
-  if (problem && !state.private) {
+  if (problem) {
     if (!problemEl) {
       problemEl = document.createElement("p");
       problemEl.id = "update-problem";

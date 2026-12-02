@@ -1,6 +1,6 @@
-// The AI providers, one interface each. Everything that talks to an AI (chat, voice's Studio engine, the
-// routing, the mission engine) gets an "api" from here and only calls these functions, so a new provider
-// (another cloud AI, another kind of local server) is added by registering it here, and nothing else changes.
+// The cloud AI providers, one interface each. Everything that talks to an AI (chat, voice's Studio engine,
+// routing) gets an "api" from here and only calls these functions, so a new cloud provider is added by
+// registering it here, and nothing else changes.
 //
 //   listModels(key)                          → [model names]
 //   checkModel({ key, model })               → resolves when that model answers
@@ -8,18 +8,15 @@
 //   streamChat({ key, model, contents, system, temperature, tools, runTool, isFreeTool, signal, onText, fast })
 //                                            streams a reply, running tool calls (Gemini-style contents and tool declarations)
 //   transcribe / speak                       optional (speech)
-//
-// A provider is "cloud" (needs the internet; off in Private mode) or "local" (this computer or your network).
 const gemini = require("./gemini");
 const openai = require("./openai");
-const ollama = require("./ollama");
 const services = require("./services");
 
 const REQUIRED = ["listModels", "checkModel", "generateText", "streamChat"];
 const registry = new Map(); // name → { kind, label, company, create(options) → api }
 
-function register(name, { kind, label = name, company = label, create }) {
-  if (!["cloud", "local"].includes(kind)) throw new Error(`Provider ${name}: kind is "cloud" or "local".`);
+function register(name, { kind = "cloud", label = name, company = label, create }) {
+  if (kind !== "cloud") throw new Error(`Provider ${name}: only cloud providers are supported.`);
   if (typeof create !== "function") throw new Error(`Provider ${name}: it needs create(options).`);
   registry.set(name, { kind, label, company, create });
 }
@@ -27,15 +24,8 @@ function register(name, { kind, label = name, company = label, create }) {
 // Does an api have what the rest of the helper calls? ([] when it does)
 const missing = (api) => REQUIRED.filter((fn) => typeof api?.[fn] !== "function");
 
-// "gemini" is Google's cloud API; "local" is any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM…)
+// "gemini" is Google's cloud API
 register("gemini", { kind: "cloud", label: "Gemini", company: "Google", create: () => gemini });
-register("local", {
-  kind: "local",
-  label: "Local AI",
-  company: "On this computer",
-  create: ({ protocol, baseUrl, contextSize, keepAlive, numGpu, speechUrl, speechModel } = {}) =>
-    protocol === "ollama" ? ollama.create({ baseUrl, contextSize, keepAlive, numGpu, speechUrl, speechModel }) : openai.create({ baseUrl, speechUrl, speechModel }),
-});
 
 // "openai" is any cloud service that speaks the OpenAI API (OpenAI, Claude, Groq, OpenRouter, Mistral…: services.js); the
 // service says its address and what it needs, or the brain gives an address of its own ("Any other service")

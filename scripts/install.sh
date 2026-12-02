@@ -5,7 +5,6 @@
 #
 #   ./scripts/install.sh               install (or repair)
 #   ./scripts/install.sh --desktop     also get Electron, for `npm run desktop` / `npm run dist`
-#   ./scripts/install.sh --voice       also set up local voice (listening and speaking offline, ~1 GB)
 #   ./scripts/install.sh --uninstall   remove the command and menu entry (your chats stay)
 set -euo pipefail
 
@@ -32,11 +31,6 @@ command -v node >/dev/null || die "Node.js isn't installed. Install version 22.1
 node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' || die "Node.js $(node -v) is too old; Friends needs 22.12 or newer (https://nodejs.org or: nvm install --lts)."
 command -v npm >/dev/null || die "npm isn't installed (it comes with Node.js)."
 say "✓ Node.js $(node -v)"
-if command -v bwrap >/dev/null 2>&1; then
-  say "✓ bubblewrap sandbox available"
-else
-  say "! bubblewrap is not installed (Missions sandbox needs it: sudo apt install bubblewrap)"
-fi
 
 # 2. Dependencies (the desktop app's Electron only when asked: it is about 100 MB)
 if [[ "${1:-}" == "--desktop" || "${2:-}" == "--desktop" ]]; then
@@ -47,11 +41,6 @@ else
   npm ci --omit=dev --no-audit --no-fund
 fi
 say "✓ Dependencies installed"
-
-# 2b. Local voice, only when asked (about 1 GB; needs Python 3.9+ with venv)
-if [[ "${1:-}" == "--voice" || "${2:-}" == "--voice" ]]; then
-  node scripts/local-voice.js || say "! Local voice wasn't set up (see above). You can try again later: npm run voice:setup"
-fi
 
 # 3. The `friends-web` command: starts the helper in the background (if it isn't
 #    running) and opens it in your browser

@@ -145,7 +145,7 @@ describe("The AI's life tools", () => {
 
   test("they work and say what they did; the prompt knows today", async () => {
     const said = [];
-    const ctx = { settings: { ...settings.get(), privacy: { localOnly: true } }, onActivity: (t) => said.push(t) };
+    const ctx = { settings: { ...settings.get(), life: { ...settings.get().life, briefingNews: false } }, onActivity: (t) => said.push(t) };
     const added = await tools.run("add_task", { title: "Edit the video", due: "today" }, ctx);
     assert.strictEqual(added.ok, true);
     assert.match(said.at(-1), /Added a task: Edit the video \(due \d{4}-\d{2}-\d{2}\)/);
@@ -156,7 +156,7 @@ describe("The AI's life tools", () => {
     assert.match((await tools.run("set_reminder", { text: "x" }, ctx)).error, /When should it go off/);
     const brief = await tools.run("daily_briefing", {}, ctx);
     assert.ok(Array.isArray(brief.briefing.habits) && brief.briefing.date);
-    assert.strictEqual(brief.briefing.headlines, undefined, "no news in Private mode");
+    assert.strictEqual(brief.briefing.headlines, undefined, "no news when briefingNews is off");
     const text = prompt.build(settings.get(), { toolsOffered: tools.declarations(settings.get()) });
     assert.match(text, /# Helping run their life/);
     assert.match(text, /Today's date is \d{4}-\d{2}-\d{2}/);
@@ -167,17 +167,12 @@ describe("The AI's life tools", () => {
 describe("Reminders reach the page, and the briefing", () => {
   let server;
   let base;
-  const fakeLocal = http.createServer(async (req, res) => {
-    const chunks = [];
-    for await (const c of req) chunks.push(c);
-    if (req.url === "/api/tags") return res.end(JSON.stringify({ models: [{ name: "tiny:latest" }] }));
-    if (req.url === "/api/chat") return res.end(JSON.stringify({ message: { content: "Good morning! Here's your day." }, done: true }));
-    res.writeHead(404).end("{}");
-  });
+  const fakeCloud = require("./helpers/fake-openai").create({ keys: ["test-key"], models: ["briefing-model"] });
+  fakeCloud.behave.text = "Good morning! Here's your day.";
 
   before(async () => {
-    await new Promise((resolve) => fakeLocal.listen(0, "127.0.0.1", resolve));
-    await require("../server/brains").saveBrain({ provider: "local", protocol: "ollama", name: "Local", baseUrl: `http://127.0.0.1:${fakeLocal.address().port}`, model: "tiny" });
+    await fakeCloud.start();
+    await require("../server/brains").saveBrain({ provider: "openai", service: "groq", name: "Cloud", baseUrl: fakeCloud.url(), key: "test-key", model: "briefing-model" });
     server = require("../server/server").start(0, "127.0.0.1");
     await new Promise((resolve) => (server.listening ? resolve() : server.on("listening", resolve)));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -186,7 +181,7 @@ describe("Reminders reach the page, and the briefing", () => {
   after(async () => {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
-    fakeLocal.close();
+    await fakeCloud.stop();
   });
 
   test("a reminder going off is sent to the page", async () => {
@@ -252,9 +247,6 @@ describe("The desktop app outside its window", () => {
     assert.strictEqual(desktop.hashFor({ type: "open-chat", id: "x\"); alert(1)" }), "");
     assert.strictEqual(desktop.hashFor({ type: "reminder" }), "#today");
     assert.strictEqual(desktop.hashFor({ type: "voice" }), "#voice");
-    assert.strictEqual(desktop.hashFor({ type: "missions" }), "#missions");
-    assert.strictEqual(desktop.hashFor({ type: "mission", id: "m-1" }), "#missions/m-1");
-    assert.strictEqual(desktop.hashFor({ type: "mission", id: "x\"); alert(1)" }), "");
     assert.strictEqual(desktop.hashFor(null), "");
   });
 });

@@ -20,7 +20,7 @@ import { api } from "../api.js";
 import { getCurrentChatId, reloadChat, stopReply } from "../chat.js";
 import { getSettings, onSettings, updateSettings } from "../store.js";
 import { voiceErrorText } from "../personality.js";
-import { liveWanted, getLocalBrainId } from "../composer.js";
+import { liveWanted } from "../composer.js";
 import { toggleDrawer, resetDrawer } from "../voice-drawer.js";
 import { robot } from "../robot/index.js";
 import "./robot-place.js";
@@ -142,11 +142,8 @@ async function startEngine({ greet = false } = {}) {
     if (activeDoc && engine?.setDoc) engine.setDoc(activeDoc);
     return greetClassic();
   }
-  // Gemini Live is Google's unless an explicit v1 provider adapter (OpenAI / Local / Text Sandbox) is selected
   const aiProvider = getSettings()?.aiVoice?.provider || "gemini-live";
   if (aiProvider === "gemini-live" && !liveWanted()) {
-    const local = getLocalBrainId();
-    if (local) api.local.warm(local, true); // the speech models too
     startClassic("studio");
     if (activeDoc && engine?.setDoc) engine.setDoc(activeDoc);
     return greetClassic();
@@ -231,7 +228,8 @@ const controls = initControls({
   ask: (text) => askInVoice(text),
   retryMic,
   statusClicked() {
-    if (status.state === "error" || status.state === "standby" || !audio.micStream) retryMic();
+    if (status.state === "speaking") interrupt();
+    else if (status.state === "error" || status.state === "standby" || !audio.micStream) retryMic();
   },
   toggleMute,
   interrupt,
@@ -318,6 +316,7 @@ const filming = createFilming({
     },
     onEnter() {
       recording.closePop();
+      controls.closeMorePop();
       controls.closeScenePop();
       toggleDrawer(false);
       controls.closeTyping();
@@ -392,6 +391,7 @@ export function closeVoice() {
   voiceMode.hidden = true;
   voiceDock.setVisible(false);
   resetOnAir();
+  controls.closeMorePop();
   controls.closeActivities();
   robot.director.closeVoice();
   syncRobot();

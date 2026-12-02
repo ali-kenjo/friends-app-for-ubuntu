@@ -1,9 +1,6 @@
-// Tools the AI may use: files on this computer, Google Workspace, GitHub,
-// Live News, and memory notes. File tools follow the permission grid and
-// allowed folders; permissions are checked again when a tool runs, not only
-// when it's offered.
+// Tools the AI may use: Google Workspace, Live News, connected cloud apps, memory notes,
+// Today (tasks/reminders/habits/journal/calendar), whiteboard, and the 3D robot.
 const crypto = require("crypto");
-const files = require("./files");
 const notes = require("./notes");
 const workspace = require("./workspace");
 const news = require("./news");
@@ -11,8 +8,6 @@ const robot = require("./robot");
 const episodes = require("./episodes");
 const life = require("./life");
 const connectors = require("./connectors");
-const mcp = require("./mcp");
-const localNotes = require("./local-notes");
 const whiteboardTools = require("./whiteboard-tools");
 const rooms = require("./rooms");
 const roomAI = require("../src/js/room/ai.mjs");
@@ -24,20 +19,6 @@ const fn = (name, description, properties, required = Object.keys(properties)) =
   description,
   parameters: { type: "OBJECT", properties, required },
 });
-
-const FILE_TOOLS = {
-  list_folder: fn("list_folder", "List the files and folders inside a folder.", { path: str("Folder path, e.g. ~/Documents") }),
-  read_file: fn("read_file", "Read a text file (up to 1 MB).", { path: str("File path") }),
-  read_file_lines: fn("read_file_lines", "Read part of a text file, with line numbers.", { path: str("File path"), start_line: num("First line (default 1)"), end_line: num("Last line (default start + 299)") }, ["path"]),
-  search_files: fn("search_files", "Search files in a folder for text or a regular expression.", { path: str("Folder (or file) to search"), query: str("Text to find"), regex: { type: "BOOLEAN", description: "query is a regular expression" }, file_ending: str("Optional file extension filter, e.g. .txt") }, ["path", "query"]),
-  create_file: fn("create_file", "Create a new text file. Fails if it already exists.", { path: str("New file path"), content: str("Text to write") }),
-  edit_file: fn("edit_file", "Replace the whole content of an existing text file. Read it first so nothing is lost.", { path: str("File path"), content: str("The complete new content") }),
-  edit_file_part: fn("edit_file_part", "Change part of a text file: replace an exact piece of text with new text.", { path: str("File path"), find: str("The exact text to replace"), replace: str("The new text"), all: { type: "BOOLEAN", description: "Replace every place it appears" } }, ["path", "find", "replace"]),
-  create_folder: fn("create_folder", "Create a folder (and any missing parent folders).", { path: str("New folder path") }),
-  move_item: fn("move_item", "Rename or move a file or folder.", { path: str("Current path"), new_path: str("New path") }),
-  delete_item: fn("delete_item", "Delete a file or folder.", { path: str("Path to delete") }),
-};
-
 
 const WORKSPACE_TOOLS = {
   search_drive: fn(
@@ -105,12 +86,6 @@ const WORKSPACE_TOOLS = {
       body: str("Message body text"),
     },
     ["to", "subject", "body"]
-  ),
-  search_github: fn(
-    "search_github",
-    "Search GitHub for public repositories, popular libraries, projects, or developers.",
-    { query: str("Search query for GitHub repositories") },
-    ["query"]
   ),
   get_news: fn(
     "get_news",
@@ -245,7 +220,7 @@ const LIFE_TOOLS = {
   ),
   start_focus: fn(
     "start_focus",
-    "Start a focused work session or Pomodoro timer (gives audio/desktop/Telegram alert when complete).",
+    "Start a focused work session or Pomodoro timer (gives audio/desktop alert when complete).",
     { minutes: num("Duration in minutes (e.g. 25, 45, 60)"), task: str("What you are working on") },
     ["minutes", "task"]
   ),
@@ -263,40 +238,7 @@ const LIFE_TOOLS = {
   ),
 };
 
-// Local Markdown Notes Vault (Obsidian/Logseq compatible)
-const VAULT_TOOLS = {
-  search_notes: fn(
-    "search_notes",
-    "Search your local Markdown notes vault (compatible with Obsidian/Logseq) by keyword or tag.",
-    { query: str("Search keyword or tag, e.g. 'project ideas' or '#meeting'") }
-  ),
-  read_note: fn(
-    "read_note",
-    "Read a local Markdown note from your vault by title or filename (use 'today' for today's daily note).",
-    { title: str("Note title or relative filename, e.g. 'Meeting with Sarah' or 'today'") },
-    ["title"]
-  ),
-  save_note_file: fn(
-    "save_note_file",
-    "Create or update a local Markdown note in your notes vault.",
-    { title: str("Note title or 'today'"), content: str("Complete Markdown content"), tags: str("Optional comma-separated tags, e.g. 'work, ideas'") },
-    ["title", "content"]
-  ),
-  append_note_file: fn(
-    "append_note_file",
-    "Quickly append a thought, bullet, or log to a Markdown note (use 'today' for today's daily note).",
-    { title: str("Note title or 'today'"), text: str("Text or bullet to append") },
-    ["title", "text"]
-  ),
-  list_notes: fn(
-    "list_notes",
-    "List recent Markdown notes in your vault.",
-    { limit: num("How many notes to return (default 20)") },
-    []
-  ),
-};
-
-// Memory of earlier conversations (episodes.js); all on this computer
+// Memory of earlier conversations (episodes.js); stored locally on this computer
 const RECALL_TOOLS = {
   recall_conversations: fn(
     "recall_conversations",
@@ -385,30 +327,7 @@ const ROOM_EDIT_TOOL = fn(
   ["changes"]
 );
 
-// Compact versions of the robot tools for small local models ("essential" tool set)
-const ROBOT_TOOLS_LOCAL = {
-  robot_mood: fn("robot_mood", "Set robot face mood.", { mood: { type: "STRING", enum: robot.MOODS } }),
-  robot_gesture: fn("robot_gesture", "Play robot gesture.", { gesture: { type: "STRING", enum: robot.GESTURES } }),
-  robot_go_to: fn("robot_go_to", "Go to a thing, spot, home, you, or a direction.", { target: str("Where") }, ["target"]),
-  robot_look_at: fn("robot_look_at", "Look at you, camera, a thing, or a direction.", { target: str("Target") }, ["target"]),
-  robot_use: fn("robot_use", "Use a thing in the room.", { asset: str("Thing"), action: str("Optional action") }, ["asset"]),
-  robot_posture: fn("robot_posture", "stand, sit, lean or rest.", { posture: str("Posture"), asset: str("Optional thing") }, ["posture"]),
-  robot_route: fn("robot_route", "Follow a route.", { route: str("Route name") }),
-};
-
-// Goals that take many steps and time: handed to the mission engine (server/missions/)
-const MISSION_TOOL = fn(
-  "start_mission",
-  "Turn a goal or a plan the user gave you into a mission: you make a plan, they approve it once, and it is carried out in the background (research and reports, emails and messages, organising files and the computer, building software). Use it when the work needs many steps or a lot of time, instead of doing it in the chat. It may ask them a few questions first; the plan appears under Missions (and on Telegram) for them to approve.",
-  { goal: str("The goal in the user's own words, with every detail they gave (a pasted plan included)"), private: bool("true to use only models on this computer") },
-  ["goal"]
-);
-
-const ONLINE_TOOLS = new Set(Object.keys(WORKSPACE_TOOLS));
-// delete_calendar_event is shared between Friends' local calendar and Google Calendar: local deletions work offline
-ONLINE_TOOLS.delete("delete_calendar_event");
 const LIFE_NAMES = new Set(Object.keys(LIFE_TOOLS));
-const VAULT_NAMES = new Set(Object.keys(VAULT_TOOLS));
 
 const isRobotTool = (name) => Object.hasOwn(ROBOT_TOOLS, name) || ALIAS_TOOLS.has(name);
 const isChoreographyTool = () => false; // (1.0's choreography tools are aliases of the robot tools now)
@@ -453,7 +372,7 @@ function robotEvent(name, args = {}, settings = null) {
   const s = settings || {};
   // Looking up or down needs no room
   if (real === "robot_look_at" && ["up", "down"].includes(String(a.target || "").toLowerCase())) return { lookAt: { target: String(a.target).toLowerCase() } };
-  const res = roomAI.robotCommand(liveRoom(s), real, a, { ai: s.robot?.ai, privateMode: s.privacy?.localOnly === true });
+  const res = roomAI.robotCommand(liveRoom(s), real, a, { ai: s.robot?.ai });
   if (!res.ok) throw new Error(res.error);
   const out = { room: res.command };
   // Directions and you/the camera: the animator's own look as well
@@ -472,22 +391,11 @@ function robotEvent(name, args = {}, settings = null) {
 // options.live: Gemini Live (it searches the web by itself, so no web_search).
 // withhold: it goes to a cloud AI and the person keeps their memories and notes from those (Settings → Privacy)
 function declarations(settings, { voice = false, robot: onScreen = false, nonBlocking = false, workspace = true, onAir = false, live = false, withhold = false, source = "chat" } = {}) {
-  const p = settings.permissions;
   const list = [];
-  const online = settings.privacy?.localOnly !== true; // Private mode keeps everything on this computer
   const hidden = onAir === true && settings.onAir?.hidePrivate !== false;
   if (hidden) workspace = false;
-  if (p.folders.length && !hidden) {
-    if (p.dirs.read) list.push(FILE_TOOLS.list_folder);
-    if (p.files.read) list.push(FILE_TOOLS.read_file, FILE_TOOLS.read_file_lines, FILE_TOOLS.search_files);
-    if (p.files.create) list.push(FILE_TOOLS.create_file);
-    if (p.files.edit) list.push(FILE_TOOLS.edit_file, FILE_TOOLS.edit_file_part);
-    if (p.dirs.create) list.push(FILE_TOOLS.create_folder);
-    if (p.files.edit || p.dirs.edit) list.push(FILE_TOOLS.move_item);
-    if (p.files.delete || p.dirs.delete) list.push(FILE_TOOLS.delete_item);
-  }
 
-  if (workspace && online) {
+  if (workspace) {
     list.push(
       WORKSPACE_TOOLS.search_drive,
       WORKSPACE_TOOLS.read_drive_file,
@@ -508,22 +416,18 @@ function declarations(settings, { voice = false, robot: onScreen = false, nonBlo
       WORKSPACE_TOOLS.google_complete_task,
     );
   }
-  if (online) list.push(WORKSPACE_TOOLS.search_github, WORKSPACE_TOOLS.get_news);
-  // Connected apps (connectors/): weather, web, Wikipedia, GitHub, Notion, Home Assistant…
+  list.push(WORKSPACE_TOOLS.get_news);
+  // Connected apps (connectors/): weather, web, Wikipedia, Notion, Todoist, Home Assistant…
   list.push(...connectors.declarations(settings, { hidden, live }));
-  // Any other app, through MCP (mcp.js)
-  list.push(...mcp.declarations(settings, { hidden }));
 
   if (settings.aiNotes?.enabled && !withhold) {
     list.push(NOTE_TOOLS.save_note, NOTE_TOOLS.delete_note);
   }
   if (settings.life?.enabled !== false && !hidden) list.push(...Object.values(LIFE_TOOLS));
-  if (settings.localNotes?.enabled !== false && !hidden && !withhold) list.push(...Object.values(VAULT_TOOLS));
   if (settings.companion?.recall !== false && !hidden && !withhold) {
     list.push(RECALL_TOOLS.recall_conversations);
     if (settings.companion?.followUps !== false) list.push(RECALL_TOOLS.resolve_follow_up);
   }
-  if (settings.missions?.enabled !== false && !hidden) list.push(MISSION_TOOL);
   if (voice) list.push(DRAFT_TOOL);
   if (!hidden) list.push(...whiteboardTools.declarations(settings, { source: voice ? "voice" : source, withhold }));
   if (robotToolsOn(settings, { voice, robot: onScreen })) {
@@ -534,165 +438,13 @@ function declarations(settings, { voice = false, robot: onScreen = false, nonBlo
   return list.filter((d) => d && !seen.has(d.name) && (seen.add(d.name), true));
 }
 
-// Small local models do better with fewer tools, and every tool takes room in
-// their context. With "Local AI tools: essential" (Settings → AI & privacy) they
-// get these, plus file tools and the robot; "all" gives them everything.
-const ESSENTIAL = new Set([
-  "edit_file_part", "read_file_lines", "search_files",
-  "search_notes", "read_note", "save_note_file", "append_note_file",
-  "save_note", "recall_conversations", "resolve_follow_up", "write_draft",
-  "add_task", "update_task", "list_tasks", "set_reminder", "list_reminders", "log_habit", "daily_briefing",
-  "add_calendar_event", "list_calendar_events", "start_focus", "check_focus",
-  "get_weather", "web_search", "read_webpage",
-  "search_gmail", "get_calendar_events",
-  "home_devices", "home_control", "start_mission",
-  "robot_mood", "robot_gesture", "robot_go_to", "robot_look_at", "robot_use", "robot_posture", "robot_route", "room_edit",
-  ...whiteboardTools.ESSENTIAL_WHITEBOARD_TOOLS,
-]);
-
-function forLocal(list, settings) {
-  if (settings.aiControl?.localTools === "all") return list;
-  // Apps you added yourself (MCP) are kept too; robot tools use their compact essential schema
-  return list
-    .filter((t) => ESSENTIAL.has(t.name) || Object.hasOwn(FILE_TOOLS, t.name) || isRobotTool(t.name) || t.name.startsWith("mcp_"))
-    .map((t) => ROBOT_TOOLS_LOCAL[t.name] || whiteboardTools.WHITEBOARD_TOOLS_LOCAL[t.name] || t);
-}
-
-// "folder" → the dirs permissions, "file" → the files permissions
-const allowedFor = (p, type, action) => (type === "folder" ? p.dirs : p.files)[action];
-
-// Checks and describes a file action before it runs. Returns { summary, run }.
-async function planFileAction(name, args, settings) {
-  const p = settings.permissions;
-  const at = (x) => files.resolve(x, p.folders);
-  const deny = (what) => {
-    throw new Error(`You don't have permission to ${what}. The user can allow it in Settings → AI & privacy.`);
-  };
-
-  switch (name) {
-    case "list_folder": {
-      if (!p.dirs.read) deny("see inside folders");
-      const { real } = await at(args.path);
-      return { summary: `look inside ${files.shown(real)}`, done: `Looked inside ${files.shown(real)}`, run: () => files.listFolder(real) };
-    }
-    case "read_file": {
-      if (!p.files.read) deny("read files");
-      const { real } = await at(args.path);
-      return { summary: `read ${files.shown(real)}`, done: `Read ${files.shown(real)}`, run: () => files.readFile(real) };
-    }
-    case "read_file_lines": {
-      if (!p.files.read) deny("read files");
-      const { real } = await at(args.path);
-      return {
-        summary: `read lines ${args.start_line || 1} to ${args.end_line || (args.start_line || 1) + 299} of ${files.shown(real)}`,
-        done: `Read lines from ${files.shown(real)}`,
-        run: () => files.readLines(real, args.start_line, args.end_line),
-      };
-    }
-    case "search_files": {
-      if (!p.files.read) deny("read files");
-      const { real } = await at(args.path);
-      return {
-        summary: `search ${files.shown(real)} for "${args.query}"`,
-        done: `Searched ${files.shown(real)} for "${args.query}"`,
-        run: () => files.search(real, args.query, { regex: args.regex === true, glob: args.file_ending || "" }),
-      };
-    }
-    case "create_file": {
-      if (!p.files.create) deny("create files");
-      const { real } = await at(args.path);
-      return { summary: `create the file ${files.shown(real)}`, done: `Created ${files.shown(real)}`, run: () => files.createFile(real, args.content) };
-    }
-    case "edit_file": {
-      if (!p.files.edit) deny("edit files");
-      const { real } = await at(args.path);
-      return { summary: `change the file ${files.shown(real)}`, done: `Edited ${files.shown(real)}`, run: () => files.editFile(real, args.content) };
-    }
-    case "edit_file_part": {
-      if (!p.files.edit) deny("edit files");
-      const { real } = await at(args.path);
-      return {
-        summary: `change part of ${files.shown(real)}`,
-        done: `Edited part of ${files.shown(real)}`,
-        run: () => files.editPart(real, args.find, args.replace, { all: args.all === true }),
-      };
-    }
-    case "create_folder": {
-      if (!p.dirs.create) deny("create folders");
-      const { real } = await at(args.path);
-      return { summary: `create the folder ${files.shown(real)}`, done: `Created the folder ${files.shown(real)}`, run: () => files.createFolder(real) };
-    }
-    case "move_item": {
-      const from = await at(args.path);
-      const to = await at(args.new_path);
-      const type = await files.kind(from.real);
-      if (!type) throw new Error("That file or folder doesn't exist.");
-      if (!allowedFor(p, type, "edit")) deny(`rename or move ${type}s`);
-      if (from.isRoot) throw new Error("An allowed folder itself can't be moved.");
-      return {
-        summary: `move ${files.shown(from.real)} to ${files.shown(to.real)}`,
-        done: `Moved ${files.shown(from.real)} → ${files.shown(to.real)}`,
-        run: () => files.move(from.real, to.real),
-      };
-    }
-    case "delete_item": {
-      const { real, isRoot } = await at(args.path);
-      const type = await files.kind(real);
-      if (!type) throw new Error("That file or folder doesn't exist.");
-      if (!allowedFor(p, type, "delete")) deny(`delete ${type}s`);
-      if (isRoot) throw new Error("An allowed folder itself can't be deleted.");
-      const where = p.useTrash ? " (to the trash)" : " permanently";
-      return {
-        summary: `delete the ${type} ${files.shown(real)}${where}`,
-        done: `Deleted ${files.shown(real)}${where}`,
-        run: () => files.remove(real, p.useTrash),
-      };
-    }
-  }
-  return null;
-}
-
-// ---------- Local Markdown Notes Vault (local-notes.js) ----------
-async function runVault(name, args, ctx) {
-  const report = (line) => ctx.onActivity?.(line);
-  const s = ctx.settings;
-  switch (name) {
-    case "search_notes": {
-      const results = await localNotes.searchNotes(s, args.query);
-      report(`Searched vault for "${args.query}": ${results.length} note${results.length === 1 ? "" : "s"} found`);
-      return { ok: true, notes: results };
-    }
-    case "read_note": {
-      const note = await localNotes.readNote(s, args.title);
-      report(`Read vault note: ${note.title}`);
-      return { ok: true, note };
-    }
-    case "save_note_file": {
-      const note = await localNotes.writeNote(s, args.title, args.content, { tags: args.tags });
-      report(`Saved note in vault: ${note.title}`);
-      return { ok: true, note };
-    }
-    case "append_note_file": {
-      const note = await localNotes.appendToNote(s, args.title, args.text);
-      report(`Appended to note: ${note.title}`);
-      return { ok: true, note };
-    }
-    case "list_notes": {
-      const list = await localNotes.listNotes({ ...s, limit: args.limit });
-      return { ok: true, notes: list };
-    }
-  }
-  throw new Error(`Unknown tool ${name}.`);
-}
-
 // ---------- Your life (life.js) ----------
 const timeOf = (ms) => new Date(ms).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const dueText = (due) => (due ? ` (due ${due.replace("T", " ")})` : "");
 
-// Everything for a briefing; the parts that need the internet only when allowed and connected
+// Everything for a briefing; the parts that need the internet only when connected
 async function briefing(ctx) {
   const s = ctx.settings;
-  const online = s.privacy?.localOnly !== true;
   const t = life.today();
   const out = {
     date: new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
@@ -705,7 +457,7 @@ async function briefing(ctx) {
     followUps: s.companion?.followUps === false ? [] : episodes.followUps().map((f) => f.text),
   };
   const extras = [];
-  if (online && ctx.googleAccessToken) {
+  if (ctx.googleAccessToken) {
     extras.push(
       workspace
         .getCalendarEvents(ctx.googleAccessToken, 10)
@@ -713,7 +465,7 @@ async function briefing(ctx) {
         .catch(() => (out.calendar = "couldn't be read"))
     );
   }
-  if (online && s.life?.briefingNews !== false) {
+  if (s.life?.briefingNews !== false) {
     extras.push(news.getNews("").then((r) => (out.headlines = r.articles.slice(0, 5).map((a) => a.title))).catch(() => {}));
   }
   extras.push(connectors.briefing(ctx, out).catch(() => {}));
@@ -850,10 +602,6 @@ async function run(name, args, ctx) {
     }
   }
   if (name === "room_edit") return roomEdit(args, ctx);
-  // Private mode: nothing leaves this computer, even if the AI asks
-  if (ctx.settings.privacy?.localOnly === true && ONLINE_TOOLS.has(name)) {
-    return { error: "Private mode is on: this tool needs the internet, so it's off." };
-  }
   // Gmail and Calendar changes follow "Confirm workspace actions"
   const confirmWorkspace = ctx.settings.aiControl?.confirmTools !== false;
   const hiddenOnAir = ctx.onAir === true && ctx.settings.onAir?.hidePrivate !== false;
@@ -867,7 +615,6 @@ async function run(name, args, ctx) {
         ctx.onActivity?.("Removed a memory note");
         return { ok: true };
       }
-      // An id the AI made up (small models do) saves a new note instead of failing
       const known = Boolean(args.id) && notes.list().some((n) => n.id === args.id);
       const note = notes.save(known ? args : { ...args, id: undefined });
       ctx.onActivity?.(`${known ? "Updated" : "Saved"} a memory note: ${note.title}`);
@@ -880,19 +627,12 @@ async function run(name, args, ctx) {
       if (
         name === "delete_calendar_event" &&
         ctx.googleAccessToken &&
-        ctx.settings.privacy?.localOnly !== true &&
         !life.listCalendarEvents().some((e) => e.id === args.eventId)
       ) {
         // Not a local calendar event ID: route to Google Calendar deletion below (with confirmation)
       } else {
         return await runLife(name, args, ctx);
       }
-    }
-
-    // Local Markdown Notes Vault
-    if (VAULT_NAMES.has(name)) {
-      if (hiddenOnAir || ctx.withhold) throw new Error("Your notes vault is hidden for this session.");
-      return await runVault(name, args, ctx);
     }
 
     // Whiteboard tools
@@ -903,19 +643,6 @@ async function run(name, args, ctx) {
 
     // Connected apps
     if (connectors.find(name)) return await connectors.run(name, args, ctx);
-    if (name.startsWith("mcp_")) {
-      const result = await mcp.run(name, args, ctx);
-      if (result) return result;
-      throw new Error("That app isn't connected anymore.");
-    }
-
-    // Missions
-    if (name === "start_mission") {
-      if (ctx.settings.missions?.enabled === false) throw new Error("Missions are switched off in Settings → AI → Missions.");
-      const made = require("./missions/runner").create(args.goal, { source: ctx.source || "chat", private: args.private === true });
-      ctx.onActivity?.(`Started a mission: ${made.title}`);
-      return { ok: true, id: made.id, note: "The mission is under Missions. It may ask a few questions first; then the plan is there to approve (also on Telegram, if connected). Tell the user that, in a sentence." };
-    }
 
     // Earlier conversations
     if (name === "recall_conversations") {
@@ -944,27 +671,7 @@ async function run(name, args, ctx) {
       return { ok: true, note: "It's in the drafts panel now, where they can read and copy it." };
     }
 
-    // 2. Files on this computer, inside the allowed folders
-    if (FILE_TOOLS[name]) {
-      const plan = await planFileAction(name, args, ctx.settings);
-      if (ctx.settings.permissions.askBeforeActing && !(await ctx.confirm(plan.summary, { type: "file" }))) {
-        ctx.onActivity?.(`You declined: ${plan.summary}`);
-        return { error: "The user declined this action." };
-      }
-      const result = await plan.run();
-      ctx.onActivity?.(plan.done);
-      return { ok: true, ...result };
-    }
-
-    // 3. GitHub search
-    if (name === "search_github") {
-      ctx.onActivity?.(`Searching GitHub for "${args.query}"`);
-      const repos = await workspace.searchGitHub(args.query);
-      ctx.onActivity?.(`Found ${repos.length} GitHub repositories`);
-      return { ok: true, repositories: repos };
-    }
-
-    // 4. Live News
+    // Live News
     if (name === "get_news") {
       const q = args.query || "";
       ctx.onActivity?.(`Fetching news headlines${q ? ` for "${q}"` : ""}`);
@@ -1109,4 +816,4 @@ async function run(name, args, ctx) {
   }
 }
 
-module.exports = { declarations, forLocal, run, isRobotTool, isChoreographyTool, robotEvent, robotAllowed, briefing, liveRoom, ROBOT_TOOLS };
+module.exports = { declarations, run, isRobotTool, isChoreographyTool, robotEvent, robotAllowed, briefing, liveRoom, ROBOT_TOOLS };

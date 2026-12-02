@@ -37,7 +37,6 @@ describe("friends-app-for-ubuntu v1.0 Architecture", () => {
   const { createAdapter } = require("../server/core/ai/voice-adapter");
   const GeminiLiveAdapter = require("../server/core/ai/adapters/gemini-live-adapter");
   const OpenAIRealtimeAdapter = require("../server/core/ai/adapters/openai-realtime-adapter");
-  const LocalPipelineAdapter = require("../server/core/ai/adapters/local-pipeline-adapter");
   const gemini = require("../server/gemini");
   const tools = require("../server/tools");
   const settings = require("../server/settings");
@@ -257,12 +256,5 @@ describe("friends-app-for-ubuntu v1.0 Architecture", () => {
     assert.ok(sbCalls.some((c) => c.name === "explain_on_whiteboard"));
     assert.ok(sbTranscripts.some((tr) => tr.role === "model"));
     await sandbox.stop();
-
-    // LocalPipelineAdapter PCM energy VAD & interrupt
-    const local = new LocalPipelineAdapter({ settings: settings.get() });
-    await local.start();
-    local.interrupt();
-    assert.equal(local.speaking, false);
-    await local.stop();
   });
 });

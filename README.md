@@ -2,7 +2,7 @@
 
 # Friends (`friends-app-for-ubuntu` v1.1)
 
-An open-source desktop AI companion for Ubuntu with a 3D robot body. Talk in real time by voice (Gemini Live, OpenAI Realtime, or an AI on your own computer) or by typing, give the robot a room you furnish yourself, direct how it lives in it, and keep everything local-first and under your control.
+An open-source desktop AI companion for Ubuntu with a 3D robot body. Talk in real time by voice (Gemini Live or OpenAI Realtime) or by typing, give the robot a room you furnish yourself, direct how it lives in it, and keep your chats, settings and memories on your own computer. The answers come from a cloud AI of your choice (Gemini, ChatGPT, Claude and many more).
 
 ## What's new in 1.1: The Room
 
@@ -20,7 +20,7 @@ How it's built: [docs/design/room.md](docs/design/room.md). Decisions and measur
 
 ### Still from 1.0
 
-- **Voice your way**: Gemini Live (with "think longer"), OpenAI Realtime, a pipeline on your own computer (speech recognition, a local AI such as Ollama or LM Studio, Piper or Kokoro to speak), or typing only with no microphone or key. Settings → Characters → Voice conversation → Live voice service.
+- **Voice your way**: Gemini Live (with "think longer"), OpenAI Realtime, or typing only with no microphone or key. Settings → Characters → Voice conversation → Live voice service.
 - **Clean stage and backdrops for streaming**: hide everything but the robot (H), and put it on a solid color, an exact green or blue screen, or a transparent background (the room's "Behind the robot").
 - **Robot and voice setup as one file** to keep or move to another computer (Data & backups): the robot, its rooms with your models and photos, voice mode's toolbar and live voice settings, without your keys.
 
@@ -32,29 +32,21 @@ npm test               # Run all automated tests
 bash scripts/build-release.sh   # Build the .deb and the AppImage in dist/
 ```
 
-<p align="center">
-  <img src="docs/design/screenshots/0.6.0/hero-home-dark-1440.png" width="49%" alt="Talk: the robot greets you, and a line under the greeting says a mission is on step 3 of 4">
-  <img src="docs/design/screenshots/0.6.0/hero-mission-dark-1440.png" width="49%" alt="A mission running: progress, the plan with its steps, and a Stop button">
-</p>
+## What it does
 
-- **Missions (Labs)**: goals carried out in the background with a plan you approve once, a list of exactly what it may do, a big Stop button, and an isolated Bubblewrap sandbox. They can repeat (every morning, every Friday, when a file appears, when the disk fills up) and run while the window is closed. See [Missions](#missions).
-- **Specialists**: roles (everyday, coding, writing, research, vision, embeddings) each with its own model on your computer, loaded one at a time so even a small graphics card is enough (Friends works out what your computer can take), with Gemini as the manager. See [Specialists](#specialists-small-models-on-a-small-graphics-card).
 - **Two characters to talk to for hours**: **Atlas** (calm, sharp, dry-witted, always a step ahead) and **Mira** (bright, playful, fearless, your most honest friend), or your own. Switch with one tap. They remember your conversations, follow up on what you told them, and never let a conversation run dry.
-- **Flagship Voice Mode & On-Camera Co-Host**: Real-time voice conversations with a 3D robot body, filming mode, customizable **acting dynamics** (*Best Friends Banter*, *Podcast Co-Host*, *Comedy Partner*, *Sarcastic Critic*, *Curious Interviewer*, *Custom*), scene briefs, and **live document grounding** (talk through scripts, articles, or vault notes during conversations).
-- **3D Robot Studio and the Room Editor**: Fully customizable 3D companion with 30 moods, 40 gestures, alive idle behaviors, physical touch zones, and procedural WebAudio robot sounds. Furnish its room from a 194-thing catalog (or your own `.glb` models), direct how it lives there, and give voice mode the room's camera shots.
-- **A Robot Page: the Robot, a Whiteboard, Sources and a Role, Together**: one board that you and the robot draw on at the same time, and the robot always knows what is on it and what you are doing. The robot floats over it in a window you place and size yourself; so does the board beside your chat and in voice mode (drag it, pull its edges, dock it, or use its Move and resize menu), and in voice mode you can move the robot itself. The robot can be a **teacher** who explains step by step on the board and quizzes you, a tutor, a study buddy, a coach, a language partner, an interviewer, a co-host, a creative partner, an analyst, a writer, a planner, a storyteller, or a role you describe. Give it **sources** (texts, files, notes, chats) and it answers from them and says where it found it ([S1]); one click makes a summary, a study guide, a quiz, flashcards, a timeline or a mind map. It has a shape library, 20 layouts, 29 tools of its own, `[[links]]` between boards, an outline, Ctrl+P to find anything, asks before changing what you made, and never lets a mission touch it. See it on its own page, beside the chat, in voice mode, with the robot's arm following its pen, and in recordings. Settings → Robot has the options.
-- **Unified Notification Router**: Single dispatcher routing system alerts (reminders, focus, mission plans/progress/done/trouble, briefing, watch alerts, Reddit matches) across Desktop, In-App center, and Telegram companion. Event matrix, quiet hours/DND with urgent bypass, digest bundling, and outbound delivery log.
-- **Hardened Telegram Companion Bot (Labs)**: Talk to Friends, approve mission plans, and receive live alerts from anywhere via your own private Telegram bot using secure long-polling with zero open ports or webhooks. Mandatory 6-digit code pairing (`/pair <code>`), role management (`admin`, `chat`, `notify_only`), safe message splitting, and privacy withholding in group chats.
-- **Everyday Life & Offline Calendar**: Tasks, reminders, habits, a journal, offline calendar (with `.ics` export/import), and focus/Pomodoro sessions.
-- **Official Reddit OAuth 2.0 Connector & Watcher**: Follow subreddits, search posts, fetch threads, monitor community keywords via background watcher daemon, and draft posts/comments with AI assistance. Strictly adheres to official Reddit Data API terms (100 QPM limits, keyring token storage, zero scraping), prompt-injection defense with untrusted tags, and human approval required for every post or comment.
-- **Local Markdown Notes Vault**: Markdown notes kept on your computer in an Obsidian- and Logseq-compatible vault with tags, full-text search, and one-tap voice grounding.
-- **Connected Apps & Safe File Tools**: Reddit, Gmail, Calendar, Drive, YouTube, Google Tasks, GitHub, Notion, Todoist, Home Assistant, weather, web search, Wikipedia, any MCP server, and sandboxed file tools (`read_file`, `create_file`, `edit_file_part`, `search_files`).
+- **Voice mode and on-camera co-host**: real-time voice conversations with a 3D robot body, a calm screen with only the buttons you need (type, microphone, Voice options, end), filming mode, customizable **acting dynamics** (*Best Friends Banter*, *Podcast Co-Host*, *Comedy Partner*, *Sarcastic Critic*, *Curious Interviewer*, *Custom*), scene briefs, and **live document grounding** (talk through scripts, articles or notes during conversations).
+- **3D Robot Studio and the Room Editor**: a fully customizable 3D companion with 30 moods, 40 gestures, hand and arm movement while it talks, alive idle behaviors, physical touch zones, and procedural WebAudio robot sounds. Furnish its room from a 194-thing catalog (or your own `.glb` models), direct how it lives there, and give voice mode the room's camera shots.
+- **A Robot Page: the Robot, a Whiteboard, Sources and a Role, Together**: one board that you and the robot draw on at the same time, and the robot always knows what is on it and what you are doing. The robot floats over it in a window you place and size yourself; so does the board beside your chat and in voice mode (drag it, pull its edges, dock it, or use its Move and resize menu), and in voice mode you can move the robot itself. The robot can be a **teacher** who explains step by step on the board and quizzes you, a tutor, a study buddy, a coach, a language partner, an interviewer, a co-host, a creative partner, an analyst, a writer, a planner, a storyteller, or a role you describe. Give it **sources** (texts, files, notes, chats) and it answers from them and says where it found it ([S1]); one click makes a summary, a study guide, a quiz, flashcards, a timeline or a mind map. It has a shape library, 20 layouts, 29 tools of its own, `[[links]]` between boards, an outline, Ctrl+P to find anything, and asks before changing what you made. See it on its own page, beside the chat, in voice mode, with the robot's arm following its pen, and in recordings. Settings → Robot has the options.
+- **Notifications**: one dispatcher for reminders, focus, the briefing and watch alerts, on the desktop and in the app, with quiet hours/DND (urgent ones still come), digest bundling and a delivery log.
+- **Everyday life & offline calendar**: tasks, reminders, habits, a journal, an offline calendar (with `.ics` export/import), and focus/Pomodoro sessions.
+- **Connected apps**: Gmail, Calendar, Drive, YouTube, Google Tasks, Notion, Todoist, Home Assistant, weather, web search, Wikipedia and currency.
 
 ---
 
 ## Install
 
-**You need:** a Linux computer (the app and the helper also run on macOS and Windows from source) and [Node.js](https://nodejs.org) 22.12 or newer. For a private, offline AI also an AI model server such as [Ollama](https://ollama.com/download) (optional; Gemini needs only a free API key).
+**You need:** a Linux computer (the app and the helper also run on macOS and Windows from source), [Node.js](https://nodejs.org) 22.12 or newer, and an API key for a cloud AI (Gemini's is free).
 
 ### 1. One command (recommended)
 
@@ -73,8 +65,8 @@ npm start       # then open http://localhost:3000
 ```
 
 - Stop it with `Ctrl+C`. Another port: `PORT=3001 npm start`. Development with reload: `npm run dev`.
-- `npm run doctor` checks Node.js, the dependencies, your data folder, the port, API-key storage, any local AI server, and what Missions need: your graphics card (name, memory, what is free), whether each specialist's model is installed and fits it (and the `ollama pull` command for one that isn't), the Gemini key, and the missions folder.
-- The first time, the start screen guides you: it finds a local AI (Ollama, LM Studio…) by itself and offers it with one click, or takes a Gemini key (free from [aistudio.google.com/apikey](https://aistudio.google.com/apikey)). You can do the same, and add more, any time in **Settings → AI & privacy**.
+- `npm run doctor` checks Node.js, the dependencies, your data folder, backups, API-key storage, whether a cloud AI is set up, the port and Electron.
+- The first time, the start screen asks for an API key and recognises the service by itself (a Gemini key is free from [aistudio.google.com/apikey](https://aistudio.google.com/apikey)). You can add more, any time, in **Settings → AI & privacy**.
 
 ### 3. Linux desktop app (Electron)
 
@@ -91,13 +83,11 @@ Or download the `.deb` or the **AppImage** from the [Releases](../../releases) p
 
 - The `.deb` sets up Chromium's sandbox properly (a setuid helper), which is why it needs `sudo`; `npm run desktop` has no root, so it runs without the sandbox. Use the installed app for everyday use.
 - **Updating the installed app means building and installing a new `.deb`**: `npm run update` does all of it. An installed app doesn't change when you change the source.
-- **Friends tells you when a newer release exists, and never installs one.** Once a day it asks GitHub's public releases page (nothing about you is sent; not in Private mode; switch it off in Settings → Data & backups → Updates). You get one small notice per version, and the Updates card shows what's new and how to update for the way you installed it (the `.deb`, the AppImage or from source).
+- **Friends tells you when a newer release exists, and never installs one.** Once a day it asks GitHub's public releases page (nothing about you is sent; switch it off in Settings → Data & backups → Updates). You get one small notice per version, and the Updates card shows what's new and how to update for the way you installed it (the `.deb`, the AppImage or from source).
 - **It keeps running in the tray** when you close the window, so reminders still come (Settings → Daily life; quit from the tray icon or with Ctrl+Q). It can start when you log in, quietly in the tray.
 - On a Wayland session it runs natively (X11 otherwise). The window remembers its size and position; a second launch focuses the first window.
 - The window only shows the app itself. The microphone and camera are granted to that page only, links open in your browser, and Google sign-in gets its own popup.
-- Google sign-in (Gmail, Calendar, Drive, YouTube, Tasks) is optional, needs a free Firebase project of your own, and is never loaded in Private mode. With **Stay signed in** (below) you sign in once instead of every time the app opens. Set it up in **Settings → Connected apps → Set up Google sign-in**: the steps are listed there, and you paste the web app's `firebaseConfig` from the Firebase console (it's kept in `~/.config/friends/firebase-applet-config.json`). Add `127.0.0.1` and `localhost` under Authentication → Settings → Authorized domains. (A `firebase-applet-config.json` next to the app, as in `firebase-applet-config.example.json`, still works.)
-
-To also set up local voice during the install: `./scripts/install.sh --voice` (or later: `npm run voice:setup`).
+- Google sign-in (Gmail, Calendar, Drive, YouTube, Tasks) is optional and needs a free Firebase project of your own. With **Stay signed in** (below) you sign in once instead of every time the app opens. Set it up in **Settings → Connected apps → Set up Google sign-in**: the steps are listed there, and you paste the web app's `firebaseConfig` from the Firebase console (it's kept in `~/.config/friends/firebase-applet-config.json`). Add `127.0.0.1` and `localhost` under Authentication → Settings → Authorized domains. (A `firebase-applet-config.json` next to the app, as in `firebase-applet-config.example.json`, still works.)
 
 ### Troubleshooting
 
@@ -105,10 +95,6 @@ To also set up local voice during the install: `./scripts/install.sh --voice` (o
 |---|---|
 | Something doesn't work | `npm run doctor` says what's missing and how to fix it |
 | `Port 3000 is already in use` | `PORT=3001 npm start` |
-| "Can't reach the AI server" | Start it (`ollama serve`), then **Look again** in Settings → AI & privacy |
-| The first local reply takes a minute | The model is being loaded into memory; later replies are fast. *Keep the model loaded* (under Advanced in the AI's settings) keeps it ready |
-| Long chats forget the beginning | Raise the **Context size** of an Ollama AI (Settings → AI & privacy → Your AIs → edit the AI → This AI's own settings) |
-| A local AI can't listen | Set up **Local voice** (Settings → AI & privacy, or `npm run voice:setup`) |
 | Google asks you to sign in every time | Update to 0.3.2 or newer (it renews the sign-in by itself); if it still asks, set up **Stay signed in for good** (Settings → Connected apps) |
 | Gemini is slow or doesn't answer | The free tier allows only a few requests a day per model. Friends switches to other Gemini models by itself and says when they're all used up; turning on billing for your key in Google AI Studio raises the limits a lot |
 
@@ -161,10 +147,10 @@ The server also emits structured request logs with status codes and duration met
 Friends' tests use Node.js's built-in `node:test` and `node:assert`:
 
 ```bash
-npm test               # unit and HTTP integration tests (about 1,000, under a minute, no network; a fake Gemini and a fake Ollama play the models)
+npm test               # unit and HTTP integration tests (about 730, under a minute, no network; a fake AI plays the models)
 npm run check          # every script parses, JSON is valid, the page needs no internet to start
-npm run test:e2e       # the real page in Chrome against the real helper and a fake Ollama: first run, the keyboard,
-                       #   languages and right-to-left, touch targets, zoom, Missions and Specialists, the Room Editor and the robot in
+npm run test:e2e       # the real page in Chrome against the real helper and a fake AI: first run, the keyboard,
+                       #   languages and right-to-left, touch targets, zoom, voice mode, the Room Editor and the robot in
                        #   its room, and the 1.1 definition of done item by item (needs Chrome; set CHROME_PATH if it isn't in the usual place)
 npm run test:a11y      # axe-core over the main surfaces, dark and light, English and Arabic, then the Room Editor with WebGL
 npm run i18n           # how complete the German and Arabic translations are
@@ -173,12 +159,7 @@ npm audit              # dependencies with known vulnerabilities
 
 Checks you run by hand on a computer with the real things installed:
 
-```bash
-npm run test:voice     # a spoken conversation with a local AI: fake microphone → Whisper → Ollama → Piper
-                       #   (needs local voice, Ollama with a model, and Chrome; nothing leaves the computer)
 npm run test:desktop   # starts the real Electron window briefly and checks the page in it
-FRIENDS_TEST_VOICE=1 FRIENDS_VOICE_DIR=~/.config/friends/voice npm test   # adds the real-voice test
-```
 
 Continuous Integration runs on GitHub Actions (`.github/workflows/ci.yml`): checks, unit and browser tests on Node.js 22, 24 and 26 a dependency audit. `npm outdated` lists packages with newer versions.
 
@@ -190,68 +171,15 @@ Continuous Integration runs on GitHub Actions (`.github/workflows/ci.yml`): chec
 
 ## AI & privacy
 
-Settings → **AI & privacy** has four sections:
+Settings → **AI & privacy** has three sections:
 
-- **Your AIs**: add as many AIs as you like, local or cloud, in a few seconds. Paste an API key or a server address and Friends works out which service it is (`sk-ant-…` is Claude, `gsk_…` is Groq, `AIza…` is Gemini, `http://localhost:1234` is LM Studio), or pick one from the list: on this computer **Ollama, LM Studio, llama.cpp, Jan, vLLM, KoboldCpp, text-generation-webui, GPT4All, SGLang** or any server by address; in the cloud **Gemini, ChatGPT, Claude, OpenRouter, Groq, Mistral, DeepSeek, Grok, Together, Fireworks, Perplexity, Cerebras, SambaNova, NVIDIA, Hugging Face, Kimi, Qwen, GLM, Cohere, DeepInfra, Nebius, Scaleway, Hyperbolic** or *any other service* with the OpenAI-style API (a company gateway, Azure's v1 endpoint, a proxy). Friends connects, lists the models (without the ones that can't chat), and you tick one or many; servers running on this computer are found by themselves. Each AI can have its own temperature, longest reply, top-p, daily limit, extra instructions, tools on or off and "can see pictures"; the arrows set the order they are tried in, the star the default, and each row says how much it was used today.
-- **Answers**: which AI answers (one, Auto, Dynamic, Fastest, local only, cloud only) and its rules, whether to try the next AI of the same kind when one fails, the AI for small jobs (follow-ups, summaries), the **language of the answers** (the one you write in, or always one of 17), how it thinks, how much of the chat it sees, and limits for every AI: the longest reply, how long to wait, how often to try again.
-- **Privacy**: Private mode; a live list of **what could leave this computer** right now; what is **hidden from cloud AIs** (keys and passwords, card numbers, email addresses, phone numbers: swapped for a placeholder before a message goes, also in what a tool reads out); whether your memories, notes and what it remembers of past chats are shared with cloud AIs; deleting old chats after a number of days; clearing chats, memories, notes and what it remembers; and the folders and file permissions.
-- **This computer**: what Friends found out by itself (see below), models that suit it, and how hard it may work: a profile (automatic, light, balanced, performance), whether to use the graphics card, and whether to save battery.
+- **Your AIs**: add as many cloud AIs as you like, in a few seconds. Paste an API key and Friends works out which service it is (`sk-ant-…` is Claude, `gsk_…` is Groq, `AIza…` is Gemini), or pick one from the list: **Gemini, ChatGPT, Claude, OpenRouter, Groq, Mistral, DeepSeek, Grok, Together, Fireworks, Perplexity, Cerebras, SambaNova, NVIDIA, Hugging Face, Kimi, Qwen, GLM, Cohere, DeepInfra, Nebius, Scaleway, Hyperbolic** or *any other service* with the OpenAI-style API (a company gateway, Azure's v1 endpoint, a proxy). Friends connects, lists the models (without the ones that can't chat), and you tick one or many. Each AI can have its own temperature, longest reply, top-p, daily limit, extra instructions, tools on or off and "can see pictures"; the arrows set the order they are tried in, the star the default, and each row says how much it was used today.
+- **Answers**: whether to try your next AI when one fails, the AI for small jobs (follow-ups, summaries), the **language of the answers** (the one you write in, or always one of 17), how it thinks, how much of the chat it sees, and limits for every AI: the longest reply, how long to wait, how often to try again.
+- **Privacy**: a live list of **what could leave this computer** right now; what is **hidden from cloud AIs** (keys and passwords, card numbers, email addresses, phone numbers: swapped for a placeholder before a message goes, also in what a tool reads out); whether your memories, notes and what it remembers of past chats are shared with cloud AIs; deleting old chats after a number of days; and clearing chats, memories, notes and what it remembers.
 
-Every setting saves as you change it, and only what changed is sent, so a copy of the page that has gone stale never overwrites something the helper changed meanwhile (the specialists, for instance).
+Every setting saves as you change it, and only what changed is sent, so a copy of the page that has gone stale never overwrites something the helper changed meanwhile.
 
-### It fits the computer it runs on
-
-Friends looks at the computer by itself (`server/hardware.js`): the processor, memory, graphics cards (NVIDIA through `nvidia-smi`, AMD through ROCm or the kernel, Intel and Apple silicon, Windows through PowerShell), the operating system, whether it is a laptop, desktop, server, single-board computer (Raspberry Pi), WSL or a container with a memory limit, the battery, and the free disk. From that it works out how much memory a local model may use and still run well (a graphics card's memory; about two thirds of a Mac's shared memory; on the processor alone it caps at small models, since a big one would take minutes), and sets sensible defaults:
-
-| It finds | Local AI runs on | Suggested sizes |
-|---|---|---|
-| A graphics card with 6 to 8 GB | The card, one model at a time | about 4B to 9B parameters |
-| A card with 12 to 24 GB | The card | 9B up to a 30B coder or an everyday 27B |
-| A Mac with Apple silicon | Its shared memory | by the memory: 16 GB takes about 9B, 32 GB a 27B |
-| No usable card | The processor (slow) | 4B and smaller; a cloud AI for the heavy parts |
-| A small board or a limited container | The processor | the smallest models |
-
-New local AIs start with a context size and a keep-loaded time that fit; missions run as many at a time as it can take; on battery, repeating missions wait for the charger and a model isn't kept loaded for long. The page also looks at the screen it is shown on (a phone, touch, whether it can draw the 3D robot). The model suggestions were checked on ollama.com on 2026-10-20; `npm run doctor` reads the same things.
-
-## Private: AI models on your own computer
-
-Open **Settings → AI & privacy → Your AIs**. Under **AI on this computer**, Friends lists the model servers it finds running (Ollama, LM Studio, llama.cpp, Jan, vLLM and more) and adds a model, or all of them, with one click. (Or **Add an AI** and pick a server, or paste its address.) Nothing is sent to Google or anyone else; chats, notes and files stay here.
-
-- **Private mode** (the switch there) makes it strict: only a local AI answers, and Gemini, Gemini Live, Google sign-in, Google tools, GitHub search and news are all off. Nothing is sent to the internet, and the page loads nothing from other websites.
-- **Ollama** is used through its own API, so each AI has a **context size** (default 8192 tokens; Ollama's own default of 4096 cuts long chats off) and **keep the model loaded** (how long it stays in memory). Other servers use their own settings.
-
-It works with every server that offers the OpenAI-compatible API, open source or closed source: **Ollama**, **LM Studio**, **llama.cpp** (`llama-server`), **Jan**, **vLLM**, **LocalAI**, **KoboldCpp**, text-generation-webui and more. Pick one of the presets (or "Other…" and type an address). Friends lists the models the server has, checks that the chosen one answers, and saves it like any other AI. An API key is optional; it is only ever sent to that server.
-
-```bash
-ollama pull llama3.1      # example; any model works
-npm start                 # then: Settings → AI & privacy → Your AIs: it's found by itself
-```
-
-What works with a local AI: chat with streaming replies, memory and notes, file tools, drafts, chat summaries, follow-up suggestions, edit/regenerate, images (with a vision model), and tool use (models that can't use tools still chat). Reasoning models' `<think>` text is hidden. What's different:
-
-- **Voice** — Gemini Live is Google's, so a local AI uses *Studio* voice. Click **Set up** under **Local voice** (same card; or run `npm run voice:setup`) to install Whisper (listening) and Piper (speaking): one download of about 1 GB into `~/.config/friends/voice`, no root needed, needs Python 3.9+ with `venv` (`sudo apt install python3 python3-venv`). Then you can talk to a local AI and hear it answer, in English, German and Arabic, with the two voices from *AI personality* (female/male), fully offline. It starts when you talk and quits when idle. Without it the AI speaks with your browser's own voice (also local) but can't listen, unless you give the AI your own speech-to-text server under **Voice (optional)** (OpenAI-style `/audio/transcriptions`). Whisper runs on the CPU: expect a second or two per sentence you say. Setup is refused in Private mode, because it downloads.
-- **Google tools** (Drive, Calendar, Gmail) are offered to a local AI only after you sign in with Google. PDFs can't be read by most local models.
-- **Memory and speed** — a larger context needs more (video) memory; on a small graphics card lower it, or the model runs partly on the CPU and slows down. Bigger models are slower on weak hardware; the first request loads the model, which can take a minute. For servers other than Ollama, set the context size in the server itself.
-- **Fast first reply** — when a local model becomes the one that answers, Friends loads it into memory right away (and the speech models when voice mode opens), so the first message doesn't wait for it.
-
-## Choosing the AI: local, cloud, or both
-
-The model menu next to the message box (and **Settings → AI & privacy → Answers**) has these modes:
-
-| Mode | What it does |
-|---|---|
-| **One AI** | Every message goes to the one AI you pick (the old behaviour). |
-| **✨ Auto** | Short and ordinary messages go to a local AI. The cloud AI takes what a local model can't: a PDF (or a picture a local model can't see), a chat too long for the local model's memory, a hard question (long, detailed, code, multi-step). Each of these rules can be switched off. If one AI fails or sends nothing, the other answers. |
-| **🔄 Dynamic** | Auto, and it reacts to how things are going. A local AI that stays silent for too long (you set the patience), fails or sends an empty reply is replaced by the cloud, and left alone for 10 minutes; a cloud AI that had trouble is skipped for a while. |
-| **⚡ Fastest** | Asks the local and the cloud AI at once; whichever starts answering first wins and the other is cancelled. |
-| **🔒 Local only** | Only an AI on this computer. |
-| **☁️ Cloud only** | Only Gemini. |
-
-- **You stay in control of what goes online.** In Auto, Dynamic and Fastest your message only goes to the cloud after you agree (*once per chat*, *every time*, or *never ask*). Declining keeps it local. **Private mode** overrides every mode: it is always local, and the cloud is never called.
-- **You can see who answered.** Each reply in these modes shows `🔒 Local · name` or `☁️ Cloud · name`; hover for the reason ("report.pdf is a PDF, which local models can't read"). With both kinds of AI, a button under each reply answers again with the *other* AI.
-- An answer that has started is never taken over by another AI, and a tool (sending an email, changing a file) never runs twice.
-- The small jobs (follow-up suggestions, summaries of long chats) use a local AI when there is one. Spoken answers stay local for speed (a setting), so Auto and Dynamic use Studio voice with a local AI; Gemini Live is used where the cloud answers.
-- The default mode is *One AI*; switch to Auto in the model menu.
+**Which AI answers:** the default one (the star), or the one you pick in the model menu next to the message box. Your chats, settings, memories and backups stay on this computer; what you write goes to the cloud AI that answers.
 
 ## Gemini's limits, and speed
 
@@ -262,17 +190,17 @@ Gemini's free tier allows only a small number of requests per model per day (for
 - Gemini Live tries its other voice models when one runs out, before falling back to Studio voice.
 - Replies think only briefly, so the first words come in about 2 seconds; **Deep** (Settings → AI & privacy → Answers → How it thinks) thinks at length when you need it.
 
-For a lot of daily use, turn on billing for your key in Google AI Studio, or add a local AI for the small jobs.
+For a lot of daily use, turn on billing for your key in Google AI Studio, or add another AI for the small jobs.
 
 ## Characters and companionship
 
 Settings → **Characters**. Atlas and Mira are built in; edit any part of them, or make your own (from a template or a copy). Each character has:
 
 - a character sheet: who they are, personality, sense of humor, opinions and taste, interests, quirks, catchphrases, how they relate to you, how they act on camera, and what they never do (`{user}` becomes your name)
-- a voice: 30 Gemini voices (Live and Studio), and a female or male local voice
+- a voice: 30 Gemini voices (Live and Studio)
 - a look: the robot's shell, eyes and the accent color come with the character when you switch (can be switched off)
 
-Switch with the names at the top of the chat or in voice mode's top bar; in voice mode the new character takes over at once and says hello. Replies are marked with who wrote them, so a switch mid-chat never continues as the other one. Both share one memory of you.
+Switch with the names at the top of the chat or in voice mode's **Voice options**; in voice mode the new character takes over at once and says hello. Replies are marked with who wrote them, so a switch mid-chat never continues as the other one. Both share one memory of you.
 
 **Being a companion** (Settings → Characters → Companion):
 
@@ -280,58 +208,19 @@ Switch with the names at the top of the chat or in voice mode's top bar; in voic
 - **They follow up**: things worth asking about later ("how did the interview go?") are kept for two weeks and brought up when it fits.
 - **Never boring**: 17 things to do together (debate, would you rather, build a story, quiz, hot takes, two truths and a lie, 20 questions, deep questions, role-play, German or English practice, content ideas, riddles, recommendation duel, plan my day, talk about my day, surprise me) on the start screen (three at a time) and in voice mode's activities menu. They bring their own opinions and stories, vary how they talk, and pick up topics from "What you love talking about".
 - **They speak first** when voice mode opens, picking up from last time.
-- **They take turns like a person.** The *Conversation style* (Settings → Characters → Voice conversation, or the pill at the top of voice mode) sets how much they talk: **Listener** only answers when you speak to it directly and waits a long time (for talking on camera), **Balanced** listens while you explain and answers when it makes sense, **Chatty** answers fast and joins in. Cut them off with the **Space bar** (or any key you set) or by talking over them (*Interrupting by voice*: Easy, Normal, Hard; choose Hard on speakers). Muting (**M**) also stops what they're saying.
+- **They take turns like a person.** The *Conversation style* (Settings → Characters → Voice conversation, or **Voice options** in voice mode) sets how much they talk: **Listener** only answers when you speak to it directly and waits a long time (for talking on camera), **Balanced** listens while you explain and answers when it makes sense, **Chatty** answers fast and joins in. Cut them off with the **Space bar** (or any key you set) or by talking over them (*Interrupting by voice*: Easy, Normal, Hard; choose Hard on speakers). Muting (**M**) also stops what they're saying.
 
 **ON AIR — co-host mode.** Press **ON AIR** in voice mode (it also turns on by itself in filming mode and while recording). The character knows it's on camera and co-hosts in the format you pick (podcast, reaction, Q&A, debate, explainer, storytime): it talks to the audience too, keeps turns tight, sets you up, and helps with the hook and the sign-off. With "Nothing private on camera" (the default), your memories, notes, earlier conversations, tasks, journal, emails, calendar, files and connected accounts are left out of what it knows and can use. Gemini Live switches in place, without dropping the conversation.
 
-## Home, Missions and Today
+## Talk, Today and the Robot
 
 The sidebar has three places, and nothing else competes with them:
 
-- **Talk** (Home): the companion. The robot greets you, and below it are one message box and a mic button for voice. **+** in the message box attaches a file or looks something up (Calendar, Gmail, Drive, News, GitHub). Atlas and Mira switch at the top. Once you talk, the robot sits in a corner of the chat.
-- **Missions**: goals the assistant carries out in the background (see [Missions](#missions)).
+- **Talk** (Home): the companion. The robot greets you, and below it are one message box and a mic button for voice. **+** in the message box attaches a file or looks something up (Calendar, Gmail, Drive, News). Atlas and Mira switch at the top. Once you talk, the robot sits in a corner of the chat.
 - **Today**: your day in one calm place (below).
+- **Robot**: the robot, the whiteboard, sources and a role together.
 
-Everything else lives in **Settings** (a full view): *You and your companion* (Appearance, Characters, Memory, Robot), *AI* (AI & privacy), *Extras* (Connected apps, Telegram, Notes vault, Daily life) and *Your data* (Data & backups). The addresses `#today`, `#missions`, `#missions/<id>`, `#voice`, `#chat/<id>` and `#settings` still open what they say (the tray and notifications use them), and **Alt+1** to **Alt+4** switch places (Talk, Missions, Today, Robot).
-
-## Missions (Labs)
-
-A mission is a goal the assistant carries out for you in the background, with your approval at the one place it matters: before it starts. Both Missions and Telegram are marked as **Labs** features in Settings and are off by default on new installations.
-
-**Try your first one.** Open **Missions** (Alt+2), press **New mission**, and write something like *Research the three best budget laptops for video editing and write me a short report*. Or pick from the **14 built-in mission templates** (research reports, code scaffolds, inbox triage, whiteboard explainers, etc., with custom template export and import), or use **voice dictation**. Or just say it to your companion in the message box: a message that sounds like a goal gets a small **Make it a mission** offer. Then:
-
-1. **A few questions**, only what it can't decide itself (leave one empty to let it choose).
-2. **The plan**: steps, each with the specialist and tools it uses, what goes in and what comes out, and what it may do: **reads**, **changes**, **sends**, **deletes**, **runs commands**. Every side effect is spelled out (who gets the email and its subject, which files and folders, which commands, what gets installed). You can edit or remove steps, or press **Draw plan on whiteboard** to export the plan as interactive sticky notes to the vector whiteboard. The limits (minutes, steps, cloud calls) are on the plan too.
-3. **Approve and run.** It works in the background: the robot shows *working*, Missions shows progress, and you get a notification (and a Telegram message) at the milestones: a plan to approve, a question, halfway, done, trouble. You have granular live step controls to **retry**, **skip**, or **edit steps** in-run.
-4. **The report**: a note in your notes vault (or the local notes folder) and on the mission's page, with what was done, what was found or made, and what didn't work.
-
-**Safety, in plain terms**
-
-- Approving covers exactly the actions the plan lists. Anything else that sends, deletes or runs a command **stops the mission and asks you** (in the app and on Telegram). Re-planning inside what you approved doesn't need a second approval.
-- **Bubblewrap (`bwrap`) sandbox**: Every command runs inside a sealed Bubblewrap container. The command gets a private `/tmp`, fresh `/proc` and `/dev`, minimal read-only mounts, and zero access to your real `$HOME` or `~/.config/friends`.
-- **Network unshared by default**: Commands inside the sandbox have no network access unless the approved plan step explicitly declares an internet action (`{"type":"internet"}`). Shell wildcards like `node *` never grant network.
-- **Refuses to run unconfined**: If `bwrap` is missing or unprivileged user namespaces are disabled, commands refuse to run outside the sandbox; the mission pauses cleanly and shows how to fix it (`sudo apt install bubblewrap` or adjusting AppArmor user namespace settings).
-- Files only in the folders you allow (Settings → AI & privacy) and the mission's own folder (default `~/friends-workspace/<mission>`), protected by realpath symlink-escape defense. Deleting goes to the trash. Commands run with a time limit and a scrubbed environment without your keys; `sudo`, installs and system settings **always** ask.
-- **Stop** (the big button, global **Stop all**, or `/stop` on Telegram) works at once. Every tool call and model used is recorded with granular timing and parameters.
-- **Local API authentication**: The local helper generates a random 32-byte session secret (`session-token`, mode 0600). Browser and desktop launchers exchange this token for an HttpOnly SameSite=Strict cookie. Other local applications or web pages cannot make unauthorized calls to Friends.
-- **Private mode & Local Manager**: planning, checking, and execution can run 100% locally and offline via Ollama with robust JSON repair pipelines; a step needing the cloud pauses instead of using it.
-- A mission is saved as it goes (`<data folder>/missions/<id>/`). If the computer restarts or the app crashes, it carries on; a step that had already sent, deleted, or written something asks before it would do it again.
-
-**What it's good at:** research and reports; emails and messages (Gmail, Telegram, Calendar: each send is in the plan); laptop and file work (organise Downloads, batch rename, small scripts, watching the system with alerts); building software (a project folder with code, tests and a commit).
-
-**Repeating and triggered.** In the new-mission form choose *Repeat*: every morning, every Friday, every few hours, when a file appears in a folder, when the disk fills up. They run the plan you approved, also with the window closed (they live in the tray), and are managed under Missions → Repeating. **Watch my computer** alerts you when the processor, memory, a disk, the graphics card's temperature or a service goes over a limit you set (it uses no model). A master automation kill switch can pause all background automations instantly.
-
-**Telegram (Labs).** Settings → Extras → Telegram: paste your bot's token (kept in the system keyring, never in a file) and generate a 6-digit pairing code. Send `/pair <code>` to your bot in Telegram to authorize your account with granular roles (*Admin*, *Chat*, or *Notify only*). Pairing is the only way in—auto-pairing is removed. In group chats, personal notes, calendar events, personal chats, and Google integrations are withheld by default unless explicitly allowed per group in Settings. Then `/mission <goal>` starts one, the plan arrives with **Approve** and **Stop** buttons, `/missions` shows what's going on, and `/stop` stops everything. Configure alerts in Settings → Notifications.
-
-**Settings → AI → Missions** has the on/off switch, the workspace folder, the limits, and manager mode selection (*Auto*, *Gemini*, *Local*). When Gemini's free limit is reached, a mission waits and carries on by itself (or you press *Try again now*) instead of failing.
-
-## Specialists: small models that fit your computer
-
-Settings → AI → **Specialists**. A mission's steps go to the role that fits: 16 built-in roles (*General*, *Coding*, *Writing and social media*, *Research summaries*, *Vision*, *Embeddings*, *Planner*, *Checker*, *Summarizer*, *Translator*, *Extraction*, *Reasoning*, *Tool caller*, *Social*, *Email*, *Organizer*), or roles you add. Each role has a model from the ones **Ollama** has installed (or one you **pull** there, with a progress bar), its own instructions, a context size, and a smaller fallback. Automatic model family detection applies tailored system prompt formatting across Llama, Qwen, Gemma, Phi, Mistral, and DeepSeek. Built-in benchmarks measure generation speed (tokens/sec), JSON compliance, and tool-calling reliability.
-
-**Use the suggestions** picks models that fit what your computer can take across 10 hardware tiers from CPU-only and 4 GB cards up to 48 GB+ multi-GPU systems (checked on ollama.com on 2026-10-23; `npm run doctor` verifies model fit and alerts when suggestions are stale).
-
-Friends manages your hardware intelligently: only **one heavy model is loaded at a time**. Before a step the loaded model is unloaded and the next one is loaded in the best place: on the card if it fits (its weights plus memory for context plus a margin), split with the processor, on the processor alone, or on the fallback. Interactive **chat takes priority over background missions**: chatting with your companion immediately yields the model with a clear waiting notice (*waiting for the model because you are chatting*), and anti-thrashing cooldowns prevent rapid swaps. A specialist step that fails, is too slow, or doesn't pass the manager's check goes to the manager, unless the mission is Private. **Test** loads a role's model and verifies its performance.
+Everything else lives in **Settings** (a full view): *You and your companion* (Appearance, Characters, Memory, Robot, Subtitles), *AI* (AI & privacy), *Extras* (Connected apps, Notifications, Daily life) and *Your data* (Data & backups). The addresses `#today`, `#voice`, `#chat/<id>` and `#settings` still open what they say (the tray and notifications use them), and **Alt+1** to **Alt+3** switch places (Talk, Today, Robot).
 
 ## Daily life
 
@@ -356,19 +245,13 @@ Settings → Extras → **Connected apps**. Each app has its own card: switch it
 | Wikipedia | nothing | article summaries in any language |
 | Currency | nothing | convert at today's ECB rate |
 | Gmail, Calendar, Drive, YouTube, Google Tasks | Google sign-in | search and read mail, save drafts, send (asks); calendar for any dates, add, change and delete events (asks); Drive documents; your YouTube channel's numbers, videos, comments and YouTube search; Google Tasks |
-| GitHub | a personal access token | your repos, issues, pull requests, files, notifications; opening an issue asks |
 | Notion | an integration secret | search and read pages; new pages and additions ask |
 | Todoist | an API token | see, add and complete tasks |
-| Home Assistant | address + long-lived token | lights, switches, heating, blinds, media and scenes by voice; locks, alarms and covers always ask; works in Private mode on your own network |
-| **Any app (MCP)** | an MCP server | its tools; each action asks unless you trust the app |
+| Home Assistant | address + long-lived token | lights, switches, heating, blinds, media and scenes by voice; locks, alarms and covers always ask |
 
 **Staying signed in to Google.** Google's sign-in gives Friends access for an hour at a time. Friends renews it by itself when it opens and every 50 minutes (a sign-in window may flash up for a moment and close itself), so you normally sign in only once. If that doesn't work for you, there's a way that needs no window at all, with an OAuth client of your own: in your Firebase project's Google Cloud console, create a client of type **Desktop app** (Google Auth Platform → Clients), paste its ID and secret into Settings → Connected apps → **Stay signed in**, and press **Publish app** under Audience (otherwise Google ends the sign-in after 7 days). Friends keeps the refresh token in your system keyring and renews access by itself, also for voice mode and the morning briefing. The steps are listed in the app.
 
 Tokens are kept in your system keyring (never in backups or sent to the page). Google needs YouTube Data API v3 and Google Tasks API turned on in your Firebase project's Google Cloud project, and one sign-out and sign-in after updating (for the new permissions).
-
-**MCP** (Model Context Protocol) connects thousands of apps: add a server that runs on this computer (a command such as `npx -y @playwright/mcp@latest`) or at an address (Streamable HTTP, with an optional token). There are ready-made starts for a browser (Playwright), code docs (Context7), Git, files, a knowledge graph, fetch, and GitHub's own MCP server. Choose per app: always ask, ask except for what only reads, or never ask. In Private mode only apps you mark as working on this computer are used.
-
-A local AI gets the essential tools (Settings → AI & privacy → Tools for a local AI), so small models stay focused; Gemini gets all of them.
 
 ## Features & Capabilities
 
@@ -378,18 +261,17 @@ A local AI gets the essential tools (Settings → AI & privacy → Tools for a l
   - Tool steps (Gmail, Calendar, …) fold into one line, follow-up suggestions appear under the last reply, times show on hover with "Today" / "Yesterday" dividers, pictures open full size, and a button jumps back to the latest message.
   - **Find in this chat** with **Ctrl+F**; results from the search panel stay marked when you open the chat.
 - **Saved Chats**: Grouped in the sidebar with date categorization, renaming, deletion, and full-text search (**Ctrl+K**).
-- **Voice Conversation**: A spoken conversation with a personal, JARVIS-like companion, in whatever language you speak (English and German can be mixed). Pick the engine with the pill at the top:
+- **Voice Conversation**: A spoken conversation with a personal, JARVIS-like companion, in whatever language you speak (English and German can be mixed). Voice mode shows only four buttons (type instead of talking, the microphone, **Voice options**, end); everything else is in **Voice options**. Pick the engine there:
   - **Live** (default): [Gemini Live](https://ai.google.dev/gemini-api/docs/live) hears you directly and answers in real time; cut in any time. Long sessions keep going across Gemini's reconnects. Falls back to Studio when Live isn't available for your key.
   - **Studio**: your words are transcribed, Gemini writes the reply, and a Gemini voice reads it, a few sentences at a time.
   - **Instant**: the same, read by the browser's own voice.
-  - **Drafts**: scripts, posts, captions and ideas it writes appear as cards you can copy or download (📄 button), instead of being read out.
-  - **Record a video** (● button): the visualizer plus both voices as MP4/WebM, in screen size, 16:9 or 9:16, optionally with captions. The buttons are never in the video. Headphones keep the AI's voice out of your mic.
-  - The visualizers follow only the AI's voice. "Hide everything" (👁) leaves just the visualizer on screen.
+  - **Drafts**: scripts, posts, captions and ideas it writes appear as cards you can copy or download (Voice options → Drafts), instead of being read out.
+  - **Record a video** (Voice options → Record): the visualizer plus both voices as MP4/WebM, in screen size, 16:9 or 9:16, optionally with captions. The buttons are never in the video. Headphones keep the AI's voice out of your mic.
+  - The visualizers follow only the AI's voice. "Hide everything" (Voice options) leaves just the visualizer on screen.
   - **🤖 Robot** style: the AI's 3D robot body instead of a visualizer (see [The robot](#the-robot)).
   - **🎬 Filming mode** (or press **F**): for filming the screen with a camera or phone (see [Filming mode](#filming-mode)).
 - **Persistent Memory**: Explicit user memories and AI-maintained long-term memory notes.
 - **Characters**: Atlas, Mira or your own, with voices, looks, response length, speaking speed and custom instructions (see above).
-- **Secure File Access**: Sandboxed file interactions restricted strictly to allowed directories, respecting permission grids and confirmation prompts.
 - **Appearance** (Settings → Appearance): the **language** of the interface (English, Deutsch, العربية, or like the browser; Arabic mirrors the whole layout), dark, light and system themes, accent colors, chat font and size, message style (Minimal or Bubbles) and spacing (Comfortable or Compact).
 - **Keyboard**: press **?** for the list. **Ctrl+K** search, **Ctrl+F** find in this chat, **Alt+N** new chat, **Ctrl+,** Settings, **Enter** sends and **Shift+Enter** starts a new line; in the list of chats **↑ ↓** move, **F2** renames and **Delete** deletes; in voice mode **M** mutes and **F** starts filming mode. A skip link and the Tab key reach everything; dialogs keep the focus inside and give it back.
 - **Settings search**: the box at the top of Settings finds a setting by name or description, opens its section and shows where it is.
@@ -401,10 +283,10 @@ A local AI gets the essential tools (Settings → AI & privacy → Tools for a l
 
 A small, friendly hovering robot is the AI's body: a rounded head with a glossy face screen (two expressive eyes and a mouth), glowing fins, two paddle arms, and a hover ring. It glows in your accent color (Settings → Appearance), or in a color of its own. While *you* talk, its fins switch to a second color, so viewers can see who's speaking. **Everything about how it looks is yours to change, and so is the room around it**: see [The Robot Studio](#the-robot-studio).
 
-- **In voice mode**, pick **🤖 Robot** in the style bar. It boots up while connecting, listens with its fins perked, leans in and turns to you while you talk (with little "mm-hm" nods when you pause), looks up and aside while thinking, and talks with its mouth, eyes, head and fins following the AI's voice. It waves at its first words and again when you press End. It works with all three engines (Live, Studio, Instant). The 🎥 button opens its scene: background, camera shot, its place in the picture, where you sit, the cinematic camera and Follow my face. It also **roams its room**: it drifts closer and turns to you while you talk, backs away while it thinks and wanders about while it speaks (banking into turns). **Tap it** and it reacts (more taps escalate to a victory spin), **hold it** and it gets affectionate, **drag the empty room** to look around. The room has a glossy floor with its reflection, drifting light at different depths, a light shaft and floor rings that swell with its voice (and close in on it while you talk). Buttons fade away after a few quiet seconds; **M** mutes. Roaming and room effects can be switched off in Settings → Robot, and both stay off while filming.
+- **In voice mode**, pick **🤖 Robot** under Voice options → Look and stage. It boots up while connecting, listens with its fins perked, leans in and turns to you while you talk (with little "mm-hm" nods when you pause), looks up and aside while thinking, and talks with its mouth, eyes, head and fins following the AI's voice. It waves at its first words and again when you press End. It works with all three engines (Live, Studio, Instant). The scene (in Voice options) has background, camera shot, its place in the picture, where you sit, the cinematic camera and Follow my face. It also **roams its room**: it drifts closer and turns to you while you talk, backs away while it thinks and wanders about while it speaks (banking into turns). **Tap it** and it reacts (more taps escalate to a victory spin), **hold it** and it gets affectionate, **drag the empty room** to look around. The room has a glossy floor with its reflection, drifting light at different depths, a light shaft and floor rings that swell with its voice (and close in on it while you talk). Buttons fade away after a few quiet seconds; **M** mutes. Roaming and room effects can be switched off in Settings → Robot, and both stay off while filming.
 - **Next to your text chats**, a small robot sits in the bottom right corner, in the free space beside the conversation, so it never covers anything. It hides on narrow windows. Fold it away with its arrow button, bring it back with the little face; that's remembered. It watches you type, thinks while a reply is on its way, "talks" as the text comes in, shows the reply's mood, bounces when you like a reply, nods when you pin one, and talks along with Read aloud. Click it to say hi.
 - **Its moods** come from, strongest first: the AI itself (the `robot_mood` and `robot_gesture` tools, when allowed), then **Smarter moods** (one small Gemini request per turn, off by default), then the words (a local classifier for English, German and Arabic that reads the captions as they stream), then the state it's in. There are 14 moods (neutral, happy, excited, laughing, curious, thinking, focused, surprised, confused, skeptical, sad, affectionate, proud, sleepy) and 13 gestures (nod, head shake, tilt, wave, shrug, bounce, celebrate spin, look around, lean in, point left, point right, double-take, shy). *Point left* and *point right* point at the left or right side of the video picture, for text you add while editing.
-- **Recording** (● in voice mode) records the robot with the captions, in screen size, 16:9 or 9:16 (the robot is reframed for vertical video).
+- **Recording** (Voice options → Record) records the robot with the captions, in screen size, 16:9 or 9:16 (the robot is reframed for vertical video).
 - Message avatars in the chat are a tiny version of its face screen, in its colors and with its eyes.
 - It respects *reduce motion* (the face stays expressive; body moves and camera drift get small or stop). Without WebGL it's simply unavailable: voice mode uses Sunset instead and says why.
 
@@ -436,7 +318,7 @@ The panel has a live preview, and "Try a mood" / "Try a move" to see every expre
 
 ![The Robot Studio: the live robot on the left, what to change on the right](docs/design/robot-studio/studio.jpg)
 
-Settings → Robot → **Open Robot Studio…** (or **Customize…** in voice mode's 🎥 menu). A big live preview on one side (camera: close, medium, wide; view: front, angle, side, back, or a slow turn; try a mood or a move), seven tabs on the other. Everything changes the robot at once, everywhere (voice mode, the chat dock, recordings), is saved as you go, and can be undone (Ctrl+Z, Ctrl+Shift+Z). **Each character keeps its own robot and room** while "Each has its own look" is on (Settings → Characters): Atlas can sit in a podcast studio in a headset while Mira lounges in a living room in a beanie.
+Settings → Robot → **Open Robot Studio…** (or **Customize…** in voice mode's scene menu, under Voice options). A big live preview on one side (camera: close, medium, wide; view: front, angle, side, back, or a slow turn; try a mood or a move), seven tabs on the other. Everything changes the robot at once, everywhere (voice mode, the chat dock, recordings), is saved as you go, and can be undone (Ctrl+Z, Ctrl+Shift+Z). **Each character keeps its own robot and room** while "Each has its own look" is on (Settings → Characters): Atlas can sit in a podcast studio in a headset while Mira lounges in a living room in a beanie.
 
 | Tab | What you can change |
 |---|---|
@@ -503,9 +385,9 @@ Root                  the whole robot, standing on the ground (optional)
 
 ## Design, accessibility and languages
 
-- **Languages.** The interface is in English, German and Arabic (Settings → Appearance → Language; "Automatic" follows the browser; the choice reloads the page in the new language). English is the source text: `t("Open settings")` returns it, or its translation from `src/js/i18n/de.js` / `ar.js`. The static page is translated once on load; plurals use `Intl.PluralRules` (Arabic has six forms); numbers and dates follow the language (Arabic uses 0-9). Right-to-left is a layout, not a patch: the stylesheet uses logical properties, each paragraph of a reply takes its own direction, and code and formulas stay left to right. Anything you add, run `npm run i18n` (`-- --missing` lists what needs translating); `test/i18n.test.js` fails until every text has a translation in every language. To add a language, add its file (and an entry in `src/js/i18n-core.mjs`). What the helper itself says (the Telegram bot, notifications, why an AI didn't answer) is written the same way on the server, as `say("English text {name}", { name })` and `sayN(one, other, n)` from `server/say.js`; it uses the same catalogs, and the language is the one picked in Settings, or on Automatic the browser's (the page sends it with every request, and it is remembered for the next start).
+- **Languages.** The interface is in English, German and Arabic (Settings → Appearance → Language; "Automatic" follows the browser; the choice reloads the page in the new language). English is the source text: `t("Open settings")` returns it, or its translation from `src/js/i18n/de.js` / `ar.js`. The static page is translated once on load; plurals use `Intl.PluralRules` (Arabic has six forms); numbers and dates follow the language (Arabic uses 0-9). Right-to-left is a layout, not a patch: the stylesheet uses logical properties, each paragraph of a reply takes its own direction, and code and formulas stay left to right. Anything you add, run `npm run i18n` (`-- --missing` lists what needs translating); `test/i18n.test.js` fails until every text has a translation in every language. To add a language, add its file (and an entry in `src/js/i18n-core.mjs`). What the helper itself says (notifications, why an AI didn't answer) is written the same way on the server, as `say("English text {name}", { name })` and `sayN(one, other, n)` from `server/say.js`; it uses the same catalogs, and the language is the one picked in Settings, or on Automatic the browser's (the page sends it with every request, and it is remembered for the next start).
 - **Design system.** Tokens for colour, type, space, radius, elevation, motion and layers in `src/css/tokens.css`; the stylesheet is 19 small files. See [`docs/design/design-system.md`](docs/design/design-system.md). The audit that led to it, with screenshots before and after in the three languages: [`docs/design/audit.md`](docs/design/audit.md).
-- **Accessibility check.** `npm run test:a11y` runs [axe-core](https://github.com/dequelabs/axe-core) (a development dependency) over the main surfaces (first run, start, chat, model menu, search, every Today tab, every Settings section, voice, filming), in dark and light, English and Arabic, with a fake local AI, and fails on serious or critical violations. `--langs en,de,ar`, `--themes dark`, `--accent "#f59e0b"` and `--all-impacts` narrow or widen it. Needs Chrome (`CHROME_PATH`).
+- **Accessibility check.** `npm run test:a11y` runs [axe-core](https://github.com/dequelabs/axe-core) (a development dependency) over the main surfaces (first run, start, chat, model menu, search, every Today tab, every Settings section, voice, filming), in dark and light, English and Arabic, with a fake AI, and fails on serious or critical violations. `--langs en,de,ar`, `--themes dark`, `--accent "#f59e0b"` and `--all-impacts` narrow or widen it. Needs Chrome (`CHROME_PATH`).
 - **Screenshots.** `npm run design:shots <name>` captures every surface at 1440, 1024, 768 and 390 px, dark and light, in the languages you name (`--langs en,de,ar`), into `docs/design/screenshots/<name>/`.
 
 ---
@@ -516,17 +398,15 @@ Root                  the whole robot, standing on the ground (optional)
   - `src/js/robot/` — the robot. Pure logic in `.mjs` modules that `node:test` checks (springs and the layer mixer, moods and gestures as poses, the mood classifier, the animator, the director that turns app events into moods, clicker keys, voice bands). The browser side: `engine.js` (one shared three.js renderer that draws only where the robot is visible), `model.js` (the robot and custom models), `face.js` (eyes and mouth drawn with signed distance functions into a texture), `scene.js`, `dock.js`, `facetrack.js`, `settings-pane.js`, and `index.js`, which loads three.js only when a robot is first shown.
   - `src/js/filming.js` — filming mode. `src/models/face/` — the face detector model for Follow my face.
   - three.js and MediaPipe are served from `node_modules` under `/vendor/`; an import map (allowed by its hash in the page's security policy) names `three` and `three/addons/`.
-- `server/` — Local Node.js service providing Gemini API integration (`gemini.js`) and local/OpenAI-compatible AI servers (`openai.js`), file sandboxing, and data persistence. `characters.js` (the characters), `episodes.js` (memory of conversations), `activities.js`, `life.js` and `briefing.js` (daily life), `local-notes.js` (Markdown notes vault engine), `telegram.js` (Telegram companion bot engine), `connectors/` (one module per app), `mcp.js` (the MCP client), `net.js` (safe web fetching), `files.js` (sandboxed file tools), `backup.js`. `live.js` bridges voice mode to Gemini Live over a WebSocket (`/api/live`), so the API key stays on your computer. `robot.js` checks and keeps your own robot model and asks Gemini for Smarter moods; the robot tools live in `tools.js`.
-  - `server/missions/` — the mission engine: `risk.js` (risk classes, what an approval covers), `plan.js` (turning the manager's plan into steps with explicit side effects), `manager.js` (the prompts: clarify, plan, check, report), `runner.js` (the state machine, recovery after a restart, approvals, limits, stop), `toolbelt.js` (the tools a step may use, behind the gate: audit, trash, working folder, scrubbed environment), `cloud.js` (the serial Gemini queue, backoff, the daily count), `automations.js` (repeating and triggered missions, system watches), `store.js` (missions on disk).
-  - `server/providers.js` is the one interface to an AI (Gemini, Ollama, OpenAI-compatible servers). `server/specialists.js`, `specialist-roles.js`, `specialist-suggestions.js` and `specialists-api.js` are the roles and what Settings shows; `server/models.js` is the queue that loads one model at a time and `server/vram.js` decides where it runs (`nvidia-smi`, Ollama's `/api/ps`); `server/embeddings.js` is the notes search by meaning; `server/router.js` picks the model for a step.
+- `server/` — Local Node.js service providing Gemini (`gemini.js`) and OpenAI-compatible cloud AIs (`openai.js`, the services in `services.js`), and data persistence. `characters.js` (the characters), `episodes.js` (memory of conversations), `activities.js`, `life.js` and `briefing.js` (daily life), `connectors/` (one module per app), `net.js` (safe web fetching), `backup.js`. `live.js` bridges voice mode to Gemini Live over a WebSocket (`/api/live`), so the API key stays on your computer. `robot.js` checks and keeps your own robot model and asks Gemini for Smarter moods; the robot tools live in `tools.js`.
+  - `server/providers.js` is the one interface to an AI (Gemini or an OpenAI-compatible service); `server/router.js` picks the AI that answers and the next one to try.
 - Data lives in `~/.config/friends/` (or `FRIENDS_DATA_DIR`):
-  - `missions/` — one folder per mission (`mission.json`, `audit.jsonl`, `report.md`) and `automations.json`; `embeddings/` — the notes' numbers for search by meaning.
   - `chats/` — JSON storage for conversations (including voice turns, drafts, and a summary of the older part of long chats).
   - `memory/` — AI long-term memory notes.
   - `episodes/` — what it remembers of each conversation, and the follow-ups.
   - `life/` — tasks, reminders, habits and the journal.
   - `backups/` — the daily backups.
-  - `connectors.json`, `mcp.json` — connected apps (their tokens are in the keyring).
+  - `connectors.json` — connected apps (their tokens are in the keyring).
   - `attachments/` — Attached files and metadata.
   - `settings.json` — Preferences and configuration.
   - `robot/model.glb` — your own robot model, if you uploaded one (with `model.json`).

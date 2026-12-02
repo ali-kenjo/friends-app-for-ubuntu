@@ -56,8 +56,7 @@ const newTurn = () => ({ user: "", model: "", activity: [], drafts: [], echo: fa
 // Why a Live connection failed, in words a person can act on
 function liveError(reason) {
   if (reason === "NO_BRAIN") return reason;
-  if (reason === "PRIVATE_MODE") return "Private mode is on, so Gemini Live is off. Studio voice is used.";
-  if (reason === "LIVE_NEEDS_GEMINI") return "Live voice needs a Gemini brain. With a local AI, Studio voice is used.";
+  if (reason === "LIVE_NEEDS_GEMINI") return "Live voice needs a Gemini brain. With another AI, Studio voice is used.";
   if (/api key|api_key|permission|unauthori[sz]ed|401|403/i.test(reason)) return "Gemini Live didn't accept your API key.";
   if (/quota|exhausted|rate limit|429/i.test(reason)) return "Gemini Live's quota is used up for now.";
   if (/model|not found|not supported|unsupported|404/i.test(reason)) return "Your key can't use a Gemini Live model.";
@@ -154,7 +153,7 @@ class LiveSession {
     else if (msg.type === "note" && typeof msg.text === "string" && msg.text.trim() && this.ready) {
       const noteText = msg.text.trim().slice(0, 1000);
       if (this.adapter) {
-        const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
+        const isCloudAdapter = this.providerId && this.providerId !== "text-sandbox";
         this.adapter.sendText(isCloudAdapter ? this.scrub(noteText) : noteText);
       } else {
         this.toGemini({ realtimeInput: { text: this.scrub(prompt.appNote(this.settings || settings.get(), noteText)) } });
@@ -202,7 +201,7 @@ class LiveSession {
       : `${user} took your special role away: you are simply their companion again.`;
     const notePayload = prompt.appNote(current, text);
     if (this.adapter) {
-      const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
+      const isCloudAdapter = this.providerId && this.providerId !== "text-sandbox";
       this.adapter.sendText(isCloudAdapter ? this.scrub(notePayload) : notePayload);
       return;
     }
@@ -275,18 +274,12 @@ class LiveSession {
       } catch {} // deleted meanwhile: a new chat starts with the first turn
     }
 
-    const isLocalAdapter = chosenProvider === "local-pipeline" || chosenProvider === "text-sandbox";
-    if (currentSettings.privacy?.localOnly && !isLocalAdapter) {
-      return this.fail("PRIVATE_MODE");
-    }
-
     if (chosenProvider !== "gemini-live") {
       return this.startAdapterSession(chosenProvider, currentSettings);
     }
 
     try {
-      // Gemini Live is the cloud: in the routing modes the cloud brain is used (the page only starts Live when that's wanted)
-      this.brain = currentSettings.routing.mode === "fixed" ? brains.getForChat(Number(brainId) || null) : brains.getByKind("cloud", Number(brainId) || null);
+      this.brain = brains.getForChat(Number(brainId) || null);
     } catch (err) {
       return this.fail(err.message);
     }
@@ -294,8 +287,7 @@ class LiveSession {
       const v1Key = voiceAdapter.resolveProviderKey("gemini-live", currentSettings);
       if (v1Key) this.brain = { provider: "gemini", key: v1Key };
     }
-    if (!this.brain) return this.fail(brains.has("local") ? "LIVE_NEEDS_GEMINI" : "NO_BRAIN");
-    if (currentSettings.privacy.localOnly) return this.fail("PRIVATE_MODE");
+    if (!this.brain) return this.fail("NO_BRAIN");
     if (this.brain.provider !== "gemini") return this.fail("LIVE_NEEDS_GEMINI");
     const extendedThinking = currentSettings.aiVoice?.extendedThinking === true;
     this.models = await gemini.liveModels(this.brain.key, { extendedThinking });
@@ -304,7 +296,7 @@ class LiveSession {
 
   async startAdapterSession(providerId, current) {
     const withTools = this.robot;
-    const isCloudAdapter = providerId !== "local-pipeline" && providerId !== "text-sandbox";
+    const isCloudAdapter = providerId !== "text-sandbox";
     this.withhold = isCloudAdapter && current.privacy?.shareMemoryWithCloud === false;
     this.offered = tools.declarations(current, { voice: true, robot: withTools, nonBlocking: true, onAir: this.onAir, live: false, withhold: this.withhold, source: "voice" });
     this.robotTools = this.offered.some((t) => tools.isRobotTool(t.name));
@@ -317,11 +309,11 @@ class LiveSession {
       this.adapter = voiceAdapter.createAdapter(providerId, {
         settings: current,
         apiKey,
-        model: providerId === "openai-realtime" ? av.openaiModel : av.localLlmModel,
-        voiceName: providerId === "openai-realtime" ? av.openaiVoice : av.localTtsEngine,
+        model: av.openaiModel,
+        voiceName: av.openaiVoice,
         vadThreshold: av.vadThreshold,
         systemPrompt: sys,
-        tools: providerId === "local-pipeline" ? tools.forLocal(this.offered, current) : this.offered,
+        tools: this.offered,
       });
     } catch (err) {
       this.toPage({ type: "error", error: String(err?.message || err) });
@@ -374,7 +366,7 @@ class LiveSession {
 
   async runOneAdapterTool(call) {
     if (this.closed || !this.adapter) return;
-    const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
+    const isCloudAdapter = this.providerId && this.providerId !== "text-sandbox";
     const result = await tools.run(call.name, call.args || {}, {
       settings: this.settings || settings.get(),
       source: "voice",
@@ -400,7 +392,7 @@ class LiveSession {
   sendText(text) {
     if (this.adapter) {
       this.turn.user += (this.turn.user ? " " : "") + text;
-      const isCloudAdapter = this.providerId && !["local-pipeline", "text-sandbox"].includes(this.providerId);
+      const isCloudAdapter = this.providerId && this.providerId !== "text-sandbox";
       this.adapter.sendText(isCloudAdapter ? this.scrub(text) : text);
       return;
     }
@@ -688,7 +680,7 @@ class LiveSession {
     this.toolsRunning++;
     const functionResponses = [];
     try {
-      if (!this.pageToken && !settings.get().privacy.localOnly) this.googleAccessToken = await require("./google").token().catch(() => null);
+      if (!this.pageToken) this.googleAccessToken = await require("./google").token().catch(() => null);
       for (const call of calls) {
         if (this.cancelled.has(call.id)) continue;
         const result = await tools.run(call.name, call.args || {}, this.toolContext());

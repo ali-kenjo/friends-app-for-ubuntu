@@ -66,7 +66,7 @@ describe("Touch screens and zoom", { skip: !hasChrome && "no Chrome found" }, ()
     }
     // AI & privacy has sections of its own, and an add form
     await page.evaluate(() => document.querySelector('.tab[data-tab="ai-control"]').click());
-    for (const section of ["answers", "privacy", "device", "ais"]) {
+    for (const section of ["answers", "privacy", "ais"]) {
       await page.evaluate((n) => document.querySelector(`.subtab[data-subtab="${n}"]`).click(), section);
       await sleep(150);
       assert.deepStrictEqual(await tooSmall(), [], `AI & privacy, ${section}`);

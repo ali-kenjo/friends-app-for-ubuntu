@@ -285,12 +285,11 @@ const ESSENTIAL_WHITEBOARD_TOOLS = new Set(LOCAL);
 const isWhiteboardTool = (name) => Object.hasOwn(WHITEBOARD_TOOLS, name);
 
 // ---------- Who may use it, and where ----------
-// source: chat | voice | mission | other
+// source: chat | voice | other
 function permitted(settings, { source = "chat" } = {}) {
   const wb = settings.whiteboard || {};
   if (wb.enabled === false || wb.aiDrawing === false) return false;
   if (source === "voice") return wb.voiceAllowed !== false;
-  if (source === "mission") return wb.missionAllowed !== false;
   return wb.chatAllowed !== false;
 }
 
@@ -351,7 +350,7 @@ function pageIndexFor(doc, args = {}) {
   return Math.max(0, Math.min(pages.length - 1, doc.activePageIndex || 0));
 }
 
-const actorOf = (ctx) => (ctx.source === "mission" ? "mission" : "ai");
+const actorOf = () => "ai";
 const userName = (ctx) => ctx.userName || require("./prompt").userName(ctx.settings);
 
 function find(doc, ref, pageIndex) {
@@ -369,8 +368,6 @@ function newsFor(doc, ctx) {
 async function mayChange(ctx, items, verb) {
   const s = ctx.settings.whiteboard || {};
   const theirs = items.filter((it) => it && it.author === "user");
-  // A mission's plan says "yes" to everything it lists, but it never covers what you drew yourself
-  if (theirs.length && ctx.source === "mission") return false;
   if (!theirs.length || s.askBeforeDrawOverUser === false) return true;
   if (!ctx.confirm) return false;
   const names = theirs.slice(0, 3).map((it) => `${it.type}${model.itemLabel(it, 24) ? ` "${model.itemLabel(it, 24)}"` : ""}`).join(", ");

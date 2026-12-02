@@ -14,7 +14,7 @@ const MAX_SOURCES = 24;
 const MAX_TEXT = 150_000; // characters in one source
 const MAX_TOTAL = 800_000; // characters in all of a board's sources
 const MAX_TITLE = 120;
-const KINDS = ["paste", "file", "vault", "chat", "note", "page"];
+const KINDS = ["paste", "file", "chat", "note", "page"];
 const ID = /^[\w-]{1,64}$/;
 
 const dirOf = (boardId) => {
@@ -178,12 +178,9 @@ function chatText(chat, user = "You") {
     .join("\n");
 }
 
-// What can be added besides a text or a file: notes in your vault, the AI's own notes, and your chats
+// What can be added besides a text or a file: the AI's own notes, and your chats
 async function candidates() {
-  const out = { vault: [], notes: [], chats: [] };
-  try {
-    out.vault = (await require("./local-notes").listNotes({ limit: 80 })).slice(0, 80).map((n) => ({ path: n.path, title: n.title, size: n.size }));
-  } catch {}
+  const out = { notes: [], chats: [] };
   try {
     out.notes = require("./notes").list().slice(0, 60).map((n) => ({ id: n.id, title: n.title }));
   } catch {}
@@ -196,10 +193,6 @@ async function candidates() {
 // Adds a source from what the page sent: { kind, title, text } or a reference to something to read
 async function addFrom(boardId, body = {}) {
   const kind = String(body.kind || "paste");
-  if (kind === "vault") {
-    const note = await require("./local-notes").readNote(String(body.path || ""));
-    return add(boardId, { kind, title: note.title, text: note.content, origin: note.path });
-  }
   if (kind === "chat") {
     const chat = require("./chats").get(String(body.chatId || ""));
     return add(boardId, { kind, title: chat.title, text: chatText(chat), origin: chat.id });

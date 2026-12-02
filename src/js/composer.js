@@ -1,28 +1,17 @@
 // ---------- Composer extras: model picker and attachments ----------
 import { api } from "./api.js";
 import { openSettings } from "./settings.js";
-import { getSettings, onSettings, updateSettings } from "./store.js";
+import { getSettings, onSettings } from "./store.js";
 import { t, nf } from "./i18n.js";
 import { announce } from "./a11y.js";
 import { icon } from "./icons.js";
 
 // ----- Model picker -----
-// Besides one brain of your choice, a mode can pick the AI per message (see server/router.js)
 const picker = document.getElementById("model-picker");
 const menu = document.getElementById("model-menu");
 const CHECK = '<svg viewBox="0 0 24 24"><polyline points="5 12 10 17 19 7"/></svg>';
 
-const MODES = [
-  { id: "auto", icon: "sparkles", label: t("Auto"), desc: t("Local by default; the cloud for what a message needs") },
-  { id: "dynamic", icon: "refresh", label: t("Dynamic"), desc: t("Auto, and it reacts to how the AIs are doing") },
-  { id: "fastest", icon: "bolt", label: t("Fastest"), desc: t("Asks both; the first answer wins") },
-  { id: "local", icon: "lock", label: t("Local only"), desc: t("Only an AI on this computer"), needs: "local" },
-  { id: "cloud", icon: "cloud", label: t("Cloud only"), desc: t("Only Gemini"), needs: "cloud" },
-];
-
-// "llama3.2:latest" is the same model as "llama3.2": one clean name
 export const cleanModel = (model) => String(model || "").replace(/:latest$/, "");
-// What to show for a brain: its name, and its model only when that says something more
 export function brainLabel(b) {
   const model = cleanModel(b.model);
   const name = cleanModel(b.name);
@@ -40,132 +29,55 @@ try {
   chosenId = Number(localStorage.getItem("friends.brain")) || null;
 } catch {}
 
-const isLocal = (b) => b.provider === "local";
-const enabledOf = (kind) => brains.filter((b) => b.enabled && (kind === "local" ? isLocal(b) : !isLocal(b)));
-const isPrivate = () => getSettings()?.privacy?.localOnly === true;
-// "fixed" (the brain you pick below), "auto", "dynamic", "fastest", "local" or "cloud"
-export const getMode = () => (isPrivate() ? "local" : getSettings()?.routing?.mode || "fixed");
+export const getMode = () => "fixed";
 
-// The brain that answers: your pick from the menu, else the default one
+// The cloud brain that answers: your pick from the menu, else the default one
 export function getSelectedBrainId() {
   const chosen = brains.find((b) => b.id === chosenId && b.enabled);
   return chosen ? chosen.id : defaultBrainId;
 }
 
-// The brain that answers in "fixed" mode (its provider tells voice mode whether Gemini Live is possible)
 export function getSelectedBrain() {
   return brains.find((b) => b.id === getSelectedBrainId()) || null;
 }
 
-// Gemini Live (Google's real-time voice) only where the cloud answers; otherwise Studio voice
+// Cloud real-time voice is always available when a cloud provider is configured
 export function liveWanted() {
-  const mode = getMode();
-  if (isPrivate()) return false;
-  const hasCloud = enabledOf("cloud").length > 0;
-  if (mode === "fixed") return getSelectedBrain() ? !isLocal(getSelectedBrain()) : true;
-  if (mode === "cloud") return hasCloud;
-  if (mode === "local") return false;
-  // auto, dynamic, fastest: spoken answers stay local for speed when there's a local AI (a setting)
-  const voiceLocal = getSettings()?.routing?.auto?.voiceLocal !== false;
-  return hasCloud && !(voiceLocal && enabledOf("local").length > 0);
-}
-
-// The local brain that would answer now (for warming it up)
-export function getLocalBrainId() {
-  const selected = getSelectedBrain();
-  if (getMode() === "fixed") return selected && isLocal(selected) ? selected.id : null;
-  const local = enabledOf("local");
-  return (local.find((b) => b.id === defaultBrainId) || local[0])?.id || null;
-}
-
-// A local model takes a while to load into memory; load it as soon as it's the one
-// that answers, so the first reply isn't slow (once per brain and page visit)
-const warmed = new Set();
-function warmUp() {
-  const id = getLocalBrainId();
-  if (!id || getMode() === "cloud" || warmed.has(id)) return;
-  warmed.add(id);
-  api.local.warm(id);
+  const provider = getSettings()?.aiVoice?.provider || "gemini-live";
+  if (provider !== "gemini-live") return true;
+  const brain = getSelectedBrain();
+  return brain ? brain.provider === "gemini" : true;
 }
 
 // A line for the start screen: who will answer a message, in plain words
 function renderStatus() {
   const chip = document.getElementById("ws-status-indicator");
   const text = document.getElementById("status-text");
-  const mode = getMode();
   const enabled = brains.filter((b) => b.enabled);
   let state = "ready";
   let line;
   if (!enabled.length) [state, line] = ["none", t("No AI set up yet")];
-  else if (isPrivate()) line = t("Private mode: answers stay on this computer");
-  else if (mode === "local") line = t("Answers come from this computer");
-  else if (mode === "cloud") line = t("Answers come from Gemini (cloud)");
-  else if (mode === "fixed") {
-    const brain = getSelectedBrain();
-    line = brain && isLocal(brain) ? t("Answers come from this computer") : t("Answers come from Gemini (cloud)");
-  } else line = t("Local first, cloud when needed");
+  else {
+    const brain = getSelectedBrain() || enabled[0];
+    line = t("Answers come from {name} (cloud)", { name: brain?.name || "Cloud AI" });
+  }
   chip.dataset.state = state;
   text.textContent = line;
 }
 
 function renderPicker() {
   renderStatus();
-  const mode = getMode();
-  const info = MODES.find((m) => m.id === mode);
-  if (info) {
-    withIcon(picker.querySelector("strong"), info.icon, info.label);
-    picker.querySelector("span").textContent = isPrivate() ? t("Private mode") : "";
-  } else {
-    const brain = brains.find((b) => b.id === getSelectedBrainId());
-    const label = brain ? brainLabel(brain) : null;
-    picker.querySelector("strong").textContent = label ? label.name : t("Choose an AI");
-    picker.querySelector("span").textContent = label ? label.model : "";
-  }
+  const brain = brains.find((b) => b.id === getSelectedBrainId());
+  const label = brain ? brainLabel(brain) : null;
+  picker.querySelector("strong").textContent = label ? label.name : t("Choose an AI");
+  picker.querySelector("span").textContent = label ? label.model : "";
   picker.setAttribute("aria-label", `${t("Which AI answers")}: ${picker.textContent.replace(/\s+/g, " ").trim()}`);
-  // "Answer again with the other AI" only makes sense with both kinds, outside Private mode
-  document.documentElement.dataset.bothKinds = String(enabledOf("local").length > 0 && enabledOf("cloud").length > 0 && !isPrivate());
-}
-
-let group = null;
-function menuHeading(text) {
-  group = document.createElement("div");
-  group.setAttribute("role", "group");
-  const heading = document.createElement("div");
-  heading.className = "model-menu-heading";
-  heading.id = `model-menu-heading-${menu.children.length}`;
-  heading.textContent = text;
-  group.setAttribute("aria-labelledby", heading.id);
-  group.append(heading);
-  menu.append(group);
+  document.documentElement.dataset.bothKinds = "false";
 }
 
 function renderMenu() {
   menu.innerHTML = "";
-  group = menu;
   const enabled = brains.filter((b) => b.enabled);
-  const mode = getMode();
-  const hasLocal = enabledOf("local").length > 0;
-  const hasCloud = enabledOf("cloud").length > 0 && !isPrivate();
-
-  if (enabled.length) {
-    menuHeading(t("Mode"));
-    for (const m of MODES) {
-      const missing = m.needs === "local" ? !hasLocal : m.needs === "cloud" ? !hasCloud : !hasLocal && !hasCloud;
-      const blocked = isPrivate() && m.id !== "local";
-      const item = document.createElement("button");
-      item.type = "button";
-      item.className = "model-item model-mode";
-      item.setAttribute("role", "menuitemradio");
-      item.setAttribute("aria-checked", m.id === mode);
-      item.dataset.mode = m.id;
-      item.disabled = missing || blocked;
-      item.innerHTML = `<span class="model-item-text"><strong></strong><span></span></span>${m.id === mode ? CHECK : ""}`;
-      withIcon(item.querySelector("strong"), m.icon, m.label);
-      item.querySelector(".model-item-text span").textContent = blocked ? t("Off in Private mode") : missing ? (m.needs === "cloud" ? t("Add a Gemini AI first") : m.needs === "local" ? t("Add a local AI first") : t("Add an AI first")) : m.desc;
-      group.append(item);
-    }
-    menuHeading(t("One AI"));
-  }
   if (!enabled.length) {
     const empty = document.createElement("div");
     empty.className = "model-menu-empty";
@@ -177,23 +89,21 @@ function renderMenu() {
     item.type = "button";
     item.className = "model-item";
     item.setAttribute("role", "menuitemradio");
-    const on = mode === "fixed" && b.id === getSelectedBrainId();
+    const on = b.id === getSelectedBrainId();
     item.setAttribute("aria-checked", on);
     item.dataset.id = b.id;
     item.innerHTML = `<span class="model-item-text"><strong></strong><span></span></span>${on ? CHECK : ""}`;
     const label = brainLabel(b);
-    withIcon(item.querySelector("strong"), isLocal(b) ? "lock" : "cloud", label.name);
-    item.querySelector(".model-item-text span").textContent = label.model || (isLocal(b) ? t("On this computer") : t("Cloud"));
-    item.disabled = isPrivate() && !isLocal(b);
-    group.append(item);
+    withIcon(item.querySelector("strong"), "cloud", label.name);
+    item.querySelector(".model-item-text span").textContent = label.model || t("Cloud");
+    menu.append(item);
   }
-  group = null;
   const manage = document.createElement("button");
   manage.type = "button";
   manage.className = "model-item manage";
   manage.setAttribute("role", "menuitem");
   manage.dataset.manage = "";
-  manage.textContent = enabled.length ? t("Manage your AIs and routing…") : t("Set up an AI…");
+  manage.textContent = enabled.length ? t("Manage your AIs…") : t("Set up an AI…");
   menu.append(manage);
 }
 
@@ -204,12 +114,10 @@ function setMenu(open, { focusPicker = false } = {}) {
   picker.setAttribute("aria-expanded", open);
   if (open) {
     renderMenu();
-    // The keyboard lands on the chosen entry
     (menu.querySelector('[aria-checked="true"]:not(:disabled)') || menuItems()[0])?.focus();
   } else if (focusPicker) picker.focus();
 }
 
-// Arrows move through the entries, Esc closes and gives the focus back, Tab leaves
 menu.addEventListener("keydown", (e) => {
   const items = menuItems();
   const at = items.indexOf(document.activeElement);
@@ -238,24 +146,14 @@ menu.addEventListener("click", (e) => {
   if (!item) return;
   setMenu(false, { focusPicker: true });
   if (item.hasAttribute("data-manage")) {
-    // With no AI at all the first-run guide is the better place to start
     if (!brains.some((b) => b.enabled)) return document.dispatchEvent(new CustomEvent("friends:onboarding-open"));
     return openSettings("ai-control");
-  }
-  if (item.dataset.mode) {
-    updateSettings((s) => {
-      s.routing.mode = item.dataset.mode;
-    });
-    return;
   }
   chosenId = Number(item.dataset.id);
   try {
     localStorage.setItem("friends.brain", chosenId);
   } catch {}
-  // Picking one AI means that AI
-  updateSettings((s) => {
-    s.routing.mode = "fixed";
-  });
+  renderPicker();
 });
 
 document.addEventListener("click", (e) => {
@@ -268,13 +166,10 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("friends:brains-changed", (e) => {
   ({ brains, defaultBrainId } = e.detail);
   renderPicker();
-  warmUp();
 });
 
-// The mode changed (here, or in Settings → AI & privacy)
 onSettings(() => {
   renderPicker();
-  warmUp();
 });
 
 // ----- Attachments -----

@@ -1,6 +1,6 @@
 // Is there a newer Friends? Asks GitHub Releases (the latest published, not a draft or pre-release) and says so. It never
 // downloads or installs anything: the page shows what's new and how to update for the way Friends was installed.
-//   - Off with Settings → Data & backups → "Check for updates", and never in Private mode (nothing goes to the internet).
+//   - Off with Settings → Data & backups → "Check for updates".
 //   - At most once a day (and a little after start-up), the answer is kept in <data folder>/updates.json.
 //   - The only thing sent is the request itself: no id, no version, no settings (the User-Agent names the app).
 const fs = require("fs");
@@ -73,7 +73,6 @@ function state(settings = settingsModule.get()) {
   return {
     current: pkg.version,
     enabled: settings.updates?.check !== false,
-    private: settings.privacy?.localOnly === true,
     install: installKind(),
     checkedAt: saved.checkedAt || 0,
     error: saved.error || "",
@@ -84,9 +83,8 @@ function state(settings = settingsModule.get()) {
 
 let running = null;
 
-// Asks GitHub now. { force } is for the button: it works even when the automatic check is off, but never in Private mode.
+// Asks GitHub now. { force } is for the button: it works even when the automatic check is off.
 async function check({ force = false, settings = settingsModule.get() } = {}) {
-  if (settings.privacy?.localOnly) throw new Error("Private mode is on, so Friends can't ask the internet for updates. Turn it off to check.");
   if (!force && settings.updates?.check === false) return state(settings);
   if (running) return running;
   running = (async () => {
@@ -124,7 +122,7 @@ let firstTimer = null;
 function schedule(getSettings, { firstDelay = 45 * 1000, every = 60 * 60 * 1000 } = {}) {
   const tick = async () => {
     const settings = getSettings();
-    if (settings.privacy?.localOnly || settings.updates?.check === false) return;
+    if (settings.updates?.check === false) return;
     if (Date.now() - (stored().checkedAt || 0) < DAY) return;
     await check({ settings }).catch(() => {});
   };

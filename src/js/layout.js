@@ -27,7 +27,7 @@ try {
 } catch {}
 
 document.getElementById("sidebar-toggle").addEventListener("click", () => setSidebar(false));
-// Every place has a button that brings the sidebar back (Talk, Missions and Today each have a top bar)
+// Every place has a button that brings the sidebar back (Talk, Today and the Robot each have a top bar)
 document.querySelectorAll("#sidebar-open, [data-sidebar-open]").forEach((b) => b.addEventListener("click", () => setSidebar(true)));
 document.getElementById("sidebar-backdrop").addEventListener("click", () => setSidebar(false));
 

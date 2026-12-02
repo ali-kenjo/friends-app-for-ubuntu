@@ -1,5 +1,5 @@
 // What Settings → AI & privacy → Privacy needs from the helper:
-//   - what could leave this computer right now (the cloud AIs, apps that go online, Telegram, the update check)
+//   - what could leave this computer right now (the cloud AIs, apps that go online, the update check)
 //   - how much of what you made is kept (chats, memories, notes), and clearing it
 //   - chats that haven't been touched for a number of days are deleted (Settings: "Delete old chats")
 const settingsModule = require("./settings");
@@ -14,22 +14,15 @@ const { say } = require("./say");
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// [{ id, kind, name, detail }]: what could send something out, as things stand (nothing is listed in Private mode that Private mode stops)
+// [{ id, kind, name, detail }]: what could send something out, as things stand
 function leaving(settings = settingsModule.get()) {
   const out = [];
-  const priv = settings.privacy?.localOnly === true;
-  if (!priv) {
-    for (const b of brains.publicState().brains.filter((b) => b.enabled && b.kind === "cloud")) out.push({ id: `ai-${b.id}`, kind: "ai", name: b.name, detail: b.model });
-    for (const { def } of connectors.active(settings)) if (def.online) out.push({ id: `app-${def.id}`, kind: "app", name: def.name, detail: "" });
-    if (settings.life?.briefingNews) out.push({ id: "news", kind: "feature", name: "news", detail: "" });
-    // "Describe a room" asks the AI for small jobs, which may be a cloud AI (only catalog names go out)
-    if (settings.robot?.ai?.describe !== false) out.push({ id: "room-describe", kind: "feature", name: "room_describe", detail: "" });
-    if (settings.reddit?.enabled !== false && (settings.reddit?.watchers || []).some((w) => w.enabled !== false)) {
-      out.push({ id: "reddit-watchers", kind: "feature", name: "reddit_watchers", detail: "" });
-    }
-  }
-  if (settings.telegram?.enabled) out.push({ id: "telegram", kind: "feature", name: "telegram", detail: "" });
-  if (!priv && settings.updates?.check !== false) out.push({ id: "updates", kind: "feature", name: "updates", detail: "" });
+  for (const b of brains.publicState().brains.filter((b) => b.enabled)) out.push({ id: `ai-${b.id}`, kind: "ai", name: b.name, detail: b.model });
+  for (const { def } of connectors.active(settings)) if (def.online) out.push({ id: `app-${def.id}`, kind: "app", name: def.name, detail: "" });
+  if (settings.life?.briefingNews) out.push({ id: "news", kind: "feature", name: "news", detail: "" });
+  // "Describe a room" asks the AI for small jobs (only catalog names go out)
+  if (settings.robot?.ai?.describe !== false) out.push({ id: "room-describe", kind: "feature", name: "room_describe", detail: "" });
+  if (settings.updates?.check !== false) out.push({ id: "updates", kind: "feature", name: "updates", detail: "" });
   return out;
 }
 

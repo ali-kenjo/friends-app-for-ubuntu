@@ -141,6 +141,13 @@ export class Director {
     return 1000;
   }
 
+  // Cut off while speaking: drops stale speech mood/captions and perks up to listen
+  interrupted() {
+    this.aiWords.reset();
+    this.turn.ai = "";
+    this.a.interrupt();
+  }
+
   // ---------- The AI moving its body (robot_mood, robot_gesture, robot_use_prop, robot_go_to, robot_look_at, choreography) ----------
   toolEvent(ev = {}) {
     let { mood, gesture, useProp, goTo, lookAt, emotion } = ev || {};
@@ -205,11 +212,7 @@ export class Director {
         this.a.springs.impulse("foreheadLight", 2.5);
         this.a.onSound?.("chime");
         return true;
-      case "notification":
-      case "telegram":
-      case "telegram_message":
-      case "reddit":
-      case "reddit_match": {
+      case "notification": {
         if (r.notifications === false) return false;
         this.a.setMood("curious", { source: "smart", strength: 0.8 });
         this.a.lookAt({ target: "tablet", duration: 4.5 });
@@ -372,7 +375,10 @@ export class Director {
   fromAi(r) {
     if (r.mood !== "neutral" && r.confidence >= 0.55) this.a.setMood(r.mood, { source: "caption", strength: r.confidence });
     if (r.gesture) this.gesture(r.gesture, PRIORITY.caption);
-    else if (r.mood === "excited" && r.confidence > 0.85) this.gesture("bounce", PRIORITY.caption);
+    else if ((r.mood === "excited" || r.mood === "inspired") && r.confidence > 0.85) this.gesture("bounce", PRIORITY.caption);
+    else if (r.mood === "proud" && r.confidence > 0.82) this.gesture("thumbs_up", PRIORITY.caption);
+    else if (r.mood === "confused" && r.confidence > 0.78) this.gesture("scratch_head", PRIORITY.caption);
+    else if ((r.mood === "surprised" || r.mood === "startled") && r.confidence > 0.82) this.gesture("double_take", PRIORITY.caption);
     else if (r.mood === "curious" && r.confidence > 0.75) this.gesture("tilt", PRIORITY.caption);
   }
 
@@ -381,6 +387,8 @@ export class Director {
     if (r.reaction !== "neutral" && r.confidence >= 0.55) this.a.setMood(r.reaction, { source: "caption", strength: r.confidence * 0.9 });
     if (r.gesture) this.gesture(r.gesture, PRIORITY.reaction);
     else if (r.reaction === "excited" && r.confidence > 0.85) this.gesture("bounce", PRIORITY.reaction);
+    else if ((r.reaction === "sad" || r.reaction === "worried") && r.confidence > 0.75) this.gesture("lean_in", PRIORITY.reaction);
+    else if (r.question || (r.reaction === "curious" && r.confidence >= 0.65)) this.gesture("tilt", PRIORITY.reaction);
   }
 
   // Gestures from words are rationed: not too often, and no wave twice in a row

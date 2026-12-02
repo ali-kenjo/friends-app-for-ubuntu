@@ -2,7 +2,6 @@
 import { isConnected, googleSignIn, logout, initAuth, resetAuth, getSetup, loadKeptSignIn, getKept } from "./auth.js";
 import { api } from "./api.js";
 import { openSettings, closeSettings } from "./settings.js";
-import { getSettings } from "./store.js";
 import { t } from "./i18n.js";
 import { trapModal } from "./a11y.js";
 
@@ -43,12 +42,10 @@ export function promptConfirmation(summary, details = {}) {
     const cancelBtn = modal.querySelector("#ws-modal-cancel");
     const confirmBtn = modal.querySelector("#ws-modal-confirm");
 
-    const isFile = details.type === "file";
-    const isCloud = details.type === "cloud"; // Auto, Dynamic or Fastest wants to use the cloud AI
-    desc.textContent = isFile ? t("Allow the AI to {action}?", { action: summary }) : summary;
-    cancelBtn.textContent = isFile ? t("Deny") : isCloud ? t("Keep it local") : t("Cancel");
-    confirmBtn.textContent = isFile ? t("Allow") : isCloud ? t("Send to the cloud") : t("Confirm and go ahead");
-    modal.querySelector("#ws-modal-title").textContent = isCloud ? t("Use the cloud AI?") : t("Confirm this action");
+    desc.textContent = summary;
+    cancelBtn.textContent = t("Cancel");
+    confirmBtn.textContent = t("Confirm and go ahead");
+    modal.querySelector("#ws-modal-title").textContent = t("Confirm this action");
     detailsEl.innerHTML = "";
 
     // The details come from the AI, so they're added as text, never as HTML
@@ -63,10 +60,7 @@ export function promptConfirmation(summary, details = {}) {
       detailsEl.append(el);
     };
 
-    if (details.type === "cloud") {
-      row(t("Why:"), details.reason);
-      row(t("Goes to:"), details.name, true);
-    } else if (details.type === "gmail") {
+    if (details.type === "gmail") {
       row(t("To:"), details.to, true);
       row(t("Subject:"), details.subject, true);
       const body = document.createElement("div");
@@ -161,10 +155,6 @@ export function quickSearchNews(topic = "") {
   sendPrompt(topic ? t("What is the latest news regarding {topic}?", { topic }) : t("Summarize the top breaking news stories today."));
 }
 
-export function quickSearchGitHub(query = "trending") {
-  sendPrompt(t("Search GitHub for {query} repositories and summarize the top results.", { query }));
-}
-
 function avatarImage(src, alt) {
   const img = document.createElement("img");
   img.src = src;
@@ -245,7 +235,6 @@ document.addEventListener("friends:auth-changed", (e) => {
 // Why signing in didn't work, in words a person can act on (null: they closed the popup)
 function signInProblem(err) {
   const code = err?.code || "";
-  if (getSettings()?.privacy?.localOnly || code === "friends/private") return t("Private mode is on, so Google sign-in is off. Turn it off in Settings → AI & privacy.");
   if (code === "friends/not-configured") return t("Google sign-in needs a one-time setup with a Firebase project of your own. Open “Set up Google sign-in” below.");
   if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return null;
   if (code === "auth/unauthorized-domain") {
@@ -301,16 +290,12 @@ document.getElementById("test-drive-btn")?.addEventListener("click", () => {
   closeSettings();
   quickSearchDrive();
 });
-document.getElementById("test-github-btn")?.addEventListener("click", () => {
-  closeSettings();
-  quickSearchGitHub("trending");
-});
 document.getElementById("test-news-btn")?.addEventListener("click", () => {
   closeSettings();
   quickSearchNews();
 });
 
-// The "+" menu's lookups (Calendar, Gmail, Drive, News, GitHub)
+// The "+" menu's lookups (Calendar, Gmail, Drive, News)
 document.getElementById("plus-menu")?.addEventListener("click", (e) => {
   const pill = e.target.closest(".ws-pill");
   if (!pill) return;
@@ -319,7 +304,6 @@ document.getElementById("plus-menu")?.addEventListener("click", (e) => {
   else if (app === "gmail") quickCheckGmail();
   else if (app === "drive") quickSearchDrive();
   else if (app === "news") quickSearchNews();
-  else if (app === "github") quickSearchGitHub();
 });
 
 // Voice Hero prompt chips
@@ -339,11 +323,6 @@ const keptRemove = document.getElementById("gsi-kept-remove");
 const keptOrigin = document.getElementById("gsi-kept-origin");
 
 function renderKept(k = getKept()) {
-  if (k.private) {
-    keptStatus.textContent = t("Private mode is on, so Google sign-in is off.");
-    keptStatus.className = "test-feedback";
-    return;
-  }
   keptRemove.hidden = !k.configured;
   if (document.activeElement !== keptId) keptId.value = k.clientId || "";
   keptSecret.placeholder = k.configured ? t("Saved (type to replace)") : "GOCSPX-…";
@@ -395,7 +374,7 @@ function renderSetup() {
   setupRemove.hidden = state !== "ready";
   setupStatus.className = "test-feedback";
   setupStatus.textContent =
-    state === "ready" ? `✓ ${t("Set up. Click “Sign in with Google” above.")}` : state === "private" ? t("Private mode is on, so Google sign-in is off.") : t("Not set up yet.");
+    state === "ready" ? `✓ ${t("Set up. Click “Sign in with Google” above.")}` : t("Not set up yet.");
 }
 
 document.addEventListener("friends:google-setup", renderSetup);

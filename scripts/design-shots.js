@@ -123,12 +123,6 @@ async function main() {
             await shot("10-today", theme, width, lang, pack);
             await closeAll();
 
-            await sidebarOpen(width);
-            await click("#nav-missions");
-            await sleep(450);
-            await shot("10b-missions", theme, width, lang, pack);
-            await closeAll();
-
             await page.evaluate(() => document.getElementById("settings-btn").click());
             await sleep(300);
             await page.evaluate(() => document.querySelector('.modal-nav .tab[data-tab="appearance"]')?.click());
@@ -227,13 +221,6 @@ async function main() {
           await sleep(250);
           await shot(`10-today-${tab}`, theme, width, lang);
         }
-        await closeAll();
-
-        // Missions
-        await sidebarOpen(width);
-        await click("#nav-missions");
-        await sleep(500);
-        await shot("10b-missions", theme, width, lang);
         await closeAll();
 
         // Every Settings pane

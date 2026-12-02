@@ -117,7 +117,7 @@ export async function historyDialog(store) {
   try {
     history = (await store.io.get(`/api/whiteboards/${encodeURIComponent(store.doc.id)}/history`)).history || [];
   } catch {}
-  const who = { ai: t("before the robot drew"), mission: t("before a mission drew"), user: t("saved while you worked") };
+  const who = { ai: t("before the robot drew"), user: t("saved while you worked") };
   list.replaceChildren(
     ...(history.length
       ? history.map((snap) =>

@@ -26,20 +26,17 @@ describe("The page, designed", { skip: !hasChrome && "no Chrome found" }, () => 
   });
 
   describe("first run", () => {
-    test("with no AI set up, the start screen guides you, finds the local AI, and one click is enough", async () => {
+    test("with no AI set up, the start screen guides you to connect a cloud AI, and Not now dismisses it", async () => {
       await h.removeBrains();
       await h.setLook({ onboarding: false });
       await page.waitForFunction(() => !document.getElementById("onboarding").hidden);
       assert.strictEqual(await page.$eval("#home-hero", (el) => el.hidden), false, "the companion is there before anything is set up");
-      await page.waitForFunction(() => /Found Fake Ollama/.test(document.getElementById("onb-local-status").textContent));
-      assert.match(await text("#onb-local-actions"), /Use llama3\.2/);
+      assert.strictEqual(await page.$eval("#onb-cloud", (el) => el.offsetParent !== null), true, "cloud AI key form is shown");
       assert.match(await text("#status-text"), /No AI set up yet/);
-      await page.click("#onb-local-actions .btn-primary");
-      await page.waitForFunction(() => document.getElementById("onboarding").hidden, { timeout: 20000 });
+      await page.click("#onb-skip");
+      await page.waitForFunction(() => document.getElementById("onboarding").hidden, { timeout: 10000 });
       assert.strictEqual(await page.evaluate(() => document.activeElement.id), "composer-input", "the cursor is in the message box");
-      assert.match(await text("#status-text"), /this computer/);
-      const saved = await h.api("GET", "/api/settings");
-      assert.strictEqual(saved.onboarding.done, true);
+      await page.waitForFunction(() => fetch("/api/settings").then((r) => r.json()).then((s) => s.onboarding.done === true), { timeout: 8000 });
     });
 
     test("a message sent with no AI says what to do, and offers the way", async () => {
@@ -152,19 +149,14 @@ describe("The page, designed", { skip: !hasChrome && "no Chrome found" }, () => 
     });
 
     test("a folded setting in a section that isn't showing: the search opens the section and the fold", async () => {
-      // (the fine routing rules only show for the modes that use them)
-      await page.evaluate(() => fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routing: { mode: "auto" } }) }));
-      await page.reload({ waitUntil: "networkidle2" });
       await page.evaluate(() => document.getElementById("settings-btn").click());
       await page.focus("#settings-search");
-      await page.keyboard.type("patience");
+      await page.keyboard.type("live voice service");
       await page.waitForSelector(".settings-result");
       await press("Enter");
-      await page.waitForFunction(() => document.querySelector("#routing-advanced[open]"));
-      assert.strictEqual(await page.$eval("#subtab-answers", (el) => el.getAttribute("aria-selected")), "true", "Answers is the section showing now");
-      assert.ok(await page.$eval("#subpane-answers", (el) => el.offsetParent !== null));
+      await page.waitForFunction(() => document.querySelector("#live-voice-service[open]"));
+      assert.ok(await page.$eval("#live-voice-service", (el) => el.offsetParent !== null));
       await page.evaluate(() => document.getElementById("settings-close").click());
-      await page.evaluate(() => fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routing: { mode: "fixed" } }) }));
     });
 
     test("appearance theme packs, roundness, message styles and soft sounds apply right away, save, and are found by search", async () => {
@@ -280,7 +272,7 @@ describe("The page, designed", { skip: !hasChrome && "no Chrome found" }, () => 
           });
           assert.ok(over.page <= 0 && over.pane <= 1, `${what} at ${width}px: ${JSON.stringify(over)}`);
         };
-        for (const section of ["ais", "answers", "privacy", "device"]) {
+        for (const section of ["ais", "answers", "privacy"]) {
           await page.evaluate((n) => document.querySelector(`.subtab[data-subtab="${n}"]`).click(), section);
           await fits(`AI & privacy, ${section}`);
         }
@@ -310,7 +302,7 @@ describe("The page, designed", { skip: !hasChrome && "no Chrome found" }, () => 
   describe("small details", () => {
     test("the status line says who will answer", async () => {
       await h.setLook({});
-      assert.match(await text("#status-text"), /this computer/);
+      assert.match(await text("#status-text"), /cloud/i);
     });
 
     test("an error shows what happened and how to go on", async () => {

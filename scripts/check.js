@@ -44,13 +44,6 @@ walk(root, (file) => {
   }
 });
 
-// The local voice server (Python), when Python is around
-try {
-  execFileSync("python3", ["-c", "import ast,sys; ast.parse(open(sys.argv[1]).read())", path.join(root, "voice", "server.py")], { stdio: "pipe" });
-} catch (err) {
-  if (err.code !== "ENOENT") problems.push("voice/server.py: doesn't parse as Python");
-}
-
 const html = fs.readFileSync(path.join(root, "src", "index.html"), "utf8");
 for (const id of new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]))) {
   if ((html.match(new RegExp(`\\bid="${id}"`, "g")) || []).length > 1) problems.push(`src/index.html: the id "${id}" is used twice`);

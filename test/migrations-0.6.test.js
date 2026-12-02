@@ -36,17 +36,11 @@ test("Migration 0.6: settings normalize cleanly populates 0.7 defaults without l
   assert.equal(normalized.whiteboard.enabled, true);
   assert.equal(normalized.whiteboard.writingStyle, "marker");
 
-  assert(normalized.reddit, "Reddit settings must exist");
-  assert.equal(normalized.reddit.enabled, false);
-  assert.deepEqual(normalized.reddit.watchers, []);
-
   assert(normalized.notifications, "Notifications settings must exist");
   assert.equal(normalized.notifications.enabled, true);
   assert(normalized.notifications.matrix, "Notification matrix must exist");
-
-  assert(normalized.missions, "Missions settings must exist");
-  assert.equal(normalized.missions.enabled, false);
-  assert.equal(normalized.missions.workspace, "~/friends-workspace");
+  assert.equal(normalized.reddit, undefined, "Removed Reddit settings are stripped");
+  assert.equal(normalized.missions, undefined, "Removed Missions settings are stripped");
 });
 
 test("Backup & Migration 0.6 audit: all new 0.7 paths included, all secrets excluded", () => {

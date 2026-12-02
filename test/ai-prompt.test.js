@@ -18,7 +18,6 @@ const base = () => {
   const s = JSON.parse(JSON.stringify(settings.get()));
   s.memory = { enabled: true, items: [{ id: "1", text: "Likes strong tea" }] };
   s.aiNotes.enabled = true;
-  s.permissions.folders = [];
   return s;
 };
 
@@ -52,13 +51,12 @@ describe("Memories and notes for a cloud AI", () => {
 
   test("the tools that read or write them aren't offered to it either", () => {
     const s = base();
-    s.localNotes.enabled = true;
     s.companion.recall = true;
     const names = (opts) => tools.declarations(s, opts).map((t) => t.name);
     const all = names({});
-    for (const n of ["save_note", "search_notes", "recall_conversations"]) assert.ok(all.includes(n), `${n} is offered normally`);
+    for (const n of ["save_note", "recall_conversations"]) assert.ok(all.includes(n), `${n} is offered normally`);
     const some = names({ withhold: true });
-    for (const n of ["save_note", "delete_note", "search_notes", "read_note", "list_notes", "recall_conversations"]) assert.ok(!some.includes(n), `${n} is kept back`);
+    for (const n of ["save_note", "delete_note", "recall_conversations"]) assert.ok(!some.includes(n), `${n} is kept back`);
     assert.ok(some.includes("add_task") || some.length > 0, "the rest is still there");
   });
 

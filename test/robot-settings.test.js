@@ -47,7 +47,7 @@ describe("Robot settings are kept, checked and repaired", () => {
         smartMoods: true, quality: "high", voicePlace: { x: 0.2, y: -0.1, scale: 1.4 },
         aiAllowed: { mood: false, gesture: true, prop: false, move: true, look: true }, interactive: false, nameTag: true,
         sound: { enabled: true, volume: 80, pitch: 1.2, blips: false, servos: true, emotes: true, ambience: false, recordMix: true },
-        reactions: { mission: false, reminder: true, notifications: false, taskDone: true, habitStreak: false, timeOfDay: true, userReturn: false },
+        reactions: { reminder: true, taskDone: true, habitStreak: false, timeOfDay: true, userReturn: false },
         filming: { delay: 10, cameraFriendly: false, largeCaptions: true, largerFace: true },
         // 1.1: Settings → Robot → Graphics, Editor and Privacy
         graphics: { ...require("../src/js/robot/graphics.mjs").GRAPHICS_DEFAULTS, renderScale: 75, fps: "60", lights: "2", shadows: "very_soft", overlay: true, batterySaver: false },

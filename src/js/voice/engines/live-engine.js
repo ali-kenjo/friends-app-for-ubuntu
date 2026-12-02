@@ -112,6 +112,7 @@ export class LiveEngine {
 
   interrupt() {
     this.voice?.silence();
+    robot.director.interrupted();
     status.set("listening");
   }
 
@@ -180,6 +181,7 @@ export class LiveEngine {
         spoken.add(this.aiLine); // what it got to say is still what the mic may hear
         this.aiLine = "";
         this.echoTurn = false;
+        robot.director.interrupted();
       },
       onTurnComplete: () => {
         spoken.add(this.aiLine);

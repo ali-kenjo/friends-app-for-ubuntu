@@ -201,8 +201,8 @@ async function withFallback(key, model, attempt) {
     }
   }
   if (!tried || lastError?.status === 429 || lastError?.overloaded) {
-    // quota / retryAfterMs: a mission waits for the models to come back instead of failing (missions/cloud.js)
-    throw Object.assign(new GeminiError(`Every Gemini model your key can use is busy or out of free quota right now${backIn(key, candidates)}. Try again in a little while, add a local AI in Settings → AI & privacy, or turn on billing for your key in Google AI Studio for higher limits.`), { quota: true, retryAfterMs: backInMs(key, candidates) });
+    // quota / retryAfterMs: callers can wait for the models to come back instead of failing
+    throw Object.assign(new GeminiError(`Every Gemini model your key can use is busy or out of free quota right now${backIn(key, candidates)}. Try again in a little while, add another AI in Settings → AI & privacy, or turn on billing for your key in Google AI Studio for higher limits.`), { quota: true, retryAfterMs: backInMs(key, candidates) });
   }
   throw lastError || new GeminiError("Gemini's rate limit or quota was reached. Wait a moment and try again.");
 }

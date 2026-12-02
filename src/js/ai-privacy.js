@@ -1,31 +1,19 @@
 // ---------- Settings → AI & privacy → Privacy ----------
-// What could leave this computer right now, what Friends keeps and clearing it, and the note when Private mode has no local AI.
-// The switches (Private mode, what is hidden from cloud AIs, deleting old chats) are plain settings (data-setting).
+// What could leave this computer right now, what Friends keeps locally and clearing it.
+// The switches (what is hidden from cloud AIs, deleting old chats) are plain settings (data-setting).
 import { api } from "./api.js";
-import { getSettings, onSettings, reloadSettings, flushSettings } from "./store.js";
+import { reloadSettings, flushSettings } from "./store.js";
 import { t, tp } from "./i18n.js";
 import { h } from "./h.js";
 import { confirmDialog } from "./dialogs.js";
 import { announce } from "./a11y.js";
 
 const $ = (id) => document.getElementById(id);
-let brains = [];
-
-// ----- Private mode with no local AI -----
-function renderPrivateNote() {
-  const on = getSettings()?.privacy?.localOnly === true;
-  const note = $("private-mode-note");
-  const noLocal = !brains.some((b) => b.kind === "local");
-  note.hidden = !(on && noLocal);
-  note.textContent = on && noLocal ? t("Private mode is on, but there's no local AI yet. Add one under Your AIs, or chat won't work.") : "";
-}
 
 // ----- What could leave this computer -----
 const FEATURES = {
   news: t("Headlines in your daily briefing"),
-  telegram: t("Your Telegram bot (messages go through Telegram)"),
   updates: t("The daily check for a newer Friends (it sends nothing about you)"),
-  reddit_watchers: t("Reddit watchers (checks configured subreddits periodically)"),
   room_describe: t("Describe a room (your words and the catalog's names, to your AI for small jobs)"),
 };
 
@@ -38,8 +26,9 @@ function renderLeaving(summary) {
       return h("li", { text });
     })
   );
-  const priv = getSettings()?.privacy?.localOnly === true;
-  $("leaving-note").textContent = priv ? t("Private mode is on: nothing is sent to the internet.") : items.some((x) => x.kind === "ai") ? t("A cloud AI sees your message when it answers. Hide the private parts below.") : t("No cloud AI is on: your messages stay here.");
+  $("leaving-note").textContent = items.some((x) => x.kind === "ai")
+    ? t("A cloud AI sees your message when it answers. Hide the private parts below.")
+    : t("No cloud AI is connected yet. Your chats and memories are stored locally on this computer.");
   if (!items.length) list.append(h("li", { class: "none", text: t("Nothing.") }));
 }
 
@@ -54,7 +43,7 @@ function renderCounts(s) {
 
 async function refresh() {
   try {
-    await flushSettings(); // what the helper says follows what was just switched
+    await flushSettings();
     const s = await api.privacy.get();
     renderLeaving(s);
     renderCounts(s);
@@ -85,7 +74,6 @@ document.querySelector(".clear-row")?.addEventListener("click", async (e) => {
     feedback.className = "test-feedback ok";
     feedback.textContent = ask.done;
     announce(ask.done);
-    // The page's lists follow: the chats in the sidebar, the memories in Settings
     if (what === "chats") document.dispatchEvent(new CustomEvent("friends:chats-changed"));
     if (what === "memories") reloadSettings();
   } catch (err) {
@@ -96,15 +84,7 @@ document.querySelector(".clear-row")?.addEventListener("click", async (e) => {
   }
 });
 
-document.addEventListener("friends:brains-changed", (e) => {
-  brains = e.detail.brains;
-  renderPrivateNote();
-  refresh();
-});
-onSettings(() => {
-  renderPrivateNote();
-});
+document.addEventListener("friends:brains-changed", () => refresh());
 document.addEventListener("friends:settings", (e) => e.detail.open && e.detail.tab === "ai-control" && refresh());
 document.addEventListener("friends:subtab", (e) => e.detail.name === "privacy" && refresh());
-// Switching Private mode or a hidden kind changes what the card says
 document.addEventListener("input", (e) => e.target.closest?.('[data-setting^="privacy."]') && setTimeout(refresh, 450));

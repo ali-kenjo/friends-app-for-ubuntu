@@ -82,12 +82,9 @@ describe("Gemini Live moves the robot without pausing", () => {
     gemini = fakeGemini();
     await once(gemini, "listening");
     process.env.FRIENDS_LIVE_UPSTREAM = `ws://127.0.0.1:${gemini.address().port}`;
-    const s = settings.get();
-    // A tool that waits for your OK: creating a file
-    settings.set({
-      ...s,
-      permissions: { ...s.permissions, folders: [allowed], files: { ...s.permissions.files, create: true }, askBeforeActing: true },
-    });
+    const whiteboard = require("../server/whiteboard");
+    const board = whiteboard.current();
+    whiteboard.apply(board.id, [{ op: "add", item: { id: "u-lock", type: "sticky", x: 100, y: 100, width: 160, height: 120, text: "Keep", author: "user" } }], { actor: "user" });
     server = require("../server/server").start(0, "127.0.0.1");
     if (!server.listening) await once(server, "listening");
     port = server.address().port;
@@ -152,7 +149,7 @@ describe("Gemini Live moves the robot without pausing", () => {
 
   test("going on air mid-session resumes Live as a co-host, without the private tools", async () => {
     const { page, conn, setup } = await connect({ robot: false });
-    assert.ok(names(setup).includes("create_file"));
+    assert.ok(names(setup).includes("add_task"));
     assert.doesNotMatch(setup.systemInstruction.parts[0].text, /# On camera/);
     conn.send({ setupComplete: {} });
     await page.next("ready");
@@ -162,7 +159,7 @@ describe("Gemini Live moves the robot without pausing", () => {
     const resumed = await next;
     const { setup: again } = await resumed.next((m) => m.setup);
     assert.match(again.systemInstruction.parts[0].text, /# On camera/);
-    assert.ok(!names(again).includes("create_file"), "files stay private on camera");
+    assert.ok(!names(again).includes("add_task"), "personal tools stay private on camera");
     assert.strictEqual(again.sessionResumption.handle, "h2");
     assert.strictEqual(again.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName);
     page.ws.close();
@@ -180,8 +177,8 @@ describe("Gemini Live moves the robot without pausing", () => {
     conn.send({ setupComplete: {} });
     await page.next("ready");
 
-    // A file tool that needs your OK...
-    conn.send({ toolCall: { functionCalls: [{ id: "slow-1", name: "create_file", args: { path: path.join(allowed, "a.txt"), content: "x" } }] } });
+    // A tool that needs your OK: clearing a whiteboard with user items
+    conn.send({ toolCall: { functionCalls: [{ id: "slow-1", name: "whiteboard_clear", args: {} }] } });
     const confirm = await page.next("confirm");
     // ...and, while it waits, a robot move and more of its voice
     conn.send({ toolCall: { functionCalls: [{ id: "robot-1", name: "robot_gesture", args: { gesture: "wave" } }] } });
@@ -192,10 +189,10 @@ describe("Gemini Live moves the robot without pausing", () => {
     const voice = Buffer.from([5, 0, 6, 0]);
     conn.send({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: voice.toString("base64") } }] } } });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepStrictEqual(page.audio.at(-1), voice, "its voice keeps coming while the file waits");
-    assert.ok(!conn.messages.some((m) => m.toolResponse?.functionResponses?.some((r) => r.id === "slow-1")), "the file still waits");
+    assert.deepStrictEqual(page.audio.at(-1), voice, "its voice keeps coming while the confirmation waits");
+    assert.ok(!conn.messages.some((m) => m.toolResponse?.functionResponses?.some((r) => r.id === "slow-1")), "the confirmation still waits");
 
-    // You allow the file; that answer comes after
+    // You allow the clear; that answer comes after
     page.send({ type: "confirm", id: confirm.id, allow: true });
     const slow = await conn.next((m) => m.toolResponse?.functionResponses?.some((r) => r.id === "slow-1"));
     assert.strictEqual(slow.toolResponse.functionResponses[0].response.ok, true);

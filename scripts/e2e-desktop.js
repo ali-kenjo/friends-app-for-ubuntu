@@ -63,20 +63,17 @@ async function main() {
       document.getElementById("settings-btn")?.click();
       document.querySelector('.modal-nav .tab[data-tab="ai-control"]')?.click();
     });
-    await page.waitForSelector("#local-card", { visible: true, timeout: 10000 });
-    await page.waitForFunction(() => !/Looking for/.test(document.getElementById("local-card-status").textContent), { timeout: 10000 });
+    await page.waitForSelector("#ai-status-card", { visible: true, timeout: 10000 });
     const info = await page.evaluate(async () => ({
       title: document.title,
-      status: document.getElementById("local-card-status").textContent,
-      privateMode: Boolean(document.getElementById("private-mode-toggle")),
+      addAi: Boolean(document.getElementById("brain-add")),
       health: (await (await fetch("/api/health")).json()).status,
     }));
     console.log(`• window: "${info.title}", ${page.url()}`);
-    console.log(`• local AI card: ${info.status}`);
-    if (info.title !== "Friends" || !info.privateMode || info.health !== "ok") throw new Error(`The page isn't what it should be: ${JSON.stringify(info)}`);
+    if (info.title !== "Friends" || !info.addAi || info.health !== "ok") throw new Error(`The page isn't what it should be: ${JSON.stringify(info)}`);
     if (problems.length) throw new Error(`Page errors: ${problems.join("; ")}`);
     await browser.disconnect();
-    console.log(`✓ The desktop app${appImage ? " (the AppImage)" : ""} starts and shows the local-AI settings.`);
+    console.log(`✓ The desktop app${appImage ? " (the AppImage)" : ""} starts and shows the AI settings.`);
   } catch (err) {
     console.error(`✗ ${err.message}`);
     exit = 1;

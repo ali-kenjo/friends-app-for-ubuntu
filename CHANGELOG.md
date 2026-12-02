@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+A calmer voice mode, a livelier robot, and a smaller app: Friends is now a cloud-AI companion that keeps your data on your computer.
+
+### Voice mode
+- **Only the buttons you need.** The toolbar has four: type instead of talking, the microphone, **Voice options** and end. Everything else (character, role, voice service, conversation style, ON AIR, Drafts, the whiteboard, activities, recording, filming, full screen, the look, the scene and "Hide everything") is in the Voice options menu. Esc closes an open menu before it ends the call; the arrow keys, Home and End move along the toolbar.
+- The quick room toolbar is hidden until you switch it on (Voice options → Room toolbar).
+- Tapping the empty room while the robot speaks cuts it off, like tapping the robot.
+
+### The robot
+- It moves its arms and tilts its head while it talks, and gives a small "aha" lift when it starts answering after thinking.
+- When you cut it off, it stops at once, perks up and tilts its head to listen.
+- More reactions to what is said: a thumbs up when it's proud, scratching its head when it's confused, a double take when it's surprised, leaning in when you sound sad or worried, a head tilt at your questions. A plain "thanks", "danke", "شكرا" or "يسلمو" now warms it up.
+
+### Removed
+- **Missions**, with their sandbox, templates, repeating missions and system watches.
+- **Telegram** and **Reddit**.
+- **AI on this computer**: Ollama and other local model servers, Private mode, the specialists, the graphics-card planning, local voice (Whisper and Piper) and `npm run voice:setup`. AIs set up as local ones are dropped on first start; your cloud AIs stay.
+- **Coding and local work**: the AI's file tools, the MCP client, the GitHub connector and the Markdown notes vault. Your chats, settings, memories, notes and backups are still kept on this computer.
+- The `.deb` no longer depends on bubblewrap or recommends Python.
+
 ## [1.1.1] - 2026-11-30
 
 A security, privacy, and backend reliability release.

@@ -207,20 +207,6 @@ async function sendGmail(token, { to, subject, body }) {
   return { id: res.id, to, subject, status: "sent" };
 }
 
-// ----- GitHub -----
-async function searchGitHub(query = "stars:>1000", sort = "stars") {
-  const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&sort=${sort}&order=desc&per_page=6`;
-  const data = await fetchJson(url);
-  return (data.items || []).map((repo) => ({
-    name: repo.full_name,
-    description: repo.description || "",
-    stars: repo.stargazers_count,
-    language: repo.language || "",
-    url: repo.html_url,
-    updatedAt: repo.updated_at,
-  }));
-}
-
 async function updateCalendarEvent(token, { eventId, summary, description, start, end, location }) {
   if (!token) throw new Error("Google account is not connected. Sign in with Google to change your calendar.");
   const body = {};
@@ -401,5 +387,4 @@ module.exports = {
   createCalendarEvent,
   searchGmail,
   sendGmail,
-  searchGitHub,
 };

@@ -1,68 +1,40 @@
+// Tools: file/coding/mission/reddit tools are absent; local storage tools (notes, tasks, memory) stay active.
 const { test, describe, after } = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-describe("File tools follow Settings → AI & privacy", () => {
+describe("Tools surface (no local work or coding tools; local storage stays)", () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "friends-tools-test-"));
   process.env.FRIENDS_DATA_DIR = path.join(tempDir, "data");
-  const allowed = path.join(tempDir, "allowed");
-  const outside = path.join(tempDir, "outside");
-  fs.mkdirSync(allowed);
-  fs.mkdirSync(outside);
-  fs.writeFileSync(path.join(allowed, "hello.txt"), "hi there");
-  fs.writeFileSync(path.join(outside, "secret.txt"), "nope");
 
   const tools = require("../server/tools");
   const settings = require("../server/settings");
 
-  const withPermissions = (permissions) => {
-    const s = settings.get();
-    return { ...s, permissions: { ...s.permissions, folders: [allowed], ...permissions } };
-  };
-  const ctx = (s, answer = true) => {
-    const asked = [];
-    return { asked, settings: s, confirm: async (summary) => (asked.push(summary), answer) };
-  };
-
   after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
-  test("no file tools are offered without an allowed folder", () => {
+  test("coding, file-system, mission, GitHub, Reddit, and vault tools are not offered", () => {
     const names = tools.declarations(settings.get()).map((t) => t.name);
-    assert.ok(!names.includes("read_file"));
+    for (const removed of ["read_file", "create_file", "edit_file", "delete_item", "list_folder", "search_files", "start_mission", "search_github", "github_my_repos", "reddit_search", "read_note", "search_notes", "write_note"]) {
+      assert.ok(!names.includes(removed), `${removed} should not be offered`);
+    }
   });
 
-  test("only permitted file tools are offered", () => {
-    const names = tools.declarations(withPermissions({})).map((t) => t.name);
-    assert.ok(names.includes("read_file") && names.includes("list_folder"));
-    assert.ok(!names.includes("delete_item") && !names.includes("edit_file"));
+  test("local storage tools (Today tasks, AI notes, recall) stay offered and work", async () => {
+    const s = settings.get();
+    const names = tools.declarations(s).map((t) => t.name);
+    for (const kept of ["add_task", "save_note", "recall_conversations"]) {
+      assert.ok(names.includes(kept), `${kept} should stay available`);
+    }
+    const added = await tools.run("add_task", { title: "Buy milk" }, { settings: s });
+    assert.strictEqual(added.ok, true);
+    const saved = await tools.run("save_note", { title: "Tea", content: "Earl Grey" }, { settings: s });
+    assert.strictEqual(saved.ok, true);
   });
 
-  test("reads inside an allowed folder after you allow it", async () => {
-    const c = ctx(withPermissions({}));
-    const result = await tools.run("read_file", { path: path.join(allowed, "hello.txt") }, c);
-    assert.strictEqual(result.ok, true);
-    assert.match(JSON.stringify(result), /hi there/);
-    assert.strictEqual(c.asked.length, 1);
-  });
-
-  test("files outside the allowed folders are refused", async () => {
-    const result = await tools.run("read_file", { path: path.join(outside, "secret.txt") }, ctx(withPermissions({})));
+  test("calling a removed file tool returns an error", async () => {
+    const result = await tools.run("read_file", { path: "/etc/hosts" }, { settings: settings.get() });
     assert.ok(result.error);
-    assert.doesNotMatch(JSON.stringify(result), /nope/);
-  });
-
-  test("a denied action doesn't run", async () => {
-    const s = withPermissions({ files: { create: true, read: true, edit: false, delete: false } });
-    const result = await tools.run("create_file", { path: path.join(allowed, "new.txt"), content: "x" }, ctx(s, false));
-    assert.match(result.error, /declined/);
-    assert.ok(!fs.existsSync(path.join(allowed, "new.txt")));
-  });
-
-  test("actions without permission are refused even if the AI asks", async () => {
-    const result = await tools.run("delete_item", { path: path.join(allowed, "hello.txt") }, ctx(withPermissions({})));
-    assert.match(result.error, /permission/);
-    assert.ok(fs.existsSync(path.join(allowed, "hello.txt")));
   });
 });

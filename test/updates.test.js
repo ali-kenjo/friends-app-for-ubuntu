@@ -151,16 +151,6 @@ describe("The check", () => {
     assert.match((await call("POST", "/api/updates/check")).body.error, /answer Friends understands/);
   });
 
-  test("Private mode never asks the internet", async () => {
-    settings.set({ ...settings.get(), privacy: { localOnly: true } });
-    behave.release = release("99.0.0");
-    const made = await call("POST", "/api/updates/check");
-    assert.strictEqual(made.status, 400);
-    assert.match(made.body.error, /Private mode is on/);
-    assert.strictEqual(hits.length, 0);
-    assert.strictEqual((await call("GET", "/api/updates")).body.private, true);
-  });
-
   test("switched off, only the button asks; the automatic check stays quiet", async () => {
     settings.set({ ...settings.get(), updates: { check: false } });
     behave.release = release("99.0.0");

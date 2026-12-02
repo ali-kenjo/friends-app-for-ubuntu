@@ -490,6 +490,7 @@ describe("The Room Editor", { skip: !CHROME && "no Chrome found" }, () => {
     await page.evaluate(() => localStorage.setItem("friends.voiceTheme", "robot"));
     await page.goto(`${base}/?robot-debug&voice=1`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.friendsRobot?.engine?.active?.name === "voice" && window.friendsRobot.engine.behaving(), { timeout: 60000 });
+    await click("#voice-dock-toggle");
     await page.waitForSelector("#voice-dock:not([hidden]) .voice-dock-btn");
     // Something placed while you talk: it turns to look at it
     const placed = await page.evaluate(() => import("/js/room/editor/ops.mjs").then((ops) => {

@@ -156,7 +156,7 @@ describe("The Robot page", { skip: !hasChrome && "no Chrome found" }, () => {
     assert.match(await page.$eval("#roles-root .rw-role.current", (b) => b.textContent), /Teacher/);
     await page.evaluate(() => [...document.querySelectorAll("#roles-root .btn")].find((b) => /Make a role/.test(b.textContent)).click());
     await until(() => visible("#roles-root .roles-editor"), "a role of your own can be made");
-    assert.strictEqual((await settings()).roles.custom.length, 1);
+    await until(async () => (await settings()).roles.custom.length === 1, "the custom role is saved");
     await page.evaluate(() => document.getElementById("settings-close").click());
     await page.evaluate(() => document.getElementById("nav-whiteboard").click());
     await until(() => visible("#wb-workspace .wb-stage"), "back on the Robot page");

@@ -214,16 +214,17 @@
    ========================================================================== */
 
 .voice-controls {
-  gap: var(--space-3h);
-  padding: var(--space-2h) var(--space-3h);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-pill);
-  background: rgba(24, 25, 28, 0.55);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  transition: opacity 0.6s ease, transform 0.6s ease, visibility 0.35s;
-  animation: voice-rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) 0.15s backwards;
+  background: rgba(18, 19, 22, 0.62);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: opacity 0.55s ease, transform 0.55s ease, visibility 0.35s;
+  animation: voice-rise 0.65s cubic-bezier(0.2, 0.9, 0.25, 1) 0.12s backwards;
 }
 
 .voice-top {
@@ -240,15 +241,33 @@
 }
 
 .voice-ctrl {
-  width: 56px;
-  height: 56px;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  width: 48px;
+  height: 48px;
   background: rgba(255, 255, 255, 0.08);
   transition: background var(--dur-base), transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow var(--dur-base);
 }
 
-.voice-ctrl:hover {
-  background: rgba(255, 255, 255, 0.17);
-  transform: translateY(-2px) scale(1.05);
+.voice-ctrl-mic {
+  min-inline-size: 58px;
+  min-block-size: 58px;
+  width: 58px;
+  height: 58px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.voice-ctrl[aria-expanded="true"],
+.voice-ctrl[aria-pressed="true"]:not(#voice-mute) {
+  background: color-mix(in srgb, var(--accent) 32%, rgba(255, 255, 255, 0.08));
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .voice-ctrl:hover {
+    background: rgba(255, 255, 255, 0.18);
+    transform: translateY(-2px) scale(1.04);
+  }
 }
 
 .voice-ctrl:active {
@@ -396,7 +415,7 @@
   position: absolute;
   z-index: var(--z-raised);
   left: 50%;
-  bottom: 112px;
+  bottom: 124px;
   transform: translate(-50%, 8px);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);
@@ -435,32 +454,44 @@
 .voice-mode.calm .voice-theme-bar,
 .voice-mode.calm .voice-speed-pill,
 .voice-mode.calm .voice-top-btn,
-.voice-mode.calm .voice-hide-btn {
+.voice-mode.calm .voice-hide-btn,
+.voice-mode.calm .voice-dock {
   opacity: 0;
+  pointer-events: none;
 }
 
 .voice-mode.calm .voice-status {
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 .voice-mode.calm .voice-controls {
   opacity: 0;
   transform: translateY(14px);
+  pointer-events: none;
 }
 
 @media (max-width: 560px) {
   .voice-controls {
     gap: var(--space-2);
-    padding: var(--space-2) var(--space-2h);
+    padding: var(--space-1h) var(--space-2h);
   }
 
   .voice-ctrl {
-    width: 48px;
-    height: 48px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .voice-ctrl-mic {
+    min-inline-size: 54px;
+    min-block-size: 54px;
+    width: 54px;
+    height: 54px;
   }
 
   .voice-hint {
-    bottom: 100px;
+    bottom: 108px;
   }
 }
 

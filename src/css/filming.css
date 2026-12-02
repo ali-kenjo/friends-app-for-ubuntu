@@ -2,6 +2,8 @@
 /* Nothing but the picture: every control hides, and the mouse after 2 s */
 .voice-mode.filming .voice-top,
 .voice-mode.filming .voice-controls,
+.voice-mode.filming .voice-more-pop,
+.voice-mode.filming .voice-dock,
 .voice-mode.filming .voice-type-bar,
 .voice-mode.filming .voice-hide-btn,
 .voice-mode.filming .voice-drawer,

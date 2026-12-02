@@ -24,16 +24,16 @@ describe("Sentences made by the helper", () => {
 
   test("English until something says otherwise; placeholders are filled", () => {
     assert.strictEqual(sayModule.language(), "en");
-    assert.strictEqual(sayModule.say("Reminder: {text}", { text: "call" }), "Reminder: call");
+    assert.strictEqual(sayModule.say("Answers come from {name} (cloud)", { name: "Gemini" }), "Answers come from Gemini (cloud)");
   });
 
   test("the language picked in Settings is the language of the sentence", () => {
     pick("de");
-    assert.strictEqual(sayModule.say("Reminder: {text}", { text: "Bank" }), "Erinnerung: Bank");
+    assert.strictEqual(sayModule.say("Answers come from {name} (cloud)", { name: "Gemini" }), "Antworten kommen von Gemini (Cloud)");
     pick("ar");
-    assert.strictEqual(sayModule.say("Reminder: {text}", { text: "Bank" }), "تذكير: Bank");
+    assert.strictEqual(sayModule.say("Answers come from {name} (cloud)", { name: "Gemini" }), "تأتي الإجابات من Gemini (سحابي)");
     pick("en");
-    assert.strictEqual(sayModule.say("Reminder: {text}", { text: "Bank" }), "Reminder: Bank");
+    assert.strictEqual(sayModule.say("Answers come from {name} (cloud)", { name: "Gemini" }), "Answers come from Gemini (cloud)");
   });
 
   test("a sentence nobody translated comes out as written", () => {
@@ -43,11 +43,11 @@ describe("Sentences made by the helper", () => {
 
   test("plurals follow the language: German one/other, Arabic six forms", () => {
     pick("de");
-    assert.strictEqual(sayModule.sayN("Stopped {n} mission.", "Stopped {n} missions.", 1), "1 Mission gestoppt.");
-    assert.strictEqual(sayModule.sayN("Stopped {n} mission.", "Stopped {n} missions.", 3), "3 Missionen gestoppt.");
+    assert.strictEqual(sayModule.sayN("{n} message", "{n} messages", 1), "1 Nachricht");
+    assert.strictEqual(sayModule.sayN("{n} message", "{n} messages", 3), "3 Nachrichten");
     pick("ar");
-    assert.match(sayModule.sayN("Stopped {n} mission.", "Stopped {n} missions.", 2), /مهمّتين/);
-    assert.match(sayModule.sayN("Stopped {n} mission.", "Stopped {n} missions.", 11), /11 مهمّة/);
+    assert.match(sayModule.sayN("{n} message", "{n} messages", 2), /رسالتان/);
+    assert.match(sayModule.sayN("{n} message", "{n} messages", 11), /11 رسالة/);
   });
 
   test("on auto the browser decides, and it is remembered for the next start", () => {

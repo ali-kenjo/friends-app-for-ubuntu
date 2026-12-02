@@ -60,7 +60,7 @@ class RoomContextRegistry extends EventEmitter {
     const block = roomAI.roomBlock(room, {
       state: ctx?.state || {},
       ai: settings.robot?.ai,
-      privateMode: settings.privacy?.localOnly === true,
+      privateMode: false,
       filming: ctx?.filming === true,
       personalInFilming: settings.robot?.privacy?.personalInFilming === true,
       maxChars,

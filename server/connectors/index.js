@@ -2,7 +2,7 @@
 // that says what it needs (nothing, a token, an address), which tools it gives
 // the AI, how to test it, and what it adds to the daily briefing. Google
 // (Gmail, Calendar, Drive, YouTube, Tasks) is separate: it uses the Google
-// sign-in (workspace.js). Any other app can be added through MCP (mcp.js).
+// sign-in (workspace.js).
 //
 // Settings that aren't secret are kept in <data folder>/connectors.json;
 // tokens go to the system keyring (keys.js), never into backups.
@@ -16,11 +16,9 @@ const CONNECTORS = [
   require("./web"),
   require("./wikipedia"),
   require("./currency"),
-  require("./github"),
   require("./notion"),
   require("./todoist"),
   require("./homeassistant"),
-  require("./reddit"),
 ];
 const byId = new Map(CONNECTORS.map((c) => [c.id, c]));
 const file = path.join(dataDir, "connectors.json");
@@ -81,13 +79,7 @@ function ready(def, cfg = config(def.id)) {
   return (def.fields || []).every((f) => !f.required || Boolean(cfg[f.key]));
 }
 
-// Is it off because of Private mode? (Apps on your own network still work there.)
-function blockedByPrivate(def, settings, cfg) {
-  if (settings.privacy?.localOnly !== true || !def.online) return false;
-  return !(def.localNetwork && def.localNetwork(cfg));
-}
-
-function publicInfo(def, settings) {
+function publicInfo(def) {
   const cfg = config(def.id);
   return {
     id: def.id,
@@ -99,19 +91,18 @@ function publicInfo(def, settings) {
     fields: (def.fields || []).map(({ key, label, placeholder, secret, required, help, type, options }) => ({ key, label, placeholder, secret: Boolean(secret), required: Boolean(required), help, type, options })),
     config: cfg,
     ready: ready(def, cfg),
-    privateOff: settings ? blockedByPrivate(def, settings, config(def.id, { secrets: true })) : false,
     tools: def.tools.map((t) => t.decl.name),
   };
 }
 
-const list = (settings) => CONNECTORS.map((def) => publicInfo(def, settings));
+const list = () => CONNECTORS.map((def) => publicInfo(def));
 
-// The ones the AI may use now: switched on, set up, and allowed in this mode
+// The ones the AI may use now: switched on and set up
 function active(settings, { hidden = false } = {}) {
   const out = [];
   for (const def of CONNECTORS) {
     const cfg = config(def.id, { secrets: true });
-    if (!cfg.enabled || !ready(def, cfg) || blockedByPrivate(def, settings, cfg)) continue;
+    if (!cfg.enabled || !ready(def, cfg)) continue;
     if (hidden && def.private) continue; // your own accounts stay off camera
     out.push({ def, cfg });
   }
@@ -146,7 +137,6 @@ async function run(name, args, ctx) {
   const { def, tool } = found;
   const cfg = config(def.id, { secrets: true });
   if (!cfg.enabled || !ready(def, cfg)) throw new Error(`${def.name} isn't set up. The user can connect it in Settings → Connected Apps.`);
-  if (blockedByPrivate(def, ctx.settings, cfg)) throw new Error(`Private mode is on, so ${def.name} is off.`);
   if (tool.confirm) {
     const summary = tool.confirm(args, cfg);
     if (summary && !(await ctx.confirm(summary, { type: "app", app: def.name, args }))) {
@@ -177,8 +167,6 @@ async function test(id) {
   const def = byId.get(id);
   if (!def) throw new Error("There's no such app.");
   const cfg = config(id, { secrets: true });
-  const currentSettings = require("../settings").get();
-  if (blockedByPrivate(def, currentSettings, cfg)) throw new Error(`Private mode is on, so ${def.name} is off.`);
   if (!ready(def, cfg)) throw new Error("Fill in what it needs first.");
   return { ok: true, message: await def.test(cfg) };
 }

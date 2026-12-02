@@ -7,7 +7,7 @@
 //   hour and is gone when the app closes.
 // Scopes: Gmail, Calendar, Drive, Docs, Sheets, Slides, YouTube, Tasks.
 // Firebase is loaded from Google only when sign-in is set up and needed, never at
-// page load: the app starts offline, and in Private mode nothing contacts Google.
+// page load: the app starts offline.
 const FIREBASE = "https://www.gstatic.com/firebasejs/10.13.0";
 let firebase = null; // { initializeApp, getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut }
 

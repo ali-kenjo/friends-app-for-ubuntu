@@ -55,26 +55,18 @@ describe("AI whiteboard tools", () => {
     }
     assert.strictEqual(wb({ ...base(), whiteboard: { ...base().whiteboard, enabled: false } }, {}).length, 0);
     assert.strictEqual(wb({ ...base(), whiteboard: { ...base().whiteboard, aiDrawing: false } }, {}).length, 0);
-    // Where it may be used: voice, text chat, missions
+    // Where it may be used: voice and text chat
     const off = (key) => ({ ...base(), whiteboard: { ...base().whiteboard, [key]: false } });
     assert.strictEqual(wb(off("voiceAllowed"), { voice: true }).length, 0);
     assert.strictEqual(wb(off("voiceAllowed"), { voice: false }).length, 29);
     assert.strictEqual(wb(off("chatAllowed"), { voice: false }).length, 0);
     assert.strictEqual(wb(off("chatAllowed"), { voice: true }).length, 29);
-    assert.strictEqual(wb(off("missionAllowed"), { source: "mission" }).length, 0);
     // "User only": it may look and point, nothing else
     const userOnly = wb({ ...base(), whiteboard: { ...base().whiteboard, collaborationMode: "user_only" } }, {});
     assert.deepStrictEqual(new Set(userOnly.map((t) => t.name)), new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot", "whiteboard_point_at", "whiteboard_set_view", "whiteboard_show"]));
     // A cloud AI that must not see their things can't read the board
     const withheld = new Set(wb(base(), { withhold: true }).map((t) => t.name));
     assert.ok(!withheld.has("whiteboard_read_board") && !withheld.has("whiteboard_read_source") && !withheld.has("whiteboard_snapshot") && withheld.has("whiteboard_write_text"));
-  });
-
-  it("gives small local models a compact set", () => {
-    const s = { ...base(), aiControl: { localTools: "essential" } };
-    const local = tools.forLocal(tools.declarations(s), s).filter((t) => t.name.startsWith("whiteboard_"));
-    assert.deepStrictEqual(new Set(local.map((t) => t.name)), new Set(["whiteboard_write_text", "whiteboard_draw_shape", "whiteboard_add_sticky", "whiteboard_point_at", "whiteboard_read_board", "whiteboard_clear", "whiteboard_template", "whiteboard_update_item"]));
-    for (const t of local) assert.ok(JSON.stringify(t).length < 900, `${t.name} is compact`);
   });
 
   it("refuses a tool it was not allowed to be offered, even if the AI calls it anyway", async () => {
@@ -194,21 +186,6 @@ describe("AI whiteboard tools", () => {
       const r = await tools.run("whiteboard_delete_item", { itemIds: [mine] }, nobody);
       assert.match(r.error, /said no/);
       assert.ok(items().some((i) => i.id === mine));
-    });
-
-    it("a mission never changes what you made, even with its plan approved and nobody to ask", async () => {
-      const mine = await userBox();
-      const mission = () => context({ source: "mission", confirm: async () => true, settings: { ...base(), whiteboard: { ...base().whiteboard, askBeforeDrawOverUser: false } } });
-      for (const [tool, args] of [["whiteboard_update_item", { itemId: mine, text: "Overwritten" }], ["whiteboard_move_item", { itemId: mine, dx: 50 }], ["whiteboard_delete_item", { itemIds: [mine] }]]) {
-        const r = await tools.run(tool, args, mission());
-        assert.ok(r.error, `${tool} is refused`);
-      }
-      const still = items().find((i) => i.id === mine);
-      assert.ok(still, "still there");
-      assert.strictEqual(still.text, "Mine");
-      assert.strictEqual(still.x, 100);
-      const own = (await tools.run("whiteboard_write_text", { text: "The mission's own note" }, mission())).itemId;
-      assert.ok((await tools.run("whiteboard_update_item", { itemId: own, text: "Its own, so it can" }, mission())).ok, "what the mission made, it may change");
     });
 
     it("can't change what you locked, whoever you are asked", async () => {

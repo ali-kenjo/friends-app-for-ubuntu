@@ -317,7 +317,7 @@ function parseZip(buf) {
 /** Build a complete redacted Studio Bundle object (settings, studio state, custom GLBs). */
 function exportStudioBundle({ includeGlbs = true } = {}) {
   const current = settings.get();
-  // Never export raw secrets!
+  // Never export raw secrets! (telegram/reddit: settings files from before 1.2 may still carry them)
   const cleanSettings = JSON.parse(JSON.stringify(current));
   if (cleanSettings.telegram) cleanSettings.telegram.botToken = "";
   if (cleanSettings.reddit) cleanSettings.reddit.clientSecret = "";

@@ -121,6 +121,7 @@ export class ClassicEngine {
 
   // You cut the AI off: you're already talking, so listen again almost at once
   interrupt() {
+    robot.director.interrupted();
     this.listen();
     this.listener.closeEar(120);
   }

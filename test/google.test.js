@@ -103,12 +103,4 @@ describe("Staying signed in to Google", () => {
     assert.strictEqual(again.status().connected, false);
     refreshAnswer = null;
   });
-
-  test("Private mode: no Google", async () => {
-    const settings = require("../server/settings");
-    settings.set({ ...settings.get(), privacy: { localOnly: true } });
-    assert.deepStrictEqual(await (await fetch(`${base}/api/google/status`)).json(), { private: true });
-    assert.match(await (await fetch(`${base}/api/google/signin`)).text(), /Private mode/);
-    settings.set({ ...settings.get(), privacy: { localOnly: false } });
-  });
 });

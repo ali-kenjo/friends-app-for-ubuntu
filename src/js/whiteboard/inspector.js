@@ -18,7 +18,7 @@ const nearest = (list, n) => list.reduce((a, b) => (Math.abs(b - n) < Math.abs(a
 
 const TYPE_NAMES = { stroke: "Drawing", shape: "Shape", text: "Text", sticky: "Sticky note", checklist: "Checklist", table: "Table", image: "Picture", diagram: "Diagram", frame: "Frame" };
 export const typeName = (it) => (it.type === "shape" && it.shapeType === "connector" ? t("Arrow") : isLine(it) ? t("Line") : t(TYPE_NAMES[it.type] || it.type));
-const authorName = (a) => (a === "ai" ? t("the robot") : a === "mission" ? t("a mission") : t("you"));
+const authorName = (a) => (a === "ai" ? t("the robot") : t("you"));
 
 // How thick: a few lines to pick from
 function widthPicker(value, onPick, label) {
@@ -228,7 +228,7 @@ export function aboutGroups(view, ui) {
   } else {
     rows.push(["Selected", t("{n} things", { n: items.length })]);
     const mine = items.filter((i) => i.author === "user").length;
-    rows.push(["Made by", `${mine} ${t("by you")}, ${items.length - mine} ${t("by the robot or a mission")}`]);
+    rows.push(["Made by", `${mine} ${t("by you")}, ${items.length - mine} ${t("by the robot")}`]);
   }
   return [
     section("", h("dl", { class: "wb-about" }, rows.flatMap(([k, v]) => [h("dt", {}, t(k)), h("dd", { dir: "auto" }, v)]))),

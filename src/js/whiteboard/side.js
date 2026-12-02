@@ -161,7 +161,7 @@ export function outlinePanel(ui) {
         ...rows.map((it) => h("button", { type: "button", class: `rw-outline-item${ui.view?.selection.has(it.id) ? " current" : ""}`, onclick: () => ui.reveal(it.id) },
           h("span", { class: "rw-row-icon", html: wbIcon(icon, 16) }),
           h("span", { class: "rw-outline-label", dir: "auto" }, labelOf(it)),
-          it.author !== "user" ? h("span", { class: "rw-badge", title: it.author === "mission" ? t("a mission") : t("the robot") }, it.author === "mission" ? "M" : "AI") : null))));
+          it.author !== "user" ? h("span", { class: "rw-badge", title: t("the robot") }, "AI") : null))));
     }
     body.replaceChildren(...(out.length ? out : [h("p", { class: "wb-empty" }, board.page?.items?.length ? t("Nothing matches.") : t("Nothing on this page yet."))]));
   }

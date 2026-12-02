@@ -16,8 +16,8 @@ async function make({ googleAccessToken = null } = {}) {
   const current = settings.get();
   const brain = brains.forTask();
   if (!brain) throw new Error("NO_BRAIN");
-  const withhold = brain.kind === "cloud" && current.privacy?.shareMemoryWithCloud === false;
-  if (!googleAccessToken && !current.privacy.localOnly) googleAccessToken = await require("./google").token().catch(() => null);
+  const withhold = current.privacy?.shareMemoryWithCloud === false;
+  if (!googleAccessToken) googleAccessToken = await require("./google").token().catch(() => null);
   const data = await tools.briefing({ settings: current, googleAccessToken });
   if (withhold) delete data.followUps;
   const character = characters.active(current);

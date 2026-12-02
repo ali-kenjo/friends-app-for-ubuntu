@@ -17,12 +17,38 @@ import * as M from "./dock-model.mjs";
 import "./dock-settings.js";
 
 const voiceMode = document.getElementById("voice-mode");
+const dockToggle = document.getElementById("voice-dock-toggle");
+const DOCK_STORAGE_KEY = "friends.voiceDockShown";
 let el = null;
 let menu = null;
 let menuFor = null;
 let pill = null;
 let shown = false;
+let dockEnabled = (() => {
+  try {
+    return localStorage.getItem(DOCK_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+})();
 let layout = M.sanitizeDock(null);
+
+function syncDockToggle() {
+  if (el) el.hidden = !(shown && dockEnabled);
+  if (!dockToggle) return;
+  dockToggle.setAttribute("aria-pressed", String(dockEnabled));
+  dockToggle.classList.toggle("active", dockEnabled);
+}
+
+dockToggle?.addEventListener("click", () => {
+  dockEnabled = !dockEnabled;
+  try {
+    localStorage.setItem(DOCK_STORAGE_KEY, dockEnabled ? "1" : "0");
+  } catch {}
+  if (!dockEnabled) closeMenu();
+  syncDockToggle();
+  if (dockEnabled && shown) render();
+});
 
 const label = (m) => t(m.label);
 const keyName = (code) => (code ? code.replace(/^Key|^Digit/, "") : "");
@@ -180,7 +206,6 @@ function setCleanStage(on, { save: keep = true } = {}) {
 // ---------- Menus ----------
 function menuItems(id) {
   const r = room();
-  const s = getSettings();
   const say = (k, v) => t(k, v);
   if (id === "emotion_picker") return M.DOCK_MOODS.map(([mood, words]) => ({ text: t(words), pick: () => (robot.director.toolEvent({ mood }), announce(t(words))) }));
   if (!r) return [];
@@ -188,7 +213,7 @@ function menuItems(id) {
     return M.spotItems(r).map((x) => ({ text: x.custom ? x.name : t(x.name), pick: () => command(x.kind === "home" ? { kind: "home" } : { kind: "spot", id: x.id }, t("Going to {name}", { name: x.custom ? x.name : t(x.name) })) }));
   }
   if (id === "quick_prop") {
-    return M.propItems(r, { filming: Boolean(robot.engine?.look?.filming), privateMode: s?.privacy?.localOnly === true }).map((x) => {
+    return M.propItems(r, { filming: Boolean(robot.engine?.look?.filming) }).map((x) => {
       const name = x.custom ? x.name : t(x.name);
       return { text: name, pick: () => command({ kind: "asset", id: x.id, action: x.action, actor: "ai" }, t("Going to the {name}", { name })) };
     });
@@ -420,11 +445,11 @@ document.addEventListener("friends:robot-room", () => {
 document.addEventListener("friends:language-ready", render);
 
 export const voiceDock = {
-  // Shown while voice mode is open (the robot's actions only with the Robot look)
+  // Shown while voice mode is open (the room toolbar stays tucked away until toggled on in Voice options)
   setVisible(on) {
     if (!el) build();
     shown = on;
-    el.hidden = !on;
+    syncDockToggle();
     syncTransparent();
     if (!on) {
       closeMenu();
@@ -436,6 +461,11 @@ export const voiceDock = {
   },
   get shown() {
     return shown;
+  },
+  setEnabled(on) {
+    dockEnabled = Boolean(on);
+    syncDockToggle();
+    if (dockEnabled && shown) render();
   },
   run,
 };

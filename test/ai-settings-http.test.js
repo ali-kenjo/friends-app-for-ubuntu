@@ -35,14 +35,14 @@ describe("AI & privacy in the helper", () => {
   });
 
   test("a patch changes only what it names, so a stale copy of the rest can't undo what the helper changed meanwhile", async () => {
-    settings.set({ ...settings.get(), specialists: { ...settings.get().specialists, roles: [{ id: "coding", model: "coder:latest" }] } });
+    settings.set({ ...settings.get(), theme: { ...settings.get().theme, accent: "#123456" } });
     // the page loaded the settings before that change and now saves one switch
-    const patched = await call("PATCH", "/api/settings", { privacy: { localOnly: true } });
+    const patched = await call("PATCH", "/api/settings", { privacy: { shareMemoryWithCloud: false } });
     assert.strictEqual(patched.status, 200);
-    assert.strictEqual(patched.body.privacy.localOnly, true);
-    assert.strictEqual(patched.body.specialists.roles[0].model, "coder:latest", "the specialists are as the helper has them");
-    assert.strictEqual(settings.get().privacy.localOnly, true);
-    await call("PATCH", "/api/settings", { privacy: { localOnly: false } });
+    assert.strictEqual(patched.body.privacy.shareMemoryWithCloud, false);
+    assert.strictEqual(patched.body.theme.accent, "#123456", "other settings are kept as the helper has them");
+    assert.strictEqual(settings.get().privacy.shareMemoryWithCloud, false);
+    await call("PATCH", "/api/settings", { privacy: { shareMemoryWithCloud: true } });
     assert.strictEqual(settings.get().privacy.redact.keys, true, "its neighbours in the same part are kept too");
   });
 
@@ -50,20 +50,16 @@ describe("AI & privacy in the helper", () => {
     const r = await call("PATCH", "/api/settings", {
       aiControl: { maxTokens: -5, timeoutSeconds: 99999, retries: 50 },
       routing: { fallback: "bogus", taskBrain: -3 },
-      device: { profile: "turbo", gpu: "maybe", saveBattery: false },
       privacy: { keepChatsDays: 9999999, redact: { emails: "yes", phones: true, nonsense: true } },
-      missions: { maxConcurrent: 0 },
       invented: { x: 1 },
     });
     const s = r.body;
     assert.deepStrictEqual([s.aiControl.maxTokens, s.aiControl.timeoutSeconds, s.aiControl.retries], [0, 3600, 5]);
     assert.deepStrictEqual([s.routing.fallback, s.routing.taskBrain], ["off", 0]);
-    assert.deepStrictEqual([s.device.profile, s.device.gpu, s.device.saveBattery], ["auto", "auto", false]);
     assert.strictEqual(s.privacy.keepChatsDays, 3650);
     assert.deepStrictEqual(s.privacy.redact, { keys: true, cards: true, emails: false, phones: true });
-    assert.strictEqual(s.missions.maxConcurrent, 0, "0 means: by what this computer can take");
     assert.strictEqual(s.invented, undefined);
-    await call("PATCH", "/api/settings", { device: { saveBattery: true }, privacy: { redact: { phones: false } } });
+    await call("PATCH", "/api/settings", { privacy: { redact: { phones: false } } });
   });
 
   test("a patch can't reach into the prototype", async () => {
@@ -71,31 +67,9 @@ describe("AI & privacy in the helper", () => {
     assert.strictEqual({}.polluted, undefined);
   });
 
-  test("the computer: what it is, what a local AI may ask of it, and suggestions that fit", async () => {
-    const r = await call("GET", "/api/hardware");
-    assert.strictEqual(r.status, 200);
-    const h = r.body;
-    assert.strictEqual(h.gpus[0].name, "Fake RTX");
-    assert.strictEqual(h.fit.engine, "cuda");
-    assert.strictEqual(h.fit.budgetMb, 8192 - 448);
-    assert.strictEqual(h.fit.tier, "large", "7.5 GB of an 8 GB card");
-    assert.strictEqual(h.effective.mode, "auto");
-    assert.strictEqual(h.effective.contextSize, 8192);
-    assert.ok(h.suggestions.general.model && h.suggestions.coding.model && h.suggestions.embeddings.model);
-    assert.strictEqual(h.suggestions.general.fits, true);
-    assert.strictEqual(h.os.platform, process.platform);
-    // a profile changes what a local AI is told to ask
-    await call("PATCH", "/api/settings", { device: { profile: "light" } });
-    const light = (await call("GET", "/api/hardware")).body;
-    assert.deepStrictEqual([light.effective.contextSize, light.effective.keepAliveMinutes, light.effective.missionsAtOnce], [4096, 5, 1]);
-    await call("PATCH", "/api/settings", { device: { profile: "performance" } });
-    assert.strictEqual((await call("GET", "/api/hardware")).body.effective.keepAliveMinutes, 60);
-    await call("PATCH", "/api/settings", { device: { profile: "auto" } });
-  });
-
-  test("the services to pick from, and what a pasted key is", async () => {
+  test("the cloud services to pick from, and what a pasted key is", async () => {
     const list = (await call("GET", "/api/services")).body;
-    assert.ok(list.cloud.length >= 20 && list.local.length >= 8);
+    assert.ok(list.cloud.length >= 20);
     assert.ok(list.cloud.some((s) => s.id === "gemini" && s.native));
     const r = await call("POST", "/api/services/recognise", { input: "gsk_abcdefghijklmnopqrstuvwx" });
     assert.deepStrictEqual(r.body.matches, ["groq"]);
@@ -125,10 +99,6 @@ describe("AI & privacy in the helper", () => {
     assert.ok(r.leaving.some((x) => x.kind === "ai" && x.name === "Groq" || x.name === "Big one"), "the cloud AIs that are on");
     assert.ok(r.leaving.some((x) => x.id === "updates"), "the update check");
     assert.deepStrictEqual(r.redacting.sort(), ["cards", "keys"]);
-    await call("PATCH", "/api/settings", { privacy: { localOnly: true } });
-    const priv = (await call("GET", "/api/privacy")).body;
-    assert.deepStrictEqual(priv.leaving, [], "Private mode: nothing goes out");
-    await call("PATCH", "/api/settings", { privacy: { localOnly: false } });
   });
 
   test("old chats are deleted after the number of days you chose, and only those", async () => {

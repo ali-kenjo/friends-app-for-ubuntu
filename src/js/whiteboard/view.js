@@ -2117,7 +2117,7 @@ export class BoardView {
       btn.tabIndex = -1;
       btn.className = "wb-a11y-item";
       const kind = t(it.type === "shape" && it.shapeType === "connector" ? "Arrow" : it.type[0].toUpperCase() + it.type.slice(1));
-      btn.textContent = `${it.author === "user" ? "" : `${it.author === "mission" ? t("mission") : t("robot")}: `}${kind}${itemLabel(it) ? `: ${itemLabel(it)}` : ""}`;
+      btn.textContent = `${it.author === "user" ? "" : `${t("robot")}: `}${kind}${itemLabel(it) ? `: ${itemLabel(it)}` : ""}`;
       btn.addEventListener("focus", () => this.setSelection([it.id]));
       btn.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") this.editText(it, "text");

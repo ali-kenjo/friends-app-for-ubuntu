@@ -4,7 +4,6 @@
 import { draftCard } from "./drafts.js";
 import { t } from "./i18n.js";
 import { characterName } from "./characters.js";
-import { api } from "./api.js";
 import { getActiveDoc, setActiveDoc, clearActiveDoc } from "./voice/session.js";
 
 const drawer = document.getElementById("voice-drawer");
@@ -13,11 +12,10 @@ const transcriptPane = document.getElementById("voice-transcript");
 const docPane = document.getElementById("voice-doc");
 const draftsButton = document.getElementById("voice-drafts-btn");
 const badge = document.getElementById("voice-drafts-badge");
+const moreDot = document.getElementById("voice-more-dot");
 
 const docStatus = document.getElementById("voice-doc-status");
 const docClearBtn = document.getElementById("voice-doc-clear-btn");
-const docVaultSelect = document.getElementById("voice-doc-vault-select");
-const docAttachVaultBtn = document.getElementById("voice-doc-attach-vault-btn");
 const docCustomTitle = document.getElementById("voice-doc-custom-title");
 const docCustomText = document.getElementById("voice-doc-custom-text");
 const docAttachCustomBtn = document.getElementById("voice-doc-attach-custom-btn");
@@ -45,27 +43,6 @@ function renderDocStatus() {
   }
 }
 
-async function loadVaultNotes() {
-  if (!docVaultSelect) return;
-  try {
-    const res = await api.notesVault.list();
-    const notes = res?.notes || [];
-    docVaultSelect.innerHTML = "";
-    const defaultOpt = document.createElement("option");
-    defaultOpt.value = "";
-    defaultOpt.textContent = notes.length ? t("Select a vault note…") : t("No notes found in vault");
-    docVaultSelect.appendChild(defaultOpt);
-    for (const n of notes) {
-      const opt = document.createElement("option");
-      opt.value = n.path;
-      opt.textContent = `${n.title || n.path}${n.tags?.length ? ` (${n.tags.join(" ")})` : ""}`;
-      docVaultSelect.appendChild(opt);
-    }
-  } catch (err) {
-    docVaultSelect.replaceChildren(Object.assign(document.createElement("option"), { value: "", textContent: `(${err.message})` }));
-  }
-}
-
 function placeholder(pane, text) {
   const p = document.createElement("p");
   p.className = "voice-drawer-empty";
@@ -76,6 +53,7 @@ function placeholder(pane, text) {
 function updateBadge() {
   badge.hidden = !unseen;
   badge.textContent = unseen;
+  if (moreDot) moreDot.hidden = !unseen;
 }
 
 function showTab(next) {
@@ -88,7 +66,6 @@ function showTab(next) {
     unseen = 0;
     updateBadge();
   } else if (tab === "doc") {
-    loadVaultNotes();
     renderDocStatus();
   } else {
     transcriptPane.scrollTop = transcriptPane.scrollHeight;
@@ -165,18 +142,6 @@ drawer.querySelector(".voice-drawer-tabs").addEventListener("click", (e) => {
 });
 document.getElementById("voice-drawer-close").addEventListener("click", () => toggleDrawer(false));
 draftsButton.addEventListener("click", () => toggleDrawer());
-
-docAttachVaultBtn?.addEventListener("click", async () => {
-  const path = docVaultSelect?.value;
-  if (!path) return;
-  try {
-    const res = await api.notesVault.read(path);
-    setActiveDoc({ name: path, content: res.content });
-    renderDocStatus();
-  } catch (err) {
-    if (docStatus) docStatus.textContent = err.message;
-  }
-});
 
 docAttachCustomBtn?.addEventListener("click", () => {
   const content = docCustomText?.value?.trim();

@@ -50,14 +50,21 @@ async function launch({ pointer = "fine", webgl = false } = {}) {
   const fake = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const c of req) chunks.push(c);
-    if (req.url === "/api/tags") return res.end(JSON.stringify({ models: [{ name: "llama3.2:latest" }, { name: "phi4-mini:latest" }] }));
-    if (req.url === "/api/chat") {
+    if (req.url === "/v1/models") {
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify({ data: [{ id: "llama3.2:latest" }, { id: "phi4-mini:latest" }] }));
+    }
+    if (req.url === "/v1/chat/completions") {
       const body = JSON.parse(Buffer.concat(chunks));
-      if (!body.stream) return res.end(JSON.stringify({ message: { content: '["Tell me more","Show another example","Thanks!"]' }, done: true }));
-      if (behave.status) return res.writeHead(behave.status).end(JSON.stringify({ error: "broken" }));
-      res.writeHead(200, { "Content-Type": "application/x-ndjson" });
-      res.write(JSON.stringify({ message: { role: "assistant", content: behave.text }, done: false }) + "\n");
-      return res.end(JSON.stringify({ done: true }) + "\n");
+      if (behave.status) return res.writeHead(behave.status, { "Content-Type": "application/json" }).end(JSON.stringify({ error: { message: "broken" } }));
+      if (!body.stream) {
+        res.setHeader("Content-Type", "application/json");
+        return res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: '["Tell me more","Show another example","Thanks!"]' }, finish_reason: "stop" }] }));
+      }
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: behave.text }, finish_reason: null }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}\n\n`);
+      return res.end("data: [DONE]\n\n");
     }
     res.writeHead(404).end("{}");
   });
@@ -69,8 +76,7 @@ async function launch({ pointer = "fine", webgl = false } = {}) {
   process.env.LOG_LEVEL = "error";
   delete process.env.GEMINI_API_KEY;
   await new Promise((r) => fake.listen(0, "127.0.0.1", r));
-  const fakeUrl = `http://127.0.0.1:${fake.address().port}`;
-  process.env.FRIENDS_LOCAL_SERVERS = JSON.stringify([{ label: "Fake Ollama", url: fakeUrl, protocol: "ollama" }]);
+  const fakeUrl = `http://127.0.0.1:${fake.address().port}/v1`;
 
   // Many chats for the sidebar, spread over a few days
   const chatsDir = path.join(tempDir, "chats");
@@ -107,7 +113,7 @@ async function launch({ pointer = "fine", webgl = false } = {}) {
     for (const b of (await api("GET", "/api/brains")).brains || []) await api("DELETE", `/api/brains/${b.id}`);
   };
   const addLocalBrain = async () => {
-    if (!((await api("GET", "/api/brains")).brains || []).length) await api("POST", "/api/brains", { provider: "local", protocol: "ollama", name: "llama3.2", baseUrl: fakeUrl, model: "llama3.2:latest", contextSize: 8192 });
+    if (!((await api("GET", "/api/brains")).brains || []).length) await api("POST", "/api/brains", { provider: "openai", service: "custom", name: "llama3.2", baseUrl: fakeUrl, key: "test-key", model: "llama3.2:latest" });
   };
   let forced = null;
   const stopForcingLanguage = async () => {

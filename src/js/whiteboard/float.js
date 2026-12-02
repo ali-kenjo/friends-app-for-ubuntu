@@ -170,7 +170,11 @@ export class FloatingWindow {
 
   changed() {
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => this.onGeometry?.(this.geometry), 250);
+    this.savePending = true; // a change of its own that isn't saved yet: the settings mustn't move it back meanwhile
+    this.saveTimer = setTimeout(() => {
+      this.savePending = false;
+      this.onGeometry?.(this.geometry);
+    }, 250);
   }
 
   // The fractions for a place in px

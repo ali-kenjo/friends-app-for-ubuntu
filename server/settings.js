@@ -9,11 +9,7 @@ const graphics = require("../src/js/robot/graphics.mjs");
 const editorPrefs = require("../src/js/room/editor/prefs.mjs");
 const dockModel = require("../src/js/voice/dock-model.mjs");
 const geometry = require("../src/js/whiteboard/geometry.mjs");
-const specialistRoles = require("./specialist-roles");
 const keys = require("./keys");
-const TELEGRAM_TOKEN_KEY = "telegram-bot-token";
-const REDDIT_SECRET_KEY = "reddit-client-secret";
-const REDDIT_REFRESH_TOKEN_KEY = "reddit-refresh-token";
 
 const file = path.join(dataDir, "settings.json");
 
@@ -23,8 +19,8 @@ const DEFAULTS = {
   // The interface language: "auto" follows the browser (see src/js/i18n.js)
   ui: { language: "auto", design: 2 }, // design: 1 before the redesign (only used to carry the old default accent over)
   // The first-run guide (src/js/onboarding.js): done once the person has finished or skipped it;
-  // missions once they have seen the card that says Missions exist; sounds once offered
-  onboarding: { done: false, missions: false, sounds: true },
+  // sounds once offered
+  onboarding: { done: false, sounds: true },
   font: { family: "default", size: 16 },
   // How conversations look: "minimal", "bubbles", "cards", "notebook" or "postcards",
   // "comfortable", "cozy" or "compact" spacing, and follow-up chips under the last reply
@@ -52,37 +48,21 @@ const DEFAULTS = {
     notifications: true,
     celebrations: true,
   },
-  // What the AI may do with files on this computer (see files.js)
-  permissions: {
-    folders: [],
-    files: { create: false, read: true, edit: false, delete: false },
-    dirs: { create: false, read: true, edit: false, delete: false },
-    askBeforeActing: true,
-    useTrash: true,
-  },
   // Copies of your data folder in <data folder>/backups (see backup.js)
   backup: { auto: true, keep: 10 },
   // Asking GitHub Releases once a day whether a newer Friends exists (see updates.js); it never installs anything
   updates: { check: true },
-  // Private mode: only a local AI answers, and nothing is sent to Google, GitHub
-  // or news sites (no Gemini, Live, Google sign-in, GitHub search or news)
+  // Privacy settings for cloud AI requests and local chat retention
   privacy: {
-    localOnly: false,
-    // Words that are swapped for a placeholder in what goes to a cloud AI (see redact.js); a local AI sees everything
+    // Words that are swapped for a placeholder in what goes to a cloud AI (see redact.js)
     redact: { keys: true, cards: true, emails: false, phones: false },
     shareMemoryWithCloud: true, // your memories, notes and what it remembers of past chats go to a cloud AI too
     keepChatsDays: 0, // chats not touched for this many days are deleted (0 = keep them)
   },
-  // Which AI answers (see router.js): "fixed" is the one brain you pick in the model menu
+  // Which cloud AI answers (see router.js)
   routing: {
-    mode: "fixed", // fixed | auto | dynamic | fastest | local | cloud
-    askBeforeCloud: "chat", // in auto, dynamic and fastest: "always" | "chat" (once per chat) | "never"
-    fallback: "off", // when the AI you chose fails: "off" (say so) | "same-kind" (try your next local one, or next cloud one)
-    taskBrain: 0, // the AI for small jobs (follow-ups, summaries, moods): 0 = chosen by the mode, or an AI's id
-    // Auto and Dynamic: what sends a message to the cloud AI (everything else stays local)
-    auto: { longChats: true, hardQuestions: true, attachments: true, voiceLocal: true },
-    // Dynamic: also reacts to how the local AI is doing
-    dynamic: { escalate: true, slowSeconds: 45 },
+    fallback: "off", // when the AI you chose fails: "off" (say so) | "same-kind" (try your next cloud AI)
+    taskBrain: 0, // the AI for small jobs (follow-ups, summaries, moods): 0 = default AI, or an AI's id
   },
   // "Your memories": written by you, always given to the AI when enabled
   memory: { enabled: true, items: [] },
@@ -113,59 +93,7 @@ const DEFAULTS = {
     notify: true, // reminders as notifications on this computer
     speak: true, // in voice mode, the character says a reminder out loud
     briefing: { auto: false, time: "08:00" }, // a briefing waiting as a chat every morning
-    briefingNews: true, // headlines in the briefing (not in Private mode)
-  },
-  // Local Markdown Notes Vault (local-notes.js)
-  localNotes: {
-    enabled: true,
-    folder: "",
-  },
-  // Telegram Bot companion (telegram.js)
-  telegram: {
-    enabled: false,
-    botToken: "", // only ever typed in: it goes to the system keyring and is never kept here (see storeTelegramToken)
-    hasToken: false, // (made up when the settings are read: whether a token is in the keyring)
-    allowedUserIds: [],
-    pairedUsers: [], // [{ id, username, firstName, role: "admin"|"chat"|"notify_only", pairedAt }]
-    allowedChatIds: [], // [{ id, title, type, mode: "mention_only"|"command_only"|"all" }]
-    proxy: "",
-    botApiUrl: "",
-    format: "markdown", // "markdown" | "html" | "plain"
-    verbosity: "normal", // "compact" | "normal" | "detailed"
-    streaming: true,
-    typingIndicator: true,
-    reactions: true,
-    disableLinkPreviews: true,
-    notifyReminders: true,
-    notifyFocus: true,
-    groupMode: "mention_only", // "mention_only" | "command_only" | "all"
-    voiceTranscription: true,
-    voiceReply: false,
-    pairedNotice071Seen: false,
-  },
-  // Missions: goals carried out in the background (server/missions/)
-  missions: {
-    enabled: false,
-    workspace: "~/friends-workspace", // where each mission gets a folder of its own to work in
-    // The manager is Gemini: a stronger model plans and checks, a faster one does routine steps. "" = choose by itself.
-    manager: { planModel: "", fastModel: "" },
-    limits: { maxMinutes: 60, maxSteps: 25, maxCloudCalls: 60 }, // what a plan starts with; shown on the plan
-    caps: { maxMinutes: 480, maxSteps: 100, maxCloudCalls: 400 }, // what no plan may go beyond
-    notify: { desktop: true, telegram: true },
-    maxConcurrent: 0, // 0 = by what this computer can take (hardware.js)
-    commandTimeoutSeconds: 120,
-  },
-  // This computer (server/hardware.js works out what it is; these are for overriding what follows from it)
-  device: {
-    profile: "auto", // "auto" | "light" | "balanced" | "performance": how much a local AI may ask of this computer
-    gpu: "auto", // "auto" | "off": "off" keeps local models off the graphics card (they run on the processor)
-    saveBattery: true, // on battery, repeating missions wait and models are kept loaded briefly
-  },
-  // The specialist models (server/specialists.js): what you changed from the built-in roles
-  specialists: {
-    baseUrl: "", // the Ollama server ("" = the one of your local AI)
-    roles: [],
-    suggestedSeen: false, // the "pick models for your graphics card" card was dealt with
+    briefingNews: true, // headlines in the briefing
   },
   // The desktop app (Electron)
   desktop: {
@@ -203,7 +131,6 @@ const DEFAULTS = {
     searchGrounding: true,
     confirmTools: true,
     contextWindow: 20,
-    localTools: "essential", // "essential" | "all": how many tools a local AI gets (see tools.forLocal)
     replyLanguage: "auto", // "auto" (the language you write in) or a language code (REPLY_LANGUAGES): the AI answers in it
     maxTokens: 0, // the longest a reply may be, for every AI that has no limit of its own (0 = the AI's own)
     timeoutSeconds: 0, // how long to wait for an AI to start answering, or to go quiet while answering (0 = as long as it takes)
@@ -249,9 +176,7 @@ const DEFAULTS = {
       recordMix: false, // mix robot sounds into video recordings only when chosen
     },
     reactions: {
-      mission: true,
       reminder: true,
-      notifications: true, // incoming Telegram or Reddit notifications (looks at tablet/phone prop)
       taskDone: true,
       habitStreak: true,
       timeOfDay: true,
@@ -288,7 +213,6 @@ const DEFAULTS = {
     askBeforeDrawOverUser: true,
     showInFilming: true,
     showInRecordings: true,
-    missionAllowed: true,
     voiceAllowed: true,
     chatAllowed: true,
     sound: true,
@@ -327,19 +251,11 @@ const DEFAULTS = {
   notifications: {
     enabled: true,
     matrix: {
-      reminder: { desktop: true, inapp: true, telegram: true, reddit: true },
-      focus_complete: { desktop: true, inapp: true, telegram: true, reddit: true },
-      mission_plan: { desktop: true, inapp: true, telegram: true, reddit: true },
-      mission_question: { desktop: true, inapp: true, telegram: true, reddit: true },
-      mission_approval: { desktop: true, inapp: true, telegram: true, reddit: true },
-      mission_progress: { desktop: false, inapp: true, telegram: true, reddit: false },
-      mission_done: { desktop: true, inapp: true, telegram: true, reddit: true },
-      mission_trouble: { desktop: true, inapp: true, telegram: true, reddit: true },
-      watch_alert: { desktop: true, inapp: true, telegram: true, reddit: true },
-      briefing: { desktop: true, inapp: true, telegram: true, reddit: false },
-      habit_nudge: { desktop: true, inapp: true, telegram: false, reddit: false },
-      follow_up: { desktop: false, inapp: true, telegram: false, reddit: false },
-      reddit_match: { desktop: true, inapp: true, telegram: true, reddit: true },
+      reminder: { desktop: true, inapp: true },
+      focus_complete: { desktop: true, inapp: true },
+      briefing: { desktop: true, inapp: true },
+      habit_nudge: { desktop: true, inapp: true },
+      follow_up: { desktop: false, inapp: true },
     },
     quietHours: {
       enabled: false,
@@ -361,42 +277,14 @@ const DEFAULTS = {
       maxPerHour: 100,
     },
   },
-  reddit: {
-    enabled: false,
-    companionEnabled: false,
-    clientId: "",
-    clientSecret: "",
-    hasSecret: false,
-    hasRefreshToken: false,
-    username: "",
-    userAgent: "",
-    safeMode: true,
-    cooldownMinutes: 10,
-    maxPostsPerDay: 5,
-    aiDisclosure: true,
-    pollIntervalSeconds: 30,
-    allowedUsers: [],
-    respondPM: true,
-    respondMentions: true,
-    respondComments: false,
-    notifyReminders: true,
-    notifyMissions: true,
-    notifyBriefing: false,
-    watchers: [],
-  },
-  // v1.0 Provider-Agnostic Voice & AI Bridge
+  // Cloud Voice & AI Bridge
   aiVoice: {
-    provider: "gemini-live", // gemini-live | openai-realtime | local-pipeline | text-sandbox
+    provider: "gemini-live", // gemini-live | openai-realtime | text-sandbox
     geminiModel: "gemini-3.8-live", // gemini-3.8-live | gemini-3.8-live-extended-thinking | gemini-3.1-flash-live-preview
     extendedThinking: false,
     geminiVoice: "", // "" follows active character voice, or explicit preset Kore|Aoede|Charon|...
     openaiModel: "gpt-4o-realtime-preview",
     openaiVoice: "alloy",
-    localSttUrl: "http://127.0.0.1:18492/transcribe",
-    localLlmUrl: "http://127.0.0.1:11434/v1/chat/completions",
-    localLlmModel: "llama3.2",
-    localTtsEngine: "piper", // piper | kokoro | system
-    localTtsUrl: "http://127.0.0.1:18492/speak",
     vadThreshold: 0.035,
     systemPersona: "",
     geminiKey: "",
@@ -528,8 +416,7 @@ const ON_AIR = {
   dynamics: ["friends", "cohost", "comedy", "critic", "interviewer", "custom"],
 };
 
-// Allowed values of the robot's choices
-const ROUTING = { modes: ["fixed", "auto", "dynamic", "fastest", "local", "cloud"], ask: ["always", "chat", "never"] };
+const ROUTING = { fallback: ["off", "same-kind"] };
 
 const ROBOT = {
   shots: ["close", "medium", "wide", "orbit", "dolly", "rack_focus", "handheld", "security_cam", "cinematic"],
@@ -584,7 +471,6 @@ function sanitize(input) {
   // Settings from before the robot had a design and a room: its shell, eyes, mouth and background become them
   const raw = input && typeof input === "object" && input.robot && typeof input.robot === "object" ? look.upgradeRobot(input.robot) : {};
   const s = clean(input, DEFAULTS);
-  s.permissions.folders = [...new Set(s.permissions.folders.filter((f) => typeof f === "string" && f.trim()).map((f) => f.trim()))];
   s.memory.items = s.memory.items
     .filter((m) => m && typeof m.text === "string" && m.text.trim())
     .map((m) => ({ id: String(m.id || Date.now() + Math.random()), text: m.text.trim().slice(0, 2000) }));
@@ -605,7 +491,6 @@ function sanitize(input) {
   s.aiControl.searchGrounding = Boolean(s.aiControl.searchGrounding);
   s.aiControl.confirmTools = Boolean(s.aiControl.confirmTools);
   s.aiControl.contextWindow = clamp(s.aiControl.contextWindow || 20, 5, 50);
-  if (!["essential", "all"].includes(s.aiControl.localTools)) s.aiControl.localTools = "essential";
   s.backup.keep = clamp(s.backup.keep, 3, 60);
   const whole = (n, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(n)) || 0)); // like clamp, but 0 stays 0
   s.aiControl.maxTokens = whole(s.aiControl.maxTokens, 0, 200000); // 0 = the AI's own limit
@@ -616,71 +501,10 @@ function sanitize(input) {
   for (const key of Object.keys(DEFAULTS.privacy.redact)) s.privacy.redact[key] = s.privacy.redact[key] === true;
   s.routing.fallback = ["off", "same-kind"].includes(s.routing.fallback) ? s.routing.fallback : "off";
   s.routing.taskBrain = whole(s.routing.taskBrain, 0, 1e9);
-  s.device.profile = ["auto", "light", "balanced", "performance"].includes(s.device.profile) ? s.device.profile : "auto";
-  s.device.gpu = ["auto", "off"].includes(s.device.gpu) ? s.device.gpu : "auto";
   s.characters = characters.sanitize(s.characters);
   s.roles = roleData.cleanRoles(s.roles);
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.life.briefing.time)) s.life.briefing.time = "08:00";
-  s.localNotes.enabled = Boolean(s.localNotes.enabled);
-  s.localNotes.folder = typeof s.localNotes.folder === "string" ? s.localNotes.folder.trim().slice(0, 300) : "";
-  s.telegram.enabled = Boolean(s.telegram.enabled);
-  s.telegram.botToken = typeof s.telegram.botToken === "string" ? s.telegram.botToken.trim().slice(0, 200) : "";
-  s.telegram.hasToken = false;
-  s.telegram.allowedUserIds = Array.isArray(s.telegram.allowedUserIds) ? s.telegram.allowedUserIds.map(String).filter(Boolean).slice(0, 100) : [];
-  s.telegram.pairedUsers = Array.isArray(s.telegram.pairedUsers) ? s.telegram.pairedUsers.map((u) => ({
-    id: String(u.id || ""),
-    username: String(u.username || "").slice(0, 50),
-    firstName: String(u.firstName || "").slice(0, 100),
-    role: ["admin", "chat", "notify_only"].includes(u.role) ? u.role : "admin",
-    pairedAt: Number(u.pairedAt) || Date.now(),
-  })).filter((u) => u.id).slice(0, 50) : [];
-  s.telegram.pairedNotice071Seen = Boolean(s.telegram.pairedNotice071Seen);
-  s.telegram.allowedChatIds = Array.isArray(s.telegram.allowedChatIds) ? s.telegram.allowedChatIds.map((c) => ({
-    id: String(c.id || ""),
-    title: String(c.title || "").slice(0, 100),
-    type: String(c.type || "group"),
-    mode: ["mention_only", "command_only", "all"].includes(c.mode) ? c.mode : "mention_only",
-    allowPrivate: Boolean(c.allowPrivate),
-  })).filter((c) => c.id).slice(0, 50) : [];
-  s.telegram.proxy = typeof s.telegram.proxy === "string" ? s.telegram.proxy.trim().slice(0, 300) : "";
-  s.telegram.botApiUrl = typeof s.telegram.botApiUrl === "string" ? s.telegram.botApiUrl.trim().slice(0, 300) : "";
-  s.telegram.format = ["markdown", "html", "plain"].includes(s.telegram.format) ? s.telegram.format : "markdown";
-  s.telegram.verbosity = ["compact", "normal", "detailed"].includes(s.telegram.verbosity) ? s.telegram.verbosity : "normal";
-  s.telegram.streaming = s.telegram.streaming !== false;
-  s.telegram.typingIndicator = s.telegram.typingIndicator !== false;
-  s.telegram.reactions = s.telegram.reactions !== false;
-  s.telegram.disableLinkPreviews = s.telegram.disableLinkPreviews !== false;
-  s.telegram.notifyReminders = s.telegram.notifyReminders !== false;
-  s.telegram.notifyFocus = s.telegram.notifyFocus !== false;
-  s.telegram.groupMode = ["mention_only", "command_only", "all"].includes(s.telegram.groupMode) ? s.telegram.groupMode : "mention_only";
-  s.telegram.voiceTranscription = s.telegram.voiceTranscription !== false;
-  s.telegram.voiceReply = Boolean(s.telegram.voiceReply);
   s.companion.interests = s.companion.interests.trim().slice(0, 1000);
-  const m = s.missions;
-  m.workspace = m.workspace.trim().slice(0, 300) || DEFAULTS.missions.workspace;
-  m.manager.planModel = m.manager.planModel.trim().slice(0, 120);
-  m.manager.fastModel = m.manager.fastModel.trim().slice(0, 120);
-  m.caps.maxMinutes = clamp(m.caps.maxMinutes, 1, 24 * 60);
-  m.caps.maxSteps = clamp(m.caps.maxSteps, 1, 200);
-  m.caps.maxCloudCalls = clamp(m.caps.maxCloudCalls, 0, 2000);
-  m.limits.maxMinutes = Math.min(m.caps.maxMinutes, clamp(m.limits.maxMinutes, 1, 24 * 60));
-  m.limits.maxSteps = Math.min(m.caps.maxSteps, clamp(m.limits.maxSteps, 1, 200));
-  m.limits.maxCloudCalls = Math.min(m.caps.maxCloudCalls, clamp(m.limits.maxCloudCalls, 0, 2000));
-  m.maxConcurrent = Math.min(4, Math.max(0, Math.round(Number(m.maxConcurrent)) || 0));
-  m.commandTimeoutSeconds = clamp(m.commandTimeoutSeconds, 5, 3600);
-  const cleanHttpUrl = (raw, fb = "", stripSlash = false) => {
-    const val = String(raw || "").trim().slice(0, 300);
-    if (!val) return fb;
-    try {
-      const u = new URL(val);
-      if ((u.protocol !== "http:" && u.protocol !== "https:") || u.username || u.password) return fb;
-      return stripSlash ? val.replace(/\/+$/, "") : val;
-    } catch {
-      return fb;
-    }
-  };
-  s.specialists.baseUrl = cleanHttpUrl(s.specialists.baseUrl, "", true).slice(0, 200);
-  s.specialists.roles = specialistRoles.sanitize(s.specialists.roles);
   s.voice.style = VOICE.styles.includes(s.voice.style) ? s.voice.style : DEFAULTS.voice.style;
   s.voice.interruptSensitivity = VOICE.sensitivities.includes(s.voice.interruptSensitivity) ? s.voice.interruptSensitivity : DEFAULTS.voice.interruptSensitivity;
   // A key code like "Space" or "KeyX"; anything else (or a key voice mode uses already) is the default
@@ -707,10 +531,6 @@ function sanitize(input) {
   s.sound.ui = s.sound.ui !== false;
   s.sound.notifications = s.sound.notifications !== false;
   s.sound.celebrations = s.sound.celebrations !== false;
-
-  s.routing.mode = ROUTING.modes.includes(s.routing.mode) ? s.routing.mode : "fixed";
-  s.routing.askBeforeCloud = ROUTING.ask.includes(s.routing.askBeforeCloud) ? s.routing.askBeforeCloud : "chat";
-  s.routing.dynamic.slowSeconds = clamp(s.routing.dynamic.slowSeconds, 5, 300);
 
   const r = s.robot;
   const oneOf = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
@@ -770,7 +590,6 @@ function sanitize(input) {
   wb.askBeforeDrawOverUser = wb.askBeforeDrawOverUser !== false;
   wb.showInFilming = wb.showInFilming !== false;
   wb.showInRecordings = wb.showInRecordings !== false;
-  wb.missionAllowed = wb.missionAllowed !== false;
   wb.voiceAllowed = wb.voiceAllowed !== false;
   wb.chatAllowed = wb.chatAllowed !== false;
   wb.sound = wb.sound !== false;
@@ -827,60 +646,10 @@ function sanitize(input) {
   notif.rateLimits.maxPerMinute = clamp(notif.rateLimits.maxPerMinute, 1, 120);
   notif.rateLimits.maxPerHour = clamp(notif.rateLimits.maxPerHour, 1, 1000);
 
-  if (!s.reddit) s.reddit = clone(DEFAULTS.reddit);
-  const red = s.reddit;
-  red.enabled = Boolean(red.enabled);
-  red.companionEnabled = Boolean(red.companionEnabled);
-  red.clientId = typeof red.clientId === "string" ? red.clientId.trim().slice(0, 100) : "";
-  red.clientSecret = typeof red.clientSecret === "string" ? red.clientSecret.trim().slice(0, 100) : "";
-  red.hasSecret = false;
-  red.hasRefreshToken = false;
-  red.username = typeof red.username === "string" ? red.username.trim().slice(0, 50) : "";
-  red.userAgent = typeof red.userAgent === "string" ? red.userAgent.trim().slice(0, 200) : "";
-  red.safeMode = red.safeMode !== false;
-  red.cooldownMinutes = clamp(red.cooldownMinutes, 1, 120);
-  red.maxPostsPerDay = clamp(red.maxPostsPerDay, 1, 50);
-  red.aiDisclosure = red.aiDisclosure !== false;
-  red.pollIntervalSeconds = clamp(red.pollIntervalSeconds || 30, 10, 120);
-  red.allowedUsers = Array.isArray(red.allowedUsers) ? red.allowedUsers.map((u) => {
-    if (typeof u === "string") return { username: u.replace(/^\/?u\//, "").trim().slice(0, 50), role: "chat" };
-    return {
-      username: String(u.username || "").replace(/^\/?u\//, "").trim().slice(0, 50),
-      role: ["admin", "chat", "notify_only"].includes(u.role) ? u.role : "chat",
-    };
-  }).filter((u) => u.username).slice(0, 50) : [];
-  red.respondPM = red.respondPM !== false;
-  red.respondMentions = red.respondMentions !== false;
-  red.respondComments = Boolean(red.respondComments);
-  red.notifyReminders = red.notifyReminders !== false;
-  red.notifyMissions = red.notifyMissions !== false;
-  red.notifyBriefing = Boolean(red.notifyBriefing);
-  red.watchers = Array.isArray(red.watchers) ? red.watchers.map((w) => {
-    const subreddit = String(w.subreddit || "").trim().replace(/^\/?r\//, "").slice(0, 50);
-    const query = String(w.query || "").trim().slice(0, 150);
-    const rawKeywords = Array.isArray(w.keywords)
-      ? w.keywords
-      : typeof w.keywords === "string"
-        ? w.keywords.split(",")
-        : [];
-    const keywords = rawKeywords.map((k) => String(k || "").trim().slice(0, 80)).filter(Boolean).slice(0, 30);
-    return {
-      id: String(w.id || Date.now().toString(36)).slice(0, 64),
-      name: String(w.name || subreddit || query || "Watcher").trim().slice(0, 80),
-      subreddit,
-      query,
-      keywords,
-      scoreThreshold: Math.max(0, Number(w.scoreThreshold) || 0),
-      flair: String(w.flair || "").trim().slice(0, 50),
-      minAgeMinutes: Math.max(0, Number(w.minAgeMinutes) || 0),
-      enabled: w.enabled !== false,
-    };
-  }).filter((w) => w.subreddit || w.query).slice(0, 30) : [];
-
-  // v1.0 sanitization
+  // Cloud voice provider sanitization
   s.aiVoice = { ...clone(DEFAULTS.aiVoice), ...(s.aiVoice && typeof s.aiVoice === "object" ? s.aiVoice : {}) };
   const av = s.aiVoice;
-  if (!["gemini-live", "openai-realtime", "local-pipeline", "text-sandbox"].includes(av.provider)) av.provider = DEFAULTS.aiVoice.provider;
+  if (!["gemini-live", "openai-realtime", "text-sandbox"].includes(av.provider)) av.provider = DEFAULTS.aiVoice.provider;
   av.extendedThinking = Boolean(av.extendedThinking);
   av.geminiModel = String(av.geminiModel || DEFAULTS.aiVoice.geminiModel).trim().slice(0, 100);
   if (av.extendedThinking && av.geminiModel === "gemini-3.8-live") av.geminiModel = "gemini-3.8-live-extended-thinking";
@@ -888,11 +657,6 @@ function sanitize(input) {
   av.geminiVoice = typeof av.geminiVoice === "string" ? av.geminiVoice.trim().slice(0, 40) : "";
   av.openaiModel = String(av.openaiModel || DEFAULTS.aiVoice.openaiModel).trim().slice(0, 100);
   av.openaiVoice = String(av.openaiVoice || "alloy").trim().slice(0, 40);
-  av.localSttUrl = cleanHttpUrl(av.localSttUrl, DEFAULTS.aiVoice.localSttUrl);
-  av.localLlmUrl = cleanHttpUrl(av.localLlmUrl, DEFAULTS.aiVoice.localLlmUrl);
-  av.localLlmModel = String(av.localLlmModel || DEFAULTS.aiVoice.localLlmModel).trim().slice(0, 120);
-  if (!["piper", "kokoro", "system"].includes(av.localTtsEngine)) av.localTtsEngine = "piper";
-  av.localTtsUrl = cleanHttpUrl(av.localTtsUrl, DEFAULTS.aiVoice.localTtsUrl);
   av.vadThreshold = Math.max(0.005, Math.min(0.4, Number(av.vadThreshold) || 0.035));
   av.systemPersona = String(av.systemPersona || "").slice(0, 4000);
   av.geminiKey = typeof av.geminiKey === "string" ? av.geminiKey.trim().slice(0, 300) : "";
@@ -962,19 +726,6 @@ function sanitize(input) {
 
 let cache = null;
 
-// A bot token that was typed into the settings goes to the system keyring, and out of the settings file
-function storeTelegramToken(s) {
-  const token = s.telegram.botToken;
-  if (token) {
-    try {
-      keys.setSecret(TELEGRAM_TOKEN_KEY, token);
-    } catch {}
-    s.telegram.botToken = "";
-  }
-  s.telegram.hasToken = Boolean(keys.getSecret(TELEGRAM_TOKEN_KEY)) || Boolean(process.env.FRIENDS_TELEGRAM_BOT_TOKEN);
-  return Boolean(token);
-}
-
 function storeVoiceSecrets(s) {
   if (!s.aiVoice) return false;
   let changed = false;
@@ -995,20 +746,6 @@ function storeVoiceSecrets(s) {
   s.aiVoice.hasGeminiKey = Boolean(keys.getSecret("v1-gemini-key")) || Boolean(process.env.GEMINI_API_KEY);
   s.aiVoice.hasOpenaiKey = Boolean(keys.getSecret("v1-openai-key")) || Boolean(process.env.OPENAI_API_KEY);
   return changed;
-}
-
-function storeRedditSecret(s) {
-  if (!s.reddit) return false;
-  const secret = s.reddit.clientSecret;
-  if (secret) {
-    try {
-      keys.setSecret(REDDIT_SECRET_KEY, secret);
-    } catch {}
-    s.reddit.clientSecret = "";
-  }
-  s.reddit.hasSecret = Boolean(keys.getSecret(REDDIT_SECRET_KEY) || keys.getSecret("connector-reddit-clientSecret"));
-  s.reddit.hasRefreshToken = Boolean(keys.getSecret(REDDIT_REFRESH_TOKEN_KEY) || keys.getSecret("connector-reddit-refreshToken"));
-  return Boolean(secret);
 }
 
 function get() {
@@ -1036,29 +773,8 @@ function get() {
     for (const c of cache.characters.list) if (c.look?.accent === OLD_ACCENT) c.look.accent = DEFAULTS.theme.accent;
   }
   cache.ui.design = 2;
-  // 0.7.1 migration: keep Missions and Telegram enabled for existing setups that used them
-  if (stored) {
-    if (stored.missions && stored.missions.enabled !== false) {
-      cache.missions.enabled = true;
-    } else if (stored.missions?.enabled === undefined) {
-      try {
-        const missionsDir = path.join(dataDir, "missions");
-        if (fs.existsSync(missionsDir) && fs.readdirSync(missionsDir).length > 0) {
-          cache.missions.enabled = true;
-        }
-      } catch {}
-    }
-    if (stored.telegram && stored.telegram.enabled === true) {
-      cache.telegram.enabled = true;
-    }
-  } else {
-    cache.telegram.pairedNotice071Seen = true;
-  }
-  // Tokens an older version kept in this file move to the keyring
-  const changedTg = storeTelegramToken(cache);
-  const changedRd = storeRedditSecret(cache);
   const changedVoice = storeVoiceSecrets(cache);
-  if (changedTg || changedRd || changedVoice || movedRooms) writeJson(file, withoutDerived(cache));
+  if (changedVoice || movedRooms) writeJson(file, withoutDerived(cache));
   return cache;
 }
 
@@ -1069,13 +785,6 @@ const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 // What's written to settings.json: without the made-up parts
 function withoutDerived(s) {
   const copy = clone(s);
-  delete copy.telegram.hasToken;
-  copy.telegram.botToken = "";
-  if (copy.reddit) {
-    delete copy.reddit.hasSecret;
-    delete copy.reddit.hasRefreshToken;
-    copy.reddit.clientSecret = "";
-  }
   if (copy.aiVoice) {
     delete copy.aiVoice.hasGeminiKey;
     delete copy.aiVoice.hasOpenaiKey;
@@ -1095,8 +804,6 @@ function set(input) {
       require("./logger").warn?.(`Rooms: a 1.0 room couldn't become a room document: ${err.message}`);
     }
   }
-  storeTelegramToken(cache);
-  storeRedditSecret(cache);
   storeVoiceSecrets(cache);
   writeJson(file, withoutDerived(cache));
   for (const fn of listeners) {
@@ -1109,7 +816,7 @@ function set(input) {
 
 // Changes some settings and leaves the rest as they are: patch is the parts that differ, { privacy: { localOnly: true } }.
 // Objects are merged, anything else (a number, a list) is replaced. This is what the page sends, so it can't overwrite
-// what the helper changed meanwhile (the specialists, the missions).
+// what the helper changed meanwhile.
 function patch(changes) {
   const merge = (base, extra) => {
     if (!extra || typeof extra !== "object" || Array.isArray(extra)) return extra;

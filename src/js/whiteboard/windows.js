@@ -14,9 +14,11 @@ export function saveWindow(id, geometry) {
 
 const same = (a, b) => ["mode", "x", "y", "w", "h", "size", "shaded"].every((k) => a[k] === b[k]);
 
-// Keeps a window where the settings say (they change from Settings, or from another place the window is shown)
+// Keeps a window where the settings say (they change from Settings, or from another place the window is shown).
+// Not while a change of its own is waiting to be saved: an unrelated setting saved meanwhile would move it back.
 export function followSettings(win, id) {
   onSettings(() => {
+    if (win.savePending) return;
     const wanted = cleanGeometry(windowGeometry(id), WINDOWS[id]);
     if (!same(wanted, win.geometry) && !win.el.classList.contains("moving")) win.set(wanted, { save: false });
   });

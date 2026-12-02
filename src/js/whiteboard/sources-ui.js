@@ -165,7 +165,7 @@ export function sourcesPanel(ui) {
   async function notesDialog() {
     const body = h("div", { class: "rw-pick" }, h("p", { class: "wb-empty" }, t("Loading…")));
     const dlg = modal({ title: t("From my notes and chats"), wide: true, body });
-    let found = { vault: [], notes: [], chats: [] };
+    let found = { notes: [], chats: [] };
     try {
       found = await board.io.get("/api/whiteboards/available-sources");
     } catch {}
@@ -176,9 +176,8 @@ export function sourcesPanel(ui) {
       const f = q.value.trim().toLowerCase();
       const keep = (x) => !f || String(x.title || x.path).toLowerCase().includes(f);
       lists.replaceChildren(
-        pick(t("Notes in your vault"), found.vault.filter(keep), (n) => ({ kind: "vault", path: n.path })),
-        pick(t("The robot's own notes"), found.notes.filter(keep), (n) => ({ kind: "note", noteId: n.id })),
-        pick(t("Your chats"), found.chats.filter(keep), (c) => ({ kind: "chat", chatId: c.id }))
+        pick(t("The robot's own notes"), (found.notes || []).filter(keep), (n) => ({ kind: "note", noteId: n.id })),
+        pick(t("Your chats"), (found.chats || []).filter(keep), (c) => ({ kind: "chat", chatId: c.id }))
       );
     };
     q.addEventListener("input", draw);

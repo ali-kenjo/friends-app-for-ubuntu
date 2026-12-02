@@ -5,7 +5,7 @@
 import { api } from "./api.js";
 import { openSettings } from "./settings.js";
 import { getSettings } from "./store.js";
-import { getSelectedBrainId, getSelectedBrain, attachmentsBusy, hasAttachments, takeAttachments } from "./composer.js";
+import { getSelectedBrainId, attachmentsBusy, hasAttachments, takeAttachments } from "./composer.js";
 import { getAccessToken } from "./auth.js";
 import { promptConfirmation } from "./workspace.js";
 import { draftCard } from "./drafts.js";
@@ -19,7 +19,6 @@ import { characterName } from "./characters.js";
 import { openOnboarding, onboardingShowing } from "./onboarding.js";
 import { showView } from "./views.js";
 import { icon as outline } from "./icons.js";
-import { looksLikeMission } from "./missions/detect.mjs";
 
 const main = document.getElementById("main");
 const messagesEl = document.getElementById("messages");
@@ -32,7 +31,6 @@ let currentChatId = null; // null until the first message of a new chat is saved
 let session = {}; // replaced whenever another chat opens; late events from the old one are ignored
 let active = null; // { requestId } while a reply is streaming
 let lastDay = null; // the day of the last message shown, for "Today" / "Yesterday" dividers
-let lastKind = "local"; // which kind of AI answered last ("local" or "cloud")
 
 const ICONS = {
   // The robot's face screen: its eyes in the accent color (style.css .face-mini)
@@ -40,7 +38,6 @@ const ICONS = {
   copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
   check: '<svg viewBox="0 0 24 24"><polyline points="5 12 10 17 19 7"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
-  swap: '<svg viewBox="0 0 24 24"><polyline points="17 3 21 7 17 11"/><line x1="3" y1="7" x2="21" y2="7"/><polyline points="7 21 3 17 7 13"/><line x1="21" y1="17" x2="3" y2="17"/></svg>',
   regenerate: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><polyline points="20 4 20 11 13 11"/></svg>',
   speak: '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
@@ -55,7 +52,6 @@ const ACTIVITY_ICONS = [
   [/gmail|email/i, "mail"],
   [/calendar|event/i, "calendar"],
   [/drive/i, "drive"],
-  [/github/i, "github"],
   [/news/i, "news"],
   [/memory note/i, "brain"],
   [/file|folder|trash/i, "folder"],
@@ -160,7 +156,6 @@ function addMessage(role, { id = null, at = Date.now(), isNew = false } = {}) {
     actions.append(
       actionBtn("copy", "copy", t("Copy")),
       actionBtn("regenerate", "regenerate", t("Answer again")),
-      actionBtn("swap", "swap", t("Answer again with the other AI (local ↔ cloud)")),
       actionBtn("speak", "speak", t("Read aloud")),
       actionBtn("like", "heart", t("Like (or double-click the reply)")),
       actionBtn("pin", "pin", t("Pin to the AI's memory")),
@@ -171,7 +166,7 @@ function addMessage(role, { id = null, at = Date.now(), isNew = false } = {}) {
   return msg;
 }
 
-// Who answered (Auto, Dynamic, Fastest, Local only, Cloud only): "Local · Llama", with the reason as a tooltip
+// Which cloud AI answered when fallback was used
 function setVia(msg, via) {
   if (!via) return;
   msg._via = via;
@@ -182,14 +177,14 @@ function setVia(msg, via) {
     badge.className = "msg-via";
     actions.prepend(badge);
   }
-  badge.dataset.kind = via.kind;
-  badge.innerHTML = outline(via.kind === "local" ? "lock" : "cloud", { size: 13 });
-  badge.append(document.createTextNode(` ${via.kind === "local" ? t("Local") : t("Cloud")} · ${via.name}`));
+  badge.dataset.kind = "cloud";
+  badge.innerHTML = outline("cloud", { size: 13 });
+  badge.append(document.createTextNode(` ${t("Cloud")} · ${via.name}`));
   badge.title = via.reason || "";
   badge.dataset.reason = via.reason || "";
-  badge.tabIndex = 0; // keyboard users can reach the reason too
+  badge.tabIndex = 0;
   badge.setAttribute("role", "note");
-  badge.setAttribute("aria-label", `${via.kind === "local" ? t("Answered on this computer") : t("Answered by the cloud AI")}: ${via.name}${via.reason ? `. ${via.reason}` : ""}`);
+  badge.setAttribute("aria-label", `${t("Answered by the cloud AI")}: ${via.name}${via.reason ? `. ${via.reason}` : ""}`);
 }
 
 function addUserMessage(text, files = [], meta = {}) {
@@ -332,8 +327,6 @@ function showError(msg, message, retry) {
   if (noBrain) add("setup", t("Set up an AI"), true);
   else {
     add("retry", t("Try again"), true);
-    // Both a local and a cloud AI are set up: the other one may work
-    if (document.documentElement.dataset.bothKinds === "true") add("other", t("Try the other AI"));
     add("settings", t("Check AI settings"));
   }
   if (noBrain) add("retry", t("Try again"));
@@ -349,10 +342,6 @@ function showError(msg, message, retry) {
     if (action === "retry" && !active) {
       msg.remove();
       retry();
-    }
-    if (action === "other" && !active) {
-      msg.remove();
-      retry({ force: lastKind === "local" ? "cloud" : "local" });
     }
   });
   msg.querySelector(".msg-body").replaceChildren(block);
@@ -489,7 +478,6 @@ function ask(request, userMsg = null) {
     },
     onRoute(route) {
       if (stale()) return;
-      lastKind = route.kind || lastKind;
       setVia(msg, route);
     },
     onActivity(text) {
@@ -567,36 +555,6 @@ function send() {
   input.value = "";
   fitInput();
   sendText(text, files);
-  if (text && getSettings()?.missions?.enabled !== false && looksLikeMission(text)) offerMission(text);
-}
-
-// Under a message that sounds like a goal or a plan: it's offered as a mission (it never starts by itself)
-function offerMission(text) {
-  const msg = [...messagesEl.querySelectorAll(".msg.user")].at(-1);
-  if (!msg) return;
-  const offer = document.createElement("div");
-  offer.className = "mission-offer";
-  offer.innerHTML = `${outline("missions", { size: 17 })}<span class="mission-offer-text"></span><button type="button" class="btn small btn-primary" data-offer="go"></button><button type="button" class="btn small btn-ghost" data-offer="no"></button>`;
-  offer.querySelector(".mission-offer-text").textContent = t("This sounds like a mission: I make a plan, you approve it once, and I do it in the background.");
-  offer.querySelector('[data-offer="go"]').textContent = t("Make it a mission");
-  offer.querySelector('[data-offer="no"]').textContent = t("Just chat");
-  offer.addEventListener("click", async (e) => {
-    const choice = e.target.closest("[data-offer]")?.dataset.offer;
-    if (!choice) return;
-    if (choice === "no") return offer.remove();
-    const button = e.target.closest("button");
-    button.disabled = true;
-    try {
-      stopActive();
-      const { startFromChat } = await import("./missions/index.js");
-      await startFromChat(text);
-      offer.remove();
-    } catch (err) {
-      button.disabled = false;
-      offer.querySelector(".mission-offer-text").textContent = err.message;
-    }
-  });
-  msg.after(offer);
 }
 
 // Removes a message and everything shown after it
@@ -886,14 +844,6 @@ messagesEl.addEventListener("click", (e) => {
       stopSpeaking();
       removeFrom(msg);
       return ask({ chatId: currentChatId, retry: true, from: msg.dataset.id, brainId: getSelectedBrainId() });
-    case "swap": {
-      if (active || !msg.dataset.id || !msg.classList.contains("last")) return;
-      // The other kind than the one that answered (or than the chosen brain)
-      const kind = msg._via?.kind || (getSelectedBrain()?.provider === "local" ? "local" : "cloud");
-      stopSpeaking();
-      removeFrom(msg);
-      return ask({ chatId: currentChatId, retry: true, from: msg.dataset.id, force: kind === "local" ? "cloud" : "local", brainId: getSelectedBrainId() });
-    }
     case "speak":
       return speak(msg);
     case "like":

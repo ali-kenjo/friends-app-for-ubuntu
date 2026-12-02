@@ -1436,6 +1436,7 @@ export class RobotEngine {
     if (hit !== p.hover) {
       p.hover = hit;
       this.listening.el.style.cursor = hit ? "pointer" : "";
+      if (hit && !p.down) this.animator.poke("hover");
     }
     if (p.down) {
       const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
@@ -1512,7 +1513,10 @@ export class RobotEngine {
     } else if (!p.onRobot && p.moved < 10) {
       const propId = this.hitInteractiveProp();
       if (propId) this.triggerProp(propId, "toggle");
-      else this.drag.until = performance.now() + 1800;
+      else {
+        this.drag.until = performance.now() + 1800;
+        document.dispatchEvent(new CustomEvent("friends:robot-stage-tap"));
+      }
     } else if (!p.onRobot) {
       this.drag.until = performance.now() + 1800;
     }

@@ -19,25 +19,11 @@ describe("The catalogue", () => {
     assert.ok(services.CLOUD.length >= 20, "plenty of services");
   });
 
-  test("every local server has an address on its own port, and Ollama uses its own API", () => {
-    const ids = new Set();
-    for (const s of services.LOCAL) {
-      assert.ok(!ids.has(s.id));
-      ids.add(s.id);
-      assert.ok(s.about, s.id);
-      if (s.custom) continue; // "another server": you give the address
-      assert.match(s.url, new RegExp(`^http://127\\.0\\.0\\.1:${s.port}(/|$)`), s.id);
-      assert.ok(s.start && s.download, s.id);
-      assert.strictEqual(s.protocol, s.id === "ollama" ? "ollama" : "openai");
-    }
-    assert.ok(services.LOCAL.length >= 8);
-  });
-
   test("the page's copy has no functions and can be sent as JSON", () => {
     const copy = JSON.parse(JSON.stringify(services.publicCatalog()));
     assert.strictEqual(copy.cloud.find((s) => s.id === "groq").keyPattern, "^gsk_");
     assert.strictEqual(copy.cloud.find((s) => s.id === "mistral").keyPattern, "");
-    assert.ok(copy.local.length);
+    assert.ok(copy.cloud.length >= 20);
   });
 });
 
@@ -56,13 +42,11 @@ describe("Recognising what was pasted", () => {
     assert.deepStrictEqual(key("abcdefghijklmnopqrstuvwxyz012345").matches, ["mistral", "cohere"]);
   });
 
-  test("an address is a local server when its port is known, a cloud service when its host is", () => {
-    assert.deepStrictEqual(key("http://localhost:1234/v1").matches, ["lmstudio"]);
-    assert.deepStrictEqual(key("127.0.0.1:11434").matches, ["ollama"]);
+  test("an address matches a known cloud service by host, or returns custom address", () => {
     assert.deepStrictEqual(key("https://api.groq.com/openai/v1").matches, ["groq"]);
     assert.strictEqual(key("https://api.groq.com/openai/v1").cloud, true);
-    const unknown = key("http://192.168.1.50:9999");
-    assert.deepStrictEqual(unknown.matches, []);
+    const unknown = key("https://api.example.com/v1");
+    assert.deepStrictEqual(unknown.matches, ["custom"]);
     assert.strictEqual(unknown.kind, "address");
   });
 

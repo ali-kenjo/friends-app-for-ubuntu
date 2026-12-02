@@ -78,46 +78,45 @@ describe("AI & privacy in the page", { skip: !CHROME && "no Chrome found" }, () 
     assert.deepStrictEqual(problems, [], "no errors in the page");
   });
 
-  test("four sections, one showing at a time, moved between with the arrow keys; the search opens the right one", async () => {
+  test("three sections, one showing at a time, moved between with the arrow keys; the search opens the right one", async () => {
     await open("ais");
-    // (Settings → Robot has sections of its own: this is the AI & privacy page's)
-    assert.deepStrictEqual(await page.$$eval("#pane-ai-control .subtab", (els) => els.map((e) => e.textContent.trim())), ["Your AIs", "Answers", "Privacy", "This computer"]);
-    assert.deepStrictEqual(await page.$$eval("#pane-ai-control .subpane", (els) => els.map((e) => e.offsetParent !== null)), [true, false, false, false]);
+    assert.deepStrictEqual(await page.$$eval("#pane-ai-control .subtab", (els) => els.map((e) => e.textContent.trim())), ["Your AIs", "Answers", "Privacy"]);
+    assert.deepStrictEqual(await page.$$eval("#pane-ai-control .subpane", (els) => els.map((e) => e.offsetParent !== null)), [true, false, false]);
     await page.focus("#subtab-ais");
     await page.keyboard.press("ArrowRight");
     assert.strictEqual(await page.evaluate(() => document.activeElement.id), "subtab-answers");
     assert.strictEqual(await page.$eval("#subtab-answers", (el) => el.getAttribute("aria-selected")), "true");
-    assert.ok(await page.$eval("#routing-mode", (el) => el.offsetParent !== null));
+    assert.ok(await page.$eval("#task-brain", (el) => el.offsetParent !== null));
     await page.keyboard.press("End");
-    assert.strictEqual(await page.evaluate(() => document.activeElement.id), "subtab-device");
+    assert.strictEqual(await page.evaluate(() => document.activeElement.id), "subtab-privacy");
     await page.keyboard.press("Home");
-    // the search finds Private mode in a section that isn't showing, and opens it
+    // the search finds privacy settings in a section that isn't showing, and opens it
     await page.focus("#settings-search");
-    await page.keyboard.type("private mode");
+    await page.keyboard.type("keys and passwords");
     await page.waitForSelector(".settings-result");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.getElementById("subtab-privacy").getAttribute("aria-selected") === "true");
-    assert.ok(await page.$eval("#private-mode-toggle", (el) => el.offsetParent !== null));
   });
 
-  test("an address pasted in the box is recognised, a server with no key is connected at once, and its models are listed", async () => {
+  test("an address pasted in the box is recognised, a custom service with no key is connected, and its models are listed", async () => {
     await open("ais");
     await page.type("#smart-input", house.url());
     await click("#smart-go");
     await page.waitForSelector("#ai-form:not([hidden])");
-    assert.match(await text("#ai-form-head"), /Connect Another server/);
+    assert.match(await text("#ai-form-head"), /Connect Any other service/);
+    await click("#ai-connect-go");
     await page.waitForFunction(() => document.querySelectorAll("#ai-model-list input").length >= 1, { timeout: 8000 });
     assert.strictEqual(await page.$eval("#ai-model-list input", (el) => el.value), "house-model");
     assert.strictEqual(await page.$eval("#ai-model-list input", (el) => el.checked), true, "the first model is ticked");
-    assert.strictEqual(await page.$eval("#ai-form [name=baseUrl]", (el) => el.value), house.url().replace(/\/v1$/, ""));
+    assert.strictEqual(await page.$eval("#ai-form [name=baseUrl]", (el) => el.value), house.url());
     await page.type("#ai-form [name=name]", "House server");
     await click("#ai-form-save");
     await page.waitForFunction(() => document.getElementById("ai-add").hidden, { timeout: 8000 });
     const [added] = await brainsNow();
     assert.strictEqual(added.name, "House server");
-    assert.strictEqual(added.kind, "local");
+    assert.strictEqual(added.kind, "cloud");
     assert.strictEqual(added.model, "house-model");
-    assert.match(await text("#brain-list"), /On this computer/);
+    assert.match(await text("#brain-list"), /Cloud/);
     assert.match(await text("#brain-list"), /Not used today/);
   });
 
@@ -145,7 +144,7 @@ describe("AI & privacy in the page", { skip: !CHROME && "no Chrome found" }, () 
     const badge = await page.$eval("#brain-list .brain.is-default .badge", (el) => el.textContent);
     assert.strictEqual(badge, "Default");
     assert.doesNotMatch(await text("#brain-list"), /\$\{/);
-    assert.strictEqual(await page.$$eval("#brain-list .tag.kind-cloud", (els) => els.length), 2);
+    assert.strictEqual(await page.$$eval("#brain-list .tag.kind-cloud", (els) => els.length), 3);
   });
 
   test("a wrong key is said in plain words and nothing is added", async () => {
@@ -224,7 +223,7 @@ describe("AI & privacy in the page", { skip: !CHROME && "no Chrome found" }, () 
     await page.select('[data-setting="aiControl.timeoutSeconds"]', "60");
     await page.select('[data-setting="routing.fallback"]', "same-kind");
     const options = await page.$$eval("#task-brain option", (els) => els.map((e) => e.textContent));
-    assert.ok(options.includes("Chosen by the mode") && options.some((o) => /house-model/.test(o)) && options.some((o) => /fast-model/.test(o)), options.join());
+    assert.ok(options.includes("Default AI") && options.some((o) => /house-model/.test(o)) && options.some((o) => /fast-model/.test(o)), options.join());
     assert.ok(!options.some((o) => /smart-model/.test(o)), "an AI that is gone isn't offered");
     const house = (await brainsNow()).find((b) => b.model === "house-model");
     await page.select("#task-brain", String(house.id));
@@ -235,16 +234,15 @@ describe("AI & privacy in the page", { skip: !CHROME && "no Chrome found" }, () 
   });
 
   test("saving one switch doesn't undo what the helper changed meanwhile", async () => {
-    // the helper changes the specialists (as Settings → Specialists does) while this page holds an older copy
-    settings.set({ ...settings.get(), specialists: { ...settings.get().specialists, roles: [{ id: "coding", model: "coder:latest" }] } });
+    settings.set({ ...settings.get(), theme: { ...settings.get().theme, accent: "#123456" } });
     await section("privacy");
     await click('[data-setting="privacy.redact.emails"]');
     await savedAs((s) => s.privacy.redact.emails === true);
     const s = await api("GET", "/api/settings");
-    assert.strictEqual(s.specialists.roles[0]?.model, "coder:latest", "the specialists are as the helper has them");
+    assert.strictEqual(s.theme.accent, "#123456", "other settings are kept as the helper has them");
   });
 
-  test("Privacy: what could leave, hiding, Private mode, and clearing asks first", async () => {
+  test("Privacy: what could leave, hiding, and clearing asks first", async () => {
     await section("privacy");
     await page.waitForFunction(() => /Any other service/.test(document.getElementById("leaving-list").innerText));
     const leaving = await text("#leaving-list");
@@ -252,12 +250,6 @@ describe("AI & privacy in the page", { skip: !CHROME && "no Chrome found" }, () 
     assert.match(leaving, /newer Friends/);
     assert.strictEqual(await page.$eval('[data-setting="privacy.redact.keys"]', (el) => el.checked), true);
     assert.strictEqual(await page.$eval('[data-setting="privacy.redact.emails"]', (el) => el.checked), true);
-    // Private mode: nothing is listed, and the cloud AIs are greyed in the list
-    await click("#private-mode-toggle");
-    await page.waitForFunction(() => /nothing is sent to the internet/i.test(document.getElementById("leaving-note").textContent), { timeout: 8000 });
-    assert.strictEqual(await page.$$eval("#leaving-list li:not(.none)", (els) => els.length), 0);
-    await click("#private-mode-toggle");
-    await savedAs((s) => s.privacy.localOnly === false);
     // clearing memories asks, and the count follows
     settings.patch({ memory: { items: [{ id: "1", text: "likes tea" }] } });
     await click('[data-clear="memories"]');
@@ -276,7 +268,7 @@ describe("AI & privacy in the page", { skip: !CHROME && "no Chrome found" }, () 
   test("every control in the pane shows what is saved, and saves what you change (and puts it back)", async () => {
     await open("ais");
     const controls = await page.$$eval("#pane-ai-control [data-setting]", (els) => [...new Set(els.map((e) => e.dataset.setting))]);
-    assert.ok(controls.length >= 30, `${controls.length} controls`);
+    assert.ok(controls.length >= 10, `${controls.length} controls`);
     const at = (s, path) => path.split(".").reduce((o, k) => o?.[k], s);
     for (const path of controls) {
       const sel = `#pane-ai-control [data-setting="${path}"]`;
@@ -320,21 +312,5 @@ describe("AI & privacy in the page", { skip: !CHROME && "no Chrome found" }, () 
         await savedAs((x) => String(at(x, path)) === String(saved));
       } else assert.fail(`${path}: a control the test doesn't know (${info.type})`);
     }
-  });
-
-  test("This computer: what was found, a size that suits it, and the profile changes what a new local AI starts with", async () => {
-    await section("device");
-    await page.waitForFunction(() => document.querySelectorAll("#device-facts dt").length > 4, { timeout: 8000 });
-    const facts = await text("#device-facts");
-    assert.match(facts, /Fake GTX/);
-    assert.match(facts, /Your NVIDIA graphics card \(CUDA\)/);
-    assert.match(await text("#device-fit"), /Models up to about \d+ billion parameters run well here/);
-    assert.match(await text("#device-picks"), /qwen3\.5:4b/);
-    await page.select("#device-profile", "light");
-    await savedAs((s) => s.device.profile === "light");
-    await page.waitForFunction(() => /4,096 tokens, 5 minutes, 1 mission/.test(document.getElementById("device-profile-desc").textContent), { timeout: 8000 });
-    await page.select("#device-profile", "auto");
-    assert.match(await text("#browser-facts"), /Window/);
-    await savedAs((s) => s.device.profile === "auto");
   });
 });

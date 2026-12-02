@@ -105,11 +105,11 @@ const LEXICON = {
     "😢|1.6", "😭|1.6", "😞", "😔", "💔|1.6", "☹", "🙁", "😟",
   ],
   affectionate: [
-    "love you|1.8", "thank you so much|1.5", "thanks so much|1.5", "you're the best|1.5", "sweet of you",
-    "hug", "means a lot", "appreciate you", "i appreciate", "so kind", "adorable", "cute",
-    "hab dich lieb|1.8", "danke dir", "vielen dank", "du bist die beste", "du bist der beste", "umarmung",
+    "love you|1.8", "thank you so much|1.5", "thanks so much|1.5", "thank you|1.1", "thanks|1", "appreciate it|1.2",
+    "you're the best|1.5", "sweet of you", "hug", "means a lot", "appreciate you", "i appreciate", "so kind", "adorable", "cute",
+    "hab dich lieb|1.8", "danke dir", "vielen dank", "danke|1.1", "du bist die beste", "du bist der beste", "umarmung",
     "lieb von dir", "bedeutet mir viel", "schätze dich",
-    "احبك|1.8", "شكرا جزيلا|1.5", "انت الافضل|1.5", "حبيبي", "حبيبتي", "عزيزي", "عزيزتي", "لطيف منك", "يعني لي الكثير", "قلبي",
+    "احبك|1.8", "شكرا جزيلا|1.5", "شكرا|1.1", "يسلمو|1.3", "يعطيك العافيه|1.3", "انت الافضل|1.5", "حبيبي", "حبيبتي", "عزيزي", "عزيزتي", "لطيف منك", "يعني لي الكثير", "قلبي",
     "❤|1.6", "🥰|1.6", "😍|1.4", "💕", "💖", "🤗", "😘", "💗", "♥",
   ],
   proud: [
@@ -412,7 +412,7 @@ export function classify(text, { role = "ai", turnStart = false } = {}) {
   const original = String(text || "");
   const norm = normalize(original);
   const scores = Object.fromEntries(MOODS.map((m) => [m, 0]));
-  if (!norm.trim()) return { mood: "neutral", confidence: 0, scores, gesture: null, reaction: "neutral" };
+  if (!norm.trim()) return { mood: "neutral", confidence: 0, scores, gesture: null, reaction: "neutral", question: false };
 
   const score = (matchers) => {
     for (const [mood, list] of Object.entries(matchers)) {
@@ -462,7 +462,7 @@ export function classify(text, { role = "ai", turnStart = false } = {}) {
       break;
     }
   }
-  return { mood, confidence, scores, gesture, reaction: REACTION[mood] || "neutral" };
+  return { mood, confidence, scores, gesture, reaction: REACTION[mood] || "neutral", question: questions > 0 };
 }
 
 // Captions arrive in pieces. This keeps the last few sentences and gives a

@@ -22,18 +22,17 @@ describe("Voice conversation", { skip: !CHROME && "no Chrome found" }, () => {
     await fakes.start();
     Object.assign(process.env, {
       FRIENDS_DATA_DIR: tempDir,
-      FRIENDS_VOICE_DIR: path.join(tempDir, "voice"),
-      FRIENDS_VOICE_PORT: "58184",
       KEYRING_BACKEND: "file",
       LOG_LEVEL: "error",
       FRIENDS_GEMINI_API: fakes.cloudUrl(),
       FRIENDS_GEMINI_RETRY_MS: "0",
-      FRIENDS_LOCAL_SERVERS: JSON.stringify([{ label: "Fake Ollama", url: fakes.localUrl(), protocol: "ollama" }]),
     });
     delete process.env.GEMINI_API_KEY;
     const brains = require("../../server/brains");
-    await brains.saveBrain({ provider: "local", protocol: "ollama", name: "Llama", baseUrl: fakes.localUrl(), model: "tiny" });
     await brains.saveBrain({ provider: "gemini", name: "Gemini", key: "test-key", model: "gemini-3.8-flash" });
+    const settings = require("../../server/settings");
+    const s = settings.get();
+    settings.set({ ...s, voice: { ...s.voice, engine: "studio" } });
     const { start } = require("../../server/server");
     server = start(0, "127.0.0.1");
     await new Promise((resolve) => (server.listening ? resolve() : server.on("listening", resolve)));
@@ -49,8 +48,6 @@ describe("Voice conversation", { skip: !CHROME && "no Chrome found" }, () => {
     page.on("pageerror", (err) => problems.push(err.message));
     page.on("console", (msg) => msg.type() === "error" && !/Failed to load resource/.test(msg.text()) && problems.push(msg.text()));
     await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: "networkidle2" });
-    // Auto mode with a local AI: spoken answers stay local, so Live isn't wanted yet
-    await pickMode("auto");
   });
 
   after(async () => {
@@ -118,13 +115,13 @@ describe("Voice conversation", { skip: !CHROME && "no Chrome found" }, () => {
 
   test("a typed turn is answered, captioned, written in the transcript and spoken, then it listens again", async () => {
     await typeTurn("Hello there");
-    await page.waitForFunction(() => /answer from the local AI/.test(document.getElementById("voice-caption").innerText), { timeout: 15000 });
+    await page.waitForFunction(() => /answer from the cloud AI/.test(document.getElementById("voice-caption").innerText), { timeout: 15000 });
     await waitStatus("Listening", 20000);
     await click("#voice-drafts-btn");
     await click('.voice-drawer-tab[data-tab="transcript"]');
     const transcript = await page.$eval("#voice-transcript", (el) => el.innerText);
     assert.match(transcript, /Hello there/);
-    assert.match(transcript, /answer from the local AI/);
+    assert.match(transcript, /answer from the cloud AI/);
     await click("#voice-drawer-close");
   });
 
@@ -133,7 +130,7 @@ describe("Voice conversation", { skip: !CHROME && "no Chrome found" }, () => {
     assert.strictEqual(await pill(), "Instant");
     await waitStatus("Listening");
     await typeTurn("Second question");
-    await page.waitForFunction(() => /answer from the local AI/.test(document.getElementById("voice-caption").innerText) && document.getElementById("voice-mode").dataset.state !== "thinking", { timeout: 15000 });
+    await page.waitForFunction(() => /answer from the cloud AI/.test(document.getElementById("voice-caption").innerText) && document.getElementById("voice-mode").dataset.state !== "thinking", { timeout: 15000 });
     await waitStatus("Listening", 20000);
   });
 
@@ -205,7 +202,7 @@ describe("Voice conversation", { skip: !CHROME && "no Chrome found" }, () => {
   });
 
   test("Studio and Instant: when it answers '[silent]' it stays quiet, shows nothing and saves nothing", async () => {
-    fakes.behave.local.text = "[silent]";
+    fakes.behave.cloud.text = "[silent]";
     try {
       await typeTurn("I'm just thinking out loud here");
       // (it is "thinking" only for a moment with a fake AI that answers at once, so that isn't waited for: the transcript below shows the turn was heard)
@@ -222,7 +219,7 @@ describe("Voice conversation", { skip: !CHROME && "no Chrome found" }, () => {
       assert.ok(messages.includes("I'm just thinking out loud here"));
       assert.ok(!messages.some((t) => /silent/i.test(t)), "no '[silent]' message in the chat");
     } finally {
-      delete fakes.behave.local.text;
+      delete fakes.behave.cloud.text;
     }
   });
 
@@ -281,7 +278,6 @@ describe("Voice conversation", { skip: !CHROME && "no Chrome found" }, () => {
   });
 
   test("Live that can't connect falls back to Studio voice and says why", async () => {
-    await pickMode("cloud"); // spoken answers go to Gemini Live now
     await open();
     await waitStatus("Listening");
     assert.strictEqual(await pill(), "Instant", "the pill remembers the last choice");

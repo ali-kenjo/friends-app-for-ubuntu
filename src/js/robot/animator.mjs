@@ -115,6 +115,8 @@ export class Animator {
     this.nextIdleGesture = 10 + random() * 8;
     this.bobPhase = random() * TAU;
     this.breathPhase = random() * TAU;
+    this.speakPhase = random() * TAU;
+    this.thinkGestureAt = -1;
     this.idleSeed = this.bobPhase * 13.37 + 1;
     this.idleActivity = { kind: "breathe", until: 0, next: 14, isNapping: false, heldOverride: "" };
     this.contextHour = null; // optional 0..23 hour for time-of-day reactions
@@ -154,11 +156,21 @@ export class Animator {
 
   setState(state) {
     if (!STATES[state] || state === this.state) return;
+    const prev = this.state;
     if (this.idleActivity.isNapping && state !== "standby" && state !== "idle") this.wakeFromNap();
     this.state = state;
     this.stateSince = this.t;
     this.lastActivity = this.t;
+    if (state === "thinking" || state === "waiting") this.thinkGestureAt = this.t + 2.2;
     if (state === "connecting") this.gesture("boot", { priority: PRIORITY.boot });
+    // Thinking → speaking: a crisp "aha!" lift so it visibly brightens as it begins answering
+    if ((prev === "thinking" || prev === "waiting") && (state === "speaking" || state === "streaming") && !this.options.reducedMotion) {
+      this.springs.impulse("hoverY", 0.28);
+      this.springs.impulse("finL", 1.6);
+      this.springs.impulse("finR", 1.6);
+      this.springs.impulse("eyeSparkles", 1.4);
+      this.springs.impulse("foreheadLight", 0.9);
+    }
   }
 
   setOptions(options) {
@@ -411,6 +423,24 @@ export class Animator {
     return true;
   }
 
+  // Convenience alias used by 3D hit-testing when tapping a named zone (head, cheek, arm, belly)
+  touchZone(zone = "belly", opts = {}) {
+    return this.poke("tap", { ...opts, zone });
+  }
+
+  // Cut off mid-sentence: immediately yields, perks its fins and tilts attentively to listen
+  interrupt() {
+    this.cancelGestures();
+    this.moods.release(this.now, 500);
+    this.lastActivity = this.t;
+    const k = this.options.reducedMotion ? 0.35 : 1;
+    this.springs.impulse("finL", 2.2 * k);
+    this.springs.impulse("finR", 2.2 * k);
+    this.springs.impulse("headPitch", -0.65 * k);
+    this.springs.impulse("eyeH", 1.1);
+    this.gestures.push("tilt", { priority: PRIORITY.reaction, now: this.now });
+  }
+
   // The AI's voice this frame: four band levels 0..1 (see bands.mjs)
   setAudio(bands) {
     this.audio.bands = bands;
@@ -601,7 +631,11 @@ export class Animator {
         o.armLRaise += 0.08 * Math.max(0, Math.sin(t * TAU * 3.2 + Math.PI)) * body;
         o.foreheadLight += 0.35 * tap;
       }
-      // 3. Pacing while thinking long
+      // 3. Contemplative cue + pacing while thinking
+      if ((this.state === "thinking" || this.state === "waiting") && this.thinkGestureAt > 0 && t >= this.thinkGestureAt && !this.gestures.busy) {
+        this.thinkGestureAt = -1;
+        this.gestures.push(this.idleRng() < 0.6 ? "chin_on_hand" : "tilt", { priority: PRIORITY.idle, now: this.now });
+      }
       if ((this.state === "thinking" || this.state === "busy") && inState > 5.0) {
         o.bodyYaw += Math.sin(t * 1.8) * 0.08 * body;
         o.foreheadLight += 0.45 + 0.35 * Math.sin(t * 5);
@@ -1033,15 +1067,17 @@ export class Animator {
     o.finUser += k;
     o.bodyPitch += 0.07 * k * body;
     o.hoverZ += 0.04 * k * body;
+    o.headRoll += 0.045 * Math.sin(this.t * 1.5) * k * body;
     o.eyeW += 0.05 * level;
     o.eyeH += 0.1 * level;
     o.pupilSize += 0.12 * level;
-    o.finL += 0.2 * level;
-    o.finR += 0.2 * level;
+    o.finL += (0.2 + 0.1 * Math.sin(this.t * 4.5)) * level;
+    o.finR += (0.2 + 0.1 * Math.cos(this.t * 4.5)) * level;
   }
 
   // The mouth follows the voice: open with loudness, shaped by the vowels;
-  // each syllable squashes the eyes a touch and nods the head. Returns loudness.
+  // each syllable squashes the eyes a touch and nods the head, and gentle co-speech
+  // hand motions keep it expressive while it talks. Returns loudness.
   voice(target, dt) {
     const bands = this.t - this.audio.at < 0.3 ? this.audio.bands : SILENT;
     const shape = voiceShape(bands, (this.shape ||= {}));
@@ -1061,6 +1097,23 @@ export class Animator {
       target.glow += 0.06 * e;
       target.finUser *= 1 - w; // its own voice: its own color
       this.lastActivity = this.t;
+      // Organic co-speech arm and posture expressiveness (yields cleanly to explicit gestures and whiteboard work)
+      if (!this.gestures.busy && !this.board && !this.options.cameraFriendly) {
+        const bodyScale = (this.options.reducedMotion ? 0.18 : 1) * talkScale;
+        const energyGate = clamp((e - 0.06) * 1.55, 0, 1);
+        this.speakPhase += dt * (2.6 + e * 3.4);
+        const p = this.speakPhase;
+        const leftWave = Math.max(0, Math.sin(p)) * energyGate * bodyScale;
+        const rightWave = Math.max(0, Math.sin(p + 2.15)) * energyGate * bodyScale;
+        target.armLRaise += 0.28 * leftWave;
+        target.armLFwd += 0.32 * leftWave;
+        target.armLIn -= 0.14 * leftWave;
+        target.armRRaise += 0.28 * rightWave;
+        target.armRFwd += 0.32 * rightWave;
+        target.armRIn -= 0.14 * rightWave;
+        target.bodyPitch += 0.035 * energyGate * bodyScale;
+        target.headRoll += 0.045 * Math.sin(p * 0.55) * energyGate * bodyScale;
+      }
     }
     if (this.syllables.update(e, dt)) {
       this.springs.impulse("eyeH", -(1.6 + 1.6 * e));

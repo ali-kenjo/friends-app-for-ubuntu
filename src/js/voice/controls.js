@@ -15,6 +15,66 @@ const $ = (id) => document.getElementById(id);
 
 // actions: { ask(text), retryMic(), statusClicked(), toggleMute(), interrupt(), isFilming() }
 export function initControls(actions) {
+  // ---------- Unified Voice Options popover ----------
+  const moreButton = $("voice-more-btn");
+  const morePop = $("voice-more-pop");
+
+  function closeMorePop(refocus = false) {
+    if (!morePop || morePop.hidden) return;
+    morePop.hidden = true;
+    moreButton?.classList.remove("active");
+    moreButton?.setAttribute("aria-expanded", "false");
+    if (refocus) moreButton?.focus();
+  }
+
+  moreButton?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = morePop.hidden;
+    recording.closePop();
+    closeScenePop();
+    closeActivities();
+    morePop.hidden = !open;
+    moreButton.classList.toggle("active", open);
+    moreButton.setAttribute("aria-expanded", String(open));
+  });
+
+  // Clicking a tool inside Voice Options that opens its own panel/mode closes the popover cleanly
+  for (const id of ["voice-drafts-btn", "voice-board-btn", "voice-activities-btn", "voice-record", "voice-filming", "voice-fullscreen", "voice-scene", "voice-place", "voice-role"]) {
+    $(id)?.addEventListener("click", () => closeMorePop());
+  }
+
+  $("voice-hide-trigger")?.addEventListener("click", () => {
+    closeMorePop();
+    $("voice-hide")?.click();
+  });
+
+  // Dismiss popovers on outside click
+  document.addEventListener("pointerdown", (e) => {
+    if (morePop && !morePop.hidden && !morePop.contains(e.target) && !moreButton?.contains(e.target)) closeMorePop();
+    if (scenePop && !scenePop.hidden && !scenePop.contains(e.target) && !sceneButton?.contains(e.target)) closeScenePop();
+    if (activitiesPop && !activitiesPop.hidden && !activitiesPop.contains(e.target) && !activitiesButton?.contains(e.target)) closeActivities();
+  });
+
+  // First Escape closes an open popover instead of ending the voice call
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || voiceMode.hidden) return;
+    if (morePop && !morePop.hidden) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeMorePop(true);
+    } else if (scenePop && !scenePop.hidden) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeScenePop();
+      moreButton?.focus();
+    } else if (activitiesPop && !activitiesPop.hidden) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeActivities();
+      moreButton?.focus();
+    }
+  }, true);
+
   // ---------- The robot's scene settings, without leaving voice mode ----------
   const sceneButton = $("voice-scene");
   const scenePop = $("voice-scene-pop");
@@ -28,6 +88,7 @@ export function initControls(actions) {
   sceneButton.addEventListener("click", () => {
     const open = scenePop.hidden;
     recording.closePop();
+    closeActivities();
     scenePop.hidden = !open;
     sceneButton.classList.toggle("active", open);
     sceneButton.setAttribute("aria-expanded", String(open));
@@ -126,10 +187,36 @@ export function initControls(actions) {
   const voiceControls = voiceMode.querySelector(".voice-controls");
   let calmTimer = 0;
 
+  // Roving-tabindex fallback for the minimal voice toolbar when native focusgroup is unavailable
+  if (voiceControls && !("focusGroup" in HTMLElement.prototype)) {
+    const toolbarItems = () => [...voiceControls.querySelectorAll("button:not([hidden])")];
+    const items = toolbarItems();
+    items.forEach((b, i) => (b.tabIndex = i === 1 ? 0 : -1));
+    voiceControls.addEventListener("focusin", ({ target }) => {
+      const list = toolbarItems();
+      if (list.includes(target)) list.forEach((b) => (b.tabIndex = b === target ? 0 : -1));
+    });
+    voiceControls.addEventListener("keydown", (e) => {
+      const list = toolbarItems();
+      const idx = list.indexOf(document.activeElement);
+      if (idx < 0) return;
+      const rtl = getComputedStyle(voiceControls).direction === "rtl";
+      const step = e.key === "ArrowRight" ? (rtl ? -1 : 1) : e.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
+      let next = -1;
+      if (step) next = (idx + step + list.length) % list.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = list.length - 1;
+      if (next < 0) return;
+      e.preventDefault();
+      list.forEach((b, i) => (b.tabIndex = i === next ? 0 : -1));
+      list[next].focus();
+    });
+  }
+
   function calmAllowed() {
     if (!isRobotStyle() || voiceMode.hidden || actions.isFilming()) return false;
     if (status.state === "error" || status.state === "standby") return false;
-    if (!banner.hidden || !scenePop.hidden || recording.popOpen) return false;
+    if (!banner.hidden || !scenePop.hidden || !activitiesPop.hidden || (morePop && !morePop.hidden) || recording.popOpen) return false;
     if (!$("voice-drawer").hidden || typing()) return false;
     return !voiceTop.matches(":hover, :focus-within") && !voiceControls.matches(":hover, :focus-within");
   }
@@ -205,12 +292,16 @@ export function initControls(actions) {
     e.preventDefault();
   });
 
-  // Tap anywhere on canvas to interrupt
+  // Tap anywhere on canvas (or empty space in the 3D room) to interrupt
   canvas?.addEventListener("click", () => {
     if (status.state === "speaking") actions.interrupt();
   });
+  document.addEventListener("friends:robot-stage-tap", () => {
+    if (!voiceMode.hidden && status.state === "speaking") actions.interrupt();
+  });
 
   return {
+    closeMorePop,
     closeScenePop,
     closeActivities,
     showPermBanner,

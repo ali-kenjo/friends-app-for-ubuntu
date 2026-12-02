@@ -619,6 +619,68 @@ describe("Roaming and touch", () => {
     assert.strictEqual(a.pokes.count, 4);
     assert.ok([a.gestures.current?.name, ...a.gestures.queue.map((g) => g.name)].includes("celebrate"));
   });
+
+  test("touchZone routes head, cheek, arm, and belly taps to distinct reactions without throwing", () => {
+    const head = make();
+    assert.strictEqual(head.touchZone("head", { x: 0 }), true);
+    assert.strictEqual(head.moods.current(head.now), "happy");
+    const cheek = make();
+    assert.strictEqual(cheek.touchZone("cheek", { x: 0.4 }), true);
+    assert.strictEqual(cheek.moods.current(cheek.now), "surprised");
+    const arm = make();
+    assert.strictEqual(arm.touchZone("arm", { x: -0.5 }), true);
+    assert.strictEqual(arm.gestures.queue[0]?.name, "high_five");
+    const belly = make();
+    assert.strictEqual(belly.touchZone("belly", { x: 0 }), true);
+    assert.strictEqual(belly.gestures.queue[0]?.name, "hiccup");
+  });
+
+  test("interrupted() cancels speaking gestures, perks fins, and tilts attentively", () => {
+    const a = make();
+    const d = new director.Director(a);
+    d.openVoice();
+    d.voiceState("speaking");
+    d.toolEvent({ mood: "excited", gesture: "celebrate" });
+    a.update(0.1);
+    d.interrupted();
+    assert.ok(a.springs.state.finL.v > 1, "left fin perks on interrupt");
+    assert.ok(a.springs.state.finR.v > 1, "right fin perks on interrupt");
+    run(a, 0.4);
+    assert.strictEqual(a.pose.gesture, "tilt");
+  });
+
+  test("co-speech hand expressiveness animates arms while speaking and yields during explicit gestures", () => {
+    const a = make();
+    a.setState("speaking");
+    const quietArm = a.pose.armLFwd;
+    let maxFwd = quietArm;
+    for (let i = 0; i < 120; i++) {
+      a.setAudio([0.5, 0.8, 0.5, 0.2]);
+      const p = a.update(1 / 60);
+      maxFwd = Math.max(maxFwd, p.armLFwd, p.armRFwd);
+    }
+    assert.ok(maxFwd > quietArm + 0.08, `expected expressive co-speech arm motion (${maxFwd} vs ${quietArm})`);
+  });
+
+  test("thinking to speaking fires an attentive lift spark and questions trigger curious tilt", () => {
+    const a = make();
+    const d = new director.Director(a);
+    d.openVoice();
+    d.voiceState("thinking");
+    a.update(1 / 60);
+    d.voiceState("speaking");
+    assert.ok(a.springs.state.hoverY.v > 0.1, "hover lift spark on thinking->speaking");
+    assert.ok(a.springs.state.eyeSparkles.v > 0.5, "eye sparkle on thinking->speaking");
+
+    const q = classifier.classify("Wait, how does that work?", { role: "user" });
+    assert.strictEqual(q.question, true);
+    const a2 = make();
+    const d2 = new director.Director(a2);
+    d2.openVoice();
+    d2.userSaid("Wait, how does that work?");
+    a2.update(0.1);
+    assert.strictEqual(a2.pose.gesture, "tilt");
+  });
 });
 
 describe("Reactions: the switches in Settings really switch them", () => {

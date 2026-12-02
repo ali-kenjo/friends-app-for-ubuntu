@@ -18,21 +18,17 @@ describe("Talk, Missions and Today", { skip: !hasChrome && "no Chrome found" }, 
     h = await launch();
     page = h.page;
     await h.addLocalBrain();
-    // Missions are off until you turn them on (0.7.1): these tests are about the place, so it is on
-    const s = await h.api("GET", "/api/settings");
-    await h.api("PUT", "/api/settings", { ...s, missions: { ...s.missions, enabled: true } });
     await h.setLook({ width: 1280 });
   });
   after(async () => {
     await h?.close();
   });
 
-  test("the sidebar has four places, and Talk is where you start", async () => {
-    assert.deepStrictEqual(await page.$$eval(".nav .nav-item", (items) => items.map((i) => i.id)), ["nav-home", "nav-whiteboard", "nav-missions", "today-open"]);
+  test("the sidebar has three places, and Talk is where you start", async () => {
+    assert.deepStrictEqual(await page.$$eval(".nav .nav-item", (items) => items.map((i) => i.id)), ["nav-home", "nav-whiteboard", "today-open"]);
     assert.strictEqual(await shown(), "home");
     assert.strictEqual(await page.$eval("#nav-home", (el) => el.getAttribute("aria-current")), "page");
     assert.strictEqual(await visible("#main"), true);
-    assert.strictEqual(await visible("#view-missions"), false);
     assert.strictEqual(await visible("#view-today"), false);
   });
 
@@ -50,18 +46,12 @@ describe("Talk, Missions and Today", { skip: !hasChrome && "no Chrome found" }, 
   });
 
   test("the sidebar's places switch what shows, and the highlight follows", async () => {
-    await page.click("#nav-missions");
-    assert.strictEqual(await shown(), "missions");
-    assert.strictEqual(await visible("#view-missions"), true);
-    assert.strictEqual(await visible("#main"), false);
-    assert.strictEqual(await page.$eval("#nav-missions", (el) => el.getAttribute("aria-current")), "page");
-    assert.strictEqual(await page.$eval("#nav-home", (el) => el.getAttribute("aria-current")), null);
-    assert.strictEqual(await page.evaluate(() => location.hash), "#missions");
-    assert.strictEqual(await page.evaluate(() => document.activeElement.id), "missions-title", "the keyboard lands on the heading");
-
     await page.click("#today-open");
     assert.strictEqual(await shown(), "today");
     assert.strictEqual(await visible("#view-today"), true);
+    assert.strictEqual(await visible("#main"), false);
+    assert.strictEqual(await page.$eval("#today-open", (el) => el.getAttribute("aria-current")), "page");
+    assert.strictEqual(await page.$eval("#nav-home", (el) => el.getAttribute("aria-current")), null);
     assert.strictEqual(await page.evaluate(() => location.hash), "#today");
 
     await page.click("#nav-home");
@@ -69,19 +59,11 @@ describe("Talk, Missions and Today", { skip: !hasChrome && "no Chrome found" }, 
     assert.strictEqual(await page.evaluate(() => location.hash), "");
   });
 
-  test("the addresses still work: #today (the tray), #missions, #missions/<id>, #chat/<id>", async () => {
+  test("the addresses still work: #today, #whiteboard, #chat/<id>", async () => {
     await page.evaluate(() => (location.hash = "#today"));
     await page.waitForFunction(() => document.body.dataset.view === "today");
-    await page.evaluate(() => (location.hash = "#missions"));
-    await page.waitForFunction(() => document.body.dataset.view === "missions");
-    const seen = await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          document.addEventListener("friends:view", (e) => e.detail.detail && resolve(e.detail), { once: true });
-          location.hash = "#missions/abc-123";
-        })
-    );
-    assert.deepStrictEqual(seen, { name: "missions", detail: "abc-123" });
+    await page.evaluate(() => (location.hash = "#whiteboard"));
+    await page.waitForFunction(() => document.body.dataset.view === "whiteboard");
 
     const chats = await h.api("GET", "/api/chats");
     const id = chats[0].id;
@@ -91,29 +73,19 @@ describe("Talk, Missions and Today", { skip: !hasChrome && "no Chrome found" }, 
     await page.evaluate(() => document.getElementById("new-chat").click());
   });
 
-  test("Alt+1 to Alt+4 go to Talk, Missions, Today and the Robot", async () => {
+  test("Alt+1 to Alt+3 go to Talk, Today and the Robot", async () => {
     await page.keyboard.down("Alt");
     await page.keyboard.press("Digit2");
     await page.keyboard.up("Alt");
-    assert.strictEqual(await shown(), "missions");
-    await page.keyboard.down("Alt");
-    await page.keyboard.press("Digit3");
-    await page.keyboard.up("Alt");
     assert.strictEqual(await shown(), "today");
     await page.keyboard.down("Alt");
-    await page.keyboard.press("Digit4");
+    await page.keyboard.press("Digit3");
     await page.keyboard.up("Alt");
     assert.strictEqual(await shown(), "whiteboard");
     await page.keyboard.down("Alt");
     await page.keyboard.press("Digit1");
     await page.keyboard.up("Alt");
     assert.strictEqual(await shown(), "home");
-  });
-
-  test("Missions: an empty place invites you to give it a goal", async () => {
-    await page.click("#nav-missions");
-    assert.match(await page.$eval("#missions-root", (el) => el.textContent), /Give me a goal/);
-    await page.click("#nav-home");
   });
 
   test("Today: one box adds a task, a reminder or an event, and the day shows them", async () => {
@@ -165,7 +137,7 @@ describe("Talk, Missions and Today", { skip: !hasChrome && "no Chrome found" }, 
     await page.click("#plus-btn");
     assert.strictEqual(await visible("#plus-menu"), true);
     const items = await page.$$eval("#plus-menu .plus-item", (els) => els.map((e) => e.textContent.trim()));
-    assert.deepStrictEqual(items, ["Attach a file", "Calendar", "Gmail", "Drive", "News", "GitHub"]);
+    assert.deepStrictEqual(items, ["Attach a file", "Calendar", "Gmail", "Drive", "News"]);
     await page.keyboard.press("Escape");
     assert.strictEqual(await visible("#plus-menu"), false);
 

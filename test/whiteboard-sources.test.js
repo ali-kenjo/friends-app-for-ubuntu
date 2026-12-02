@@ -201,6 +201,6 @@ describe("Sources over the REST API", () => {
     assert.match(texts[1].data.text, /120 euros/);
     assert.match(texts[2].data.text, /A page of words/);
     const available = (await api("GET", "/api/whiteboards/available-sources")).data;
-    assert.ok(Array.isArray(available.vault) && available.chats.some((c) => c.id === chat.id) && available.notes.some((n) => n.id === note.id));
+    assert.ok(available.chats.some((c) => c.id === chat.id) && available.notes.some((n) => n.id === note.id));
   });
 });

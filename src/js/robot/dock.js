@@ -101,10 +101,3 @@ document.addEventListener("friends:robot-face", (e) => {
 
 // The robot is on screen next to the chat (so the AI may be offered its tools)
 export const dockShowing = () => (!dock.hidden && robot.engine?.active?.name === "dock") || (homeRobot.dataset.live === "true" && robot.engine?.active?.name === "home");
-
-// A mission is running or waiting (src/js/missions/): the robot looks busy, and the face picture says so
-document.addEventListener("friends:missions-active", (e) => {
-  const working = e.detail?.running > 0;
-  robot.director.working(working);
-  homeRobot.classList.toggle("working", working);
-});

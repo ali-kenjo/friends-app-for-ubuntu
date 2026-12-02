@@ -54,7 +54,7 @@ function resolvedMode(appMode = current) {
 
 function applyAll(s = getSettings()) {
   if (!s) return;
-  root.dataset.private = s.privacy?.localOnly === true ? "true" : "false";
+  root.dataset.private = "false";
   current = s.theme?.appearance || "dark";
   const mode = resolvedMode(current);
   const quality = detectHardwareTier(s);

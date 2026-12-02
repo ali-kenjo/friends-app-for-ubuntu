@@ -42,50 +42,32 @@ const CLOUD = [
   { id: "custom", label: "Any other service", company: "Your own address", color: "#8a8499", baseUrl: "", keyUrl: "", keyHint: "", keyPrefix: null, models: "list", quirks: {}, about: "Any service that speaks the OpenAI API: give its address and key", custom: true },
 ];
 
-// Servers that run models on this computer (or your network). The first is asked in Ollama's own API.
-const LOCAL = [
-  { id: "ollama", label: "Ollama", port: 11434, url: "http://127.0.0.1:11434", protocol: "ollama", download: "https://ollama.com/download", start: "ollama serve", about: "The easiest way to run models: pull one by name" },
-  { id: "lmstudio", label: "LM Studio", port: 1234, url: "http://127.0.0.1:1234/v1", protocol: "openai", download: "https://lmstudio.ai", start: "Open LM Studio, load a model, and start its local server", about: "A desktop app to find, load and chat with models" },
-  { id: "llamacpp", label: "llama.cpp, LocalAI or llamafile", port: 8080, url: "http://127.0.0.1:8080/v1", protocol: "openai", download: "https://github.com/ggml-org/llama.cpp", start: "llama-server -m model.gguf", about: "The engine under many tools, run directly" },
-  { id: "jan", label: "Jan", port: 1337, url: "http://127.0.0.1:1337/v1", protocol: "openai", download: "https://jan.ai", start: "Open Jan and switch on its local API server", about: "An open desktop app that runs models offline" },
-  { id: "vllm", label: "vLLM", port: 8000, url: "http://127.0.0.1:8000/v1", protocol: "openai", download: "https://docs.vllm.ai", start: "vllm serve <model>", about: "A fast server for a GPU computer" },
-  { id: "koboldcpp", label: "KoboldCpp", port: 5001, url: "http://127.0.0.1:5001/v1", protocol: "openai", download: "https://github.com/LostRuins/koboldcpp", start: "Start KoboldCpp with a model", about: "One file that runs models, with an OpenAI-style API" },
-  { id: "textgen", label: "text-generation-webui or TabbyAPI", port: 5000, url: "http://127.0.0.1:5000/v1", protocol: "openai", download: "https://github.com/oobabooga/text-generation-webui", start: "Start it with --api", about: "A web interface and API for many model formats" },
-  { id: "gpt4all", label: "GPT4All", port: 4891, url: "http://127.0.0.1:4891/v1", protocol: "openai", download: "https://www.nomic.ai/gpt4all", start: "Open GPT4All, Settings, and switch on the local API server", about: "A desktop app for private chat with local models" },
-  { id: "other", label: "Another server", port: 0, url: "", protocol: "openai", custom: true, download: "", start: "", about: "Any server with an OpenAI-style API on this computer or your network: give its address" },
-  { id: "sglang", label: "SGLang", port: 30000, url: "http://127.0.0.1:30000/v1", protocol: "openai", download: "https://docs.sglang.ai", start: "python -m sglang.launch_server --model-path <model>", about: "A fast server for a GPU computer" },
-];
-
 const cloud = (id) => CLOUD.find((s) => s.id === id) || null;
-const local = (id) => LOCAL.find((s) => s.id === id) || null;
 
 // What the page gets: no functions, keyPrefix as text
 function publicCatalog() {
   return {
     cloud: CLOUD.map(({ keyPrefix, ...s }) => ({ ...s, keyPattern: keyPrefix ? keyPrefix.source : "" })),
-    local: LOCAL,
   };
 }
 
 // ---------- Recognising what someone pasted ----------
-// A key or an address in one box: which service is it? { kind: "key"|"address"|"unknown", matches: [service ids], certain }
+// A key or an address in one box: which cloud service is it? { kind: "key"|"address"|"unknown", matches: [service ids], certain }
 function recognise(input) {
   const text = String(input || "").trim();
   if (!text) return { kind: "unknown", matches: [], certain: false };
 
-  // An address: http(s)://…, host:port, or localhost
-  if (/^https?:\/\//i.test(text) || /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/|$)/i.test(text) || /^[\w.-]+:\d{2,5}(\/|$)/.test(text)) {
+  // An address: http(s)://…
+  if (/^https?:\/\//i.test(text)) {
     let url;
     try {
-      url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `http://${text}`);
+      url = new URL(text);
     } catch {
       return { kind: "unknown", matches: [], certain: false };
     }
     const known = CLOUD.filter((s) => s.baseUrl).find((s) => new URL(s.baseUrl).host === url.host);
     if (known) return { kind: "address", matches: [known.id], certain: true, cloud: true };
-    const port = Number(url.port) || (url.protocol === "https:" ? 443 : 80);
-    const server = LOCAL.find((s) => s.port === port);
-    return { kind: "address", matches: server ? [server.id] : [], certain: Boolean(server), cloud: false, url: url.origin };
+    return { kind: "address", matches: ["custom"], certain: false, cloud: true, url: url.origin };
   }
 
   // A key: the prefixes that only one service uses, then the ones several do
@@ -99,4 +81,4 @@ function recognise(input) {
   return { kind: "unknown", matches: [], certain: false };
 }
 
-module.exports = { CLOUD, LOCAL, cloud, local, publicCatalog, recognise };
+module.exports = { CLOUD, cloud, publicCatalog, recognise };

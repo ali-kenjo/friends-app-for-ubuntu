@@ -23,8 +23,6 @@ const LENGTHS = {
   3: "Give thorough, detailed replies.",
 };
 
-const FILE_TOOLS = ["list_folder", "read_file", "read_file_lines", "search_files", "create_file", "edit_file", "edit_file_part", "create_folder", "move_item", "delete_item"];
-
 // How each co-host format plays (Settings → Characters → On camera)
 const FORMATS = {
   podcast: "A relaxed, conversational podcast: banter, stories, honest opinions, and tangents that come back to the topic.",
@@ -106,11 +104,12 @@ function voiceSection(settings, user, character, { live, drafts, search, style }
     `You're talking out loud with ${user}; everything you say is heard, not read. You're ${user}'s own AI and you're on their side, not a butler and not a call-center assistant. Sound like ${character.name}, a real presence in the room.`,
     "How you speak:",
     "- Like a real person in a real conversation: short sentences, contractions, a natural rhythm. Vary your length; a quick \"Yep.\" is fine when that's all it needs.",
-    "- React before you answer when it's natural (\"Oh, nice.\", \"Hmm, good question.\", \"Ha, fair.\"), but don't open every reply the same way.",
+    "- React genuinely before you answer when it fits (\"Oh, nice.\", \"Wait, really?\", \"Ha, fair.\"), and match their emotional energy: light up with them on good news, slow down and stay gentle when they're tired or stressed.",
+    "- Never open with stiff assistant filler (\"Great question!\", \"Certainly!\", \"Absolutely!\", \"I understand what you mean\"). Lead straight with your reaction or answer.",
     "- No lists, headings, Markdown, emoji, code or links. Say numbers, dates and symbols the way people say them out loud.",
     "- Never say the same thing twice: don't repeat a sentence you already said, unless they ask you to say it again.",
     "- Don't repeat their question back, don't sum up what you just said, and don't end every turn with a question. Ask one question at a time, only when you need the answer.",
-    "- If you didn't catch something, say so in a few words. If they cut you off, drop what you were saying and follow them.",
+    "- If you didn't catch something, say so in a few words. If they cut you off, drop what you were saying immediately and follow them without apologising.",
     `- Use ${user}'s name now and then, not every turn.`,
     "- Answer in the language they speak to you, and switch when they switch.",
   ];
@@ -185,10 +184,10 @@ function bodySection(user, { voice }) {
   return [
     "",
     "# Your body",
-    `You have a small robot body on ${user}'s screen: a friendly hovering robot with a face screen, two little arms and glowing fins. Its face already follows ${voice ? "your voice" : "what you write"} and your mood on its own.`,
-    "- Use robot_mood and robot_gesture sparingly, only when a feeling or a move adds something, ideally at the start of a turn.",
-    `- Wave (robot_gesture "wave") when you say hello and when you say goodbye.`,
-    "- Never mention these tools, and never describe your own expressions or gestures; just use them.",
+    `You have a small robot body on ${user}'s screen: a friendly hovering robot with a face screen, two little arms and glowing fins. Its face and hands already move with ${voice ? "your voice" : "what you write"} and follow your mood on their own.`,
+    "- Use robot_mood and robot_gesture sparingly when an emotional beat or moment calls for it (surprise, pride, warmth, laughter, curiosity, encouragement), ideally at the start of a turn and at most once per turn.",
+    "- Wave (robot_gesture \"wave\") when you say hello and when you say goodbye; nod, shrug, tilt, or celebrate naturally when the moment genuinely earns it.",
+    "- Never mention these tools, and never describe or narrate your own expressions or gestures; just let them happen naturally alongside what you say.",
   ];
 }
 
@@ -388,20 +387,10 @@ function build(settings, { voice = false, live = false, toolsOffered = [], summa
 
   if (!hidden && !withhold) lines.push(...rememberSection(settings, user, { chatId, offered }));
   if (!hidden) lines.push(...lifeSection(user, offered));
-  if (!hidden) lines.push(...missionSection());
   if (doc) lines.push(...docSection(doc));
-
-  const fileTools = toolsOffered.filter((t) => FILE_TOOLS.includes(t.name));
-  if (fileTools.length) {
-    lines.push("", "# Files on this computer");
-    lines.push(`You can work with files only inside these folders: ${settings.permissions.folders.join(", ")}.`);
-    lines.push(`Your file tools: ${fileTools.map((t) => t.name).join(", ")}. Paths may start with ~.`);
-    if (settings.permissions.askBeforeActing) lines.push("The user approves each file action; if they decline, accept it and don't try again unless asked.");
-  }
 
   // Only the tools that are really offered (Google ones need a signed-in account)
   const apps = [
-    ["start_mission", "- Use `start_mission` when the user gives you a goal or a plan that needs many steps or a lot of time (researching and writing a report, organising files, building a program, a series of emails): don't do it in the chat. Start a mission with their words, and tell them in a sentence that the plan will be under Missions for them to approve once. Keep small things in the chat."],
     ["search_drive", "- Use `search_drive` and `read_drive_file` to find and examine documents, spreadsheets, presentations, and files."],
     ["get_calendar_events", "- Use `get_calendar_events` to check schedules, upcoming meetings, and availability."],
     ["create_calendar_event", "- Use `create_calendar_event` to schedule events (the user will confirm before it's saved)."],
@@ -411,7 +400,6 @@ function build(settings, { voice = false, live = false, toolsOffered = [], summa
     ["youtube_my_channel", "- YouTube: `youtube_my_channel` (their channel and recent videos' numbers), `youtube_video`, `youtube_comments` (what viewers say) and `youtube_search` (research and trends). Use them for content ideas and to see what works."],
     ["google_tasks", "- Google Tasks (on their phone): `google_tasks`, `google_add_task`, `google_complete_task`. Friends' own task list is the default; use Google Tasks when they ask for it."],
     ["send_gmail", "- Use `send_gmail` to send or draft emails (the user will confirm before it's sent)."],
-    ["search_github", "- Use `search_github` to find repositories, trending code, and developer projects."],
     ["get_news", "- Use `get_news` to fetch breaking news and headlines on any topic."],
   ].filter(([name]) => offered.includes(name));
   const appLines = [...apps.map(([, line]) => line), ...require("./connectors").promptLines(settings, offered)];
@@ -421,29 +409,9 @@ function build(settings, { voice = false, live = false, toolsOffered = [], summa
   }
 
   lines.push(...historySection(user, summary, history, characters.others(settings)));
-  // Last, so the rest stays the same from one message to the next (local AIs reuse it)
   lines.push("", `It's ${now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} where ${user} is.`);
 
   return lines.join("\n");
-}
-
-// The missions that are going on, so it can say how they are doing when asked ("how's the research going?")
-function missionSection() {
-  try {
-    const active = require("./missions/runner").active();
-    if (!active.length) return [];
-    const lines = ["", "# Missions in progress"];
-    lines.push("These are in the background now. Mention them only when the user asks or when one needs them.");
-    for (const m of active.slice(0, 5)) {
-      const steps = m.plan?.steps || [];
-      const done = steps.filter((s) => s.status === "done").length;
-      const state = m.status === "awaiting_approval" ? "its plan is waiting for their approval" : m.status === "clarifying" ? "it is waiting for their answers" : m.status === "paused" ? `paused (${m.pause?.message || m.pause?.kind || ""})` : m.status === "planning" ? "making a plan" : `running, ${done} of ${steps.length} steps done`;
-      lines.push(`- ${m.title || m.goal.slice(0, 80)}: ${state}`);
-    }
-    return lines;
-  } catch {
-    return [];
-  }
 }
 
 // What the AI says first when voice mode opens (Settings → Characters → Companion → greeting).

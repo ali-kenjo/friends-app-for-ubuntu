@@ -169,22 +169,19 @@ describe("Cloud AIs", () => {
     assert.deepStrictEqual(brains.ofKind("cloud").map((b) => b.model), ["small-model", "claude-sonnet-5-5", "big-model"], "the default first, then the list's order");
   });
 
-  test("Private mode keeps every cloud AI out, and the AI for small jobs is the one you chose", async () => {
+  test("the AI for small jobs is the one you chose, and falls back if deleted", async () => {
     await brains.saveMany({ provider: "openai", service: "groq", baseUrl: ai.url(), key: "good-key", models: ["small-model", "big-model"] });
     const [first, second] = brains.publicState().brains;
-    assert.strictEqual(brains.forTask().id, first.id, "the default, by the routing mode");
+    assert.strictEqual(brains.forTask().id, first.id, "the default");
     settings.patch({ routing: { taskBrain: second.id } });
     assert.strictEqual(brains.forTask().id, second.id);
     brains.deleteBrain(second.id);
     assert.strictEqual(settings.get().routing.taskBrain, 0, "an AI that is gone can't be the one for small jobs");
-    settings.patch({ privacy: { localOnly: true } });
-    await assert.rejects(() => brains.saveBrain({ provider: "openai", service: "groq", baseUrl: ai.url(), key: "good-key", model: "small-model" }), /Private mode is on/);
-    await assert.rejects(() => brains.listModels({ provider: "openai", service: "groq", baseUrl: ai.url(), key: "good-key" }), /Private mode is on/);
   });
 
-  test("if one fails, the next of the same kind is tried (when Settings says so), never one of the other kind", async () => {
+  test("if one fails, the next cloud AI is tried (when Settings says so)", async () => {
     await brains.saveMany({ provider: "openai", service: "groq", baseUrl: ai.url(), key: "good-key", models: ["small-model", "big-model"] });
-    const deps = { has: brains.has, byKind: brains.getByKind, chosen: (id) => brains.getForChat(id), others: brains.othersOfKind, privateMode: false };
+    const deps = { has: brains.has, byKind: brains.getByKind, chosen: (id) => brains.getForChat(id), others: brains.othersOfKind };
     const plan = (fallback) => router.plan({ settings: { ...settings.get(), routing: { ...settings.get().routing, mode: "fixed", fallback } }, text: "hi", deps });
     assert.strictEqual(plan("off").steps.length, 1);
     const chain = plan("same-kind").steps;
@@ -192,17 +189,8 @@ describe("Cloud AIs", () => {
     assert.ok(chain.every((s) => s.kind === "cloud"));
     // and the chain really runs: the first fails, the second answers
     const tried = [];
-    const { step } = await router.execute(plan("same-kind"), { run: async (s, { started }) => { tried.push(s.brain.model); if (s.brain.model === "small-model") throw new Error("down"); started(); }, emit() {}, cloudAllowed: () => true, allowCloud() {}, confirmCloud: async () => true, track: false });
+    const { step } = await router.execute(plan("same-kind"), { run: async (s, { started }) => { tried.push(s.brain.model); if (s.brain.model === "small-model") throw new Error("down"); started(); }, emit() {}, track: false });
     assert.deepStrictEqual(tried, ["small-model", "big-model"]);
     assert.strictEqual(step.brain.model, "big-model");
-  });
-
-  test("an AI told it sees pictures is believed, one told it doesn't too", () => {
-    const settingsNow = { ...settings.get(), routing: { ...settings.get().routing, auto: { ...settings.get().routing.auto, attachments: true } } };
-    const reason = (local) => router.cloudReason({ text: "look", attachments: [{ mime: "image/png", name: "a.png" }], messages: [], settings: settingsNow, local });
-    assert.strictEqual(reason({ model: "tiny:latest", params: { vision: "yes" } }), null);
-    assert.match(reason({ model: "llava:7b", params: { vision: "no" } }), /can't see pictures/);
-    assert.strictEqual(reason({ model: "llava:7b" }), null, "by its name, as before");
-    assert.match(reason({ model: "tiny:latest" }), /can't see pictures/);
   });
 });

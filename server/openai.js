@@ -1,8 +1,6 @@
-// Local AI models, and anything else that speaks the OpenAI-compatible API:
-// Ollama, LM Studio, llama.cpp (llama-server), vLLM, Jan, LocalAI, KoboldCpp,
-// text-generation-webui... (open or closed source, on this computer, on your
-// network, or anywhere you point it at). It offers the same functions as
-// gemini.js, so the rest of the helper doesn't care which one answers.
+// Cloud AI services that speak the OpenAI-compatible API (ChatGPT, Claude, Groq, OpenRouter… see services.js).
+// It offers the same functions as gemini.js, so the rest of the helper doesn't care which one answers.
+// (The paths for a server without cloud set are left from the local-AI days; only cloud brains are made now.)
 //
 // create({ baseUrl, speechUrl, speechModel, cloud, label, quirks }) → { listModels, checkModel,
 //   streamChat, generateText, transcribe, speak }
@@ -12,7 +10,6 @@
 // for the token limit, no tools, a fixed list of models). Whatever else a service refuses (a temperature, a
 // token limit's name, a JSON mode) is learned from its answer once and left out afterwards.
 const logger = require("./logger");
-const voice = require("./voice");
 const { say } = require("./say");
 
 class LocalAiError extends Error {}
@@ -204,8 +201,8 @@ function create({ baseUrl, speechUrl = "", speechModel = "", cloud = false, labe
     if (res.status === 401 || res.status === 403) err = new LocalAiError(cloud ? say("{who} didn't accept the API key. Check it in Settings → AI & privacy.", { who }) : say("This AI server wants an API key, or didn't accept yours. Check it in Settings → AI & privacy."));
     else if (res.status === 402 || (cloud && /insufficient|quota|billing|credit|balance/i.test(detail))) err = new LocalAiError(`${say("{who} says there's no credit or quota left on this key.", { who })} ${detail ? detail.slice(0, 160) : ""}`.trim());
     else if (res.status === 429) err = new LocalAiError(say("{who} is limiting requests right now (too many, or a daily limit). Wait a moment, or use another AI.", { who }));
-    else if (res.status === 404 || /model .*(not found|does not exist)|not found, try pulling/i.test(detail)) {
-      err = new LocalAiError(`${say("The model \"{model}\" isn't available on this AI server.", { model: model || "" })} ${/ollama|11434/i.test(where + detail) ? say("Get it with: ollama pull {model}", { model: model || "<model>" }) : say("Load it in the server, or pick another model in Settings → AI & privacy.")}`);
+    else if (res.status === 404 || /model .*(not found|does not exist)/i.test(detail)) {
+      err = new LocalAiError(`${say("The model \"{model}\" isn't available on this AI service.", { model: model || "" })} ${say("Pick another model in Settings → AI & privacy.")}`);
     } else if (/context|too long|too many tokens|exceeds/i.test(detail)) err = new LocalAiError(say("The conversation doesn't fit into the model's context window. Start a new chat, lower the context window in Settings → AI & privacy, or raise the context size in your AI server."));
     else if (res.status >= 500) err = new LocalAiError(say("The AI server had a problem: {detail}", { detail: detail || res.status }));
     else err = new LocalAiError(detail || say("The AI server returned an error ({status}).", { status: res.status }));
@@ -361,58 +358,37 @@ function create({ baseUrl, speechUrl = "", speechModel = "", cloud = false, labe
     }
   }
 
-  // Where speech goes: a speech server set for this brain (Voice in its settings),
-  // else Friends' own local voice (see voice.js) when it's installed
-  async function speechTarget() {
-    if (speechBase) return { base: speechBase, own: false };
-    const own = await voice.ensure();
-    return own ? { base: own, own: true } : null;
-  }
+  const noVoice = () => say("This cloud AI doesn't have speech configured. Use a Gemini or OpenAI voice provider in Settings.");
 
-  const noVoice = () => say("Listening needs local voice. Set it up in Settings → AI & privacy (Local voice), or fill in a speech server under Voice in this brain's settings. You can also use a Gemini brain for voice.");
-
-  // Speech to text: POST /audio/transcriptions, as OpenAI, LocalAI, speaches and Whisper servers offer it
+  // Speech to text: POST /audio/transcriptions (OpenAI-compatible speech endpoint)
   async function transcribe({ key, audio }) {
-    const target = await speechTarget();
-    if (!target) throw new LocalAiError(noVoice());
+    if (!speechBase) throw new LocalAiError(noVoice());
     const form = new FormData();
     form.append("file", new Blob([Buffer.from(audio, "base64")], { type: "audio/wav" }), "speech.wav");
-    form.append("model", speechModel || (target.own ? "whisper" : "whisper-1"));
+    form.append("model", speechModel || "whisper-1");
     form.append("response_format", "json");
-    // Never forward the brain's API key to Friends' own local voice daemon
-    const speechKey = target.own ? "" : key;
-    const res = await request(`${target.base}/audio/transcriptions`, { method: "POST", headers: headers(speechKey), body: form }, speechModel);
+    const res = await request(`${speechBase}/audio/transcriptions`, { method: "POST", headers: headers(key), body: form }, speechModel);
     const data = await res.json().catch(() => ({}));
     return String(data.text || "").trim();
   }
 
-  // Text to speech, with a configured OpenAI-compatible speech server or Friends' own local voice.
+  // Text to speech, with a configured OpenAI-compatible speech endpoint.
   async function speak({ key, text, voice: wanted, gender } = {}) {
-    if (speechBase) {
-      const res = await request(`${speechBase}/audio/speech`, {
-        method: "POST",
-        headers: headers(key, { "Content-Type": "application/json" }),
-        body: JSON.stringify({
-          model: speechModel || "tts-1",
-          input: text,
-          voice: wanted || (gender === "male" ? "onyx" : "nova"),
-          response_format: "wav",
-        }),
-      });
-      return Buffer.from(await res.arrayBuffer());
-    }
-    const own = await voice.ensure();
-    if (!own) throw new LocalAiError("NO_TTS");
-    const res = await request(`${own}/audio/speech`, {
+    if (!speechBase) throw new LocalAiError("NO_TTS");
+    const res = await request(`${speechBase}/audio/speech`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // Piper has a female and a male voice per language: the character's gender picks one
-      body: JSON.stringify({ input: text, voice: gender === "male" || (!gender && wanted === "Charon") ? "male" : "female" }),
+      headers: headers(key, { "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        model: speechModel || "tts-1",
+        input: text,
+        voice: wanted || (gender === "male" ? "onyx" : "nova"),
+        response_format: "wav",
+      }),
     });
     return Buffer.from(await res.arrayBuffer());
   }
 
-  return { name: cloud ? "cloud" : "local", listModels, checkModel, generateText, streamChat, transcribe, speak };
+  return { name: "cloud", listModels, checkModel, generateText, streamChat, transcribe, speak };
 }
 
 // "http://localhost:11434" → "http://localhost:11434/v1" (what most servers expect)

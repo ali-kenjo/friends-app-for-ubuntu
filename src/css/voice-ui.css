@@ -1,25 +1,34 @@
-/* The voice screen's top bar and banners, in one place (they used to be spread over several files).
-   It wraps instead of squeezing: status and buttons on the first line, the six looks below on a
-   narrow window. */
+/* The voice screen's top bar, minimal status chrome, and unified Voice Options popover.
+   Only live status and active badges (REC / ON AIR) sit at the top; all secondary controls
+   live behind the single More button in the bottom capsule. */
 .voice-top {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2) var(--space-2h);
+  justify-content: space-between;
+  gap: var(--space-3);
   width: 100%;
   max-width: 1200px;
   padding-inline: var(--space-4);
+  pointer-events: none;
+}
+
+.voice-top > * {
+  pointer-events: auto;
 }
 
 .voice-status {
   order: 1;
   margin-inline-end: auto;
-  max-width: min(20rem, 100%);
+  max-width: min(34rem, calc(100vw - 8rem));
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--fs-base);
+}
+
+.voice-mode[data-state="speaking"] .voice-status {
+  cursor: pointer;
 }
 
 .voice-status > span:last-child {
@@ -27,39 +36,247 @@
   text-overflow: ellipsis;
 }
 
-.voice-theme-bar {
-  order: 20;
-  flex: 1 1 100%;
-  justify-content: flex-start;
+.voice-top-badges {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
-.voice-character-switch,
-.voice-onair,
-.voice-rec-badge,
-.voice-speed-pill {
-  order: 5;
+.voice-onair-badge {
+  display: none;
+  align-items: center;
+  gap: var(--space-1h);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 77, 77, 0.22);
+  border: 1px solid rgba(255, 77, 77, 0.55);
+  color: #ffd0d0;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 14px rgba(255, 77, 77, 0.35);
 }
 
-.voice-top-btn {
-  order: 6;
+.voice-mode.on-air .voice-onair-badge {
+  display: inline-flex;
 }
 
-/* Wide enough: everything on one line, the looks in the middle */
-@media (min-width: 1100px) {
-  .voice-theme-bar {
-    order: 2;
-    flex: 0 1 auto;
+/* ---------- Unified Voice Options popover ---------- */
+.voice-more-pop {
+  position: absolute;
+  bottom: 114px;
+  left: 50%;
+  z-index: var(--z-panel);
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(72vh, 540px);
+  overflow-y: auto;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3h);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  background: rgba(20, 21, 24, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.voice-more-pop[hidden],
+.voice-mode.ui-hidden .voice-more-pop,
+.voice-mode.filming .voice-more-pop,
+body.voice-clean-stage .voice-more-pop {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-more-pop {
+    animation: voice-pop-in 0.18s cubic-bezier(0.2, 0.9, 0.25, 1);
   }
 }
 
-/* A phone: the looks are icons-first and scroll */
+@keyframes voice-pop-in {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.voice-more-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.voice-more-section + .voice-more-section {
+  padding-top: var(--space-3);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.voice-more-heading {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.voice-more-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-more-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.voice-more-stage-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.voice-menu-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+
+.voice-menu-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.voice-menu-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .voice-menu-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.voice-menu-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 85%, white);
+  outline-offset: 2px;
+}
+
+.voice-menu-btn.active,
+.voice-menu-btn[aria-pressed="true"],
+.voice-menu-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 26%, rgba(255, 255, 255, 0.06));
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: #fff;
+}
+
+.voice-menu-btn.voice-robot-only {
+  display: none;
+}
+
+.voice-mode.robot-style .voice-menu-btn.voice-robot-only {
+  display: inline-flex;
+}
+
+.voice-menu-btn.rec .rec-dot {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #ff5a5f;
+  transition: border-radius var(--dur-base), transform var(--dur-base);
+}
+
+.voice-mode.recording .voice-menu-btn.rec {
+  background: rgba(255, 90, 95, 0.22);
+  border-color: rgba(255, 90, 95, 0.65);
+  color: #ffd0d0;
+}
+
+.voice-mode.recording .voice-menu-btn.rec .rec-dot {
+  border-radius: 3px;
+  transform: scale(0.85);
+}
+
+.voice-more-pop .voice-theme-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1h);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+  overflow: visible;
+}
+
+.voice-more-pop .voice-theme-btn {
+  min-block-size: 36px;
+  padding: var(--space-1) var(--space-2h);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.voice-more-pop .voice-theme-btn.active {
+  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.06));
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* Subtle dot on the More button when unseen drafts or active tools need attention */
+.voice-more-dot {
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(24, 25, 28, 0.9);
+}
+
+.voice-more-dot[hidden] {
+  display: none;
+}
+
+/* A phone: compact grid and spacing */
 @media (max-width: 560px) {
   .voice-top {
     padding-inline: var(--space-2);
   }
 
-  .voice-theme-btn {
-    padding-inline: var(--space-2h);
+  .voice-more-pop {
+    bottom: 98px;
+    padding: var(--space-3);
+  }
+
+  .voice-more-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .voice-perm-banner {
@@ -112,16 +329,35 @@
 
 /* ON AIR is the one thing that must never be missed */
 .voice-onair {
-  min-height: var(--target);
+  min-height: 36px;
 }
 
 .voice-onair.on {
   box-shadow: 0 0 0 2px #ff4d4d, 0 0 14px rgba(255, 77, 77, 0.55);
 }
 
-/* On a phone the controls fill the width: the "hide everything" button sits above them */
+/* Hide-everything button stays completely out of the way until UI is hidden */
+.voice-hide-btn {
+  display: none;
+}
+
+.voice-mode.ui-hidden .voice-hide-btn {
+  display: grid;
+}
+
 @media (max-width: 560px) {
   .voice-hide-btn {
     inset-block-end: 6.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .voice-more-pop,
+  .voice-menu-btn {
+    border: 1px solid ButtonText;
+  }
+  .voice-menu-btn[aria-pressed="true"],
+  .voice-menu-btn.active {
+    outline: 2px solid Highlight;
   }
 }

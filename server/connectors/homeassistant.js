@@ -1,8 +1,7 @@
 // Home Assistant: your lights, switches, heating, media and scenes, by voice
 // ("Atlas, lights off"). Uses your Home Assistant address and a long-lived
 // access token. Locks, alarms, garage doors and covers always ask first;
-// everything else asks only when you want it to. Works in Private mode when
-// Home Assistant is on your own network.
+// everything else asks only when you want it to.
 const { api, isPrivateAddress } = require("../net");
 const { str, num, oneOf, fn } = require("./schema");
 

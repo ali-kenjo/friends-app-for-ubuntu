@@ -272,9 +272,6 @@ async function main() {
           await sleep(250);
           await scan(`today-${tab}`, lang, theme, pack);
         }
-        await click("#nav-missions");
-        await sleep(500);
-        await scan("missions", lang, theme, pack);
         await click("#nav-home");
         await sleep(300);
 
@@ -364,9 +361,6 @@ async function main() {
         await click("#today-open");
         await sleep(400);
         await scan("today", lang, theme, pack);
-        await click("#nav-missions");
-        await sleep(400);
-        await scan("missions", lang, theme, pack);
         await click("#nav-home");
         await sleep(250);
         await click("#settings-btn");

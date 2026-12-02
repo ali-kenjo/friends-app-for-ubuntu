@@ -11,8 +11,6 @@ import "./subtabs.js";
 import "./brains.js";
 import "./ai-answers.js";
 import "./ai-privacy.js";
-import "./ai-device.js";
-import "./permissions.js";
 import "./memory.js";
 import "./personality.js";
 import "./characters.js";
@@ -20,8 +18,6 @@ import "./activities.js";
 import "./episodes.js";
 import "./life.js";
 import "./apps.js";
-import "./missions/index.js";
-import "./specialists.js";
 import "./updates.js";
 import "./composer.js";
 import "./onboarding.js";
@@ -51,7 +47,7 @@ initSubtitlesUI();
 // Initialize v1.0 Studio / Behavior / World / AI Runtime
 initRoomContextBridge();
 
-// The address (#today, #missions, #voice, #chat/<id>) says where to start
+// The address (#today, #voice, #chat/<id>) says where to start
 startViews();
 
 // Check if launched with ?voice=true or ?voice=1

@@ -75,15 +75,4 @@ describe("Updates in Settings", { skip: !CHROME && "no Chrome found" }, () => {
     await page.waitForFunction(() => /limiting requests/.test(document.getElementById("update-problem")?.innerText || ""), { timeout: 8000 });
     behave.status = 200;
   });
-
-  test("Private mode switches Check now off and says why", async () => {
-    const settings = require("../../server/settings");
-    settings.set({ ...settings.get(), privacy: { localOnly: true } });
-    await page.click("#settings-close");
-    await page.click("#settings-btn");
-    await page.click("#tab-data");
-    await page.waitForFunction(() => /Private mode is on/.test(document.getElementById("update-line")?.innerText || ""), { timeout: 8000 });
-    assert.strictEqual(await page.$eval("#update-check", (el) => el.disabled), true);
-    settings.set({ ...settings.get(), privacy: { localOnly: false } });
-  });
 });

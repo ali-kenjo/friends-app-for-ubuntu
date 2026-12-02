@@ -33,7 +33,6 @@
   <link rel="stylesheet" href="css/apps.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/shell.css">
-  <link rel="stylesheet" href="css/missions.css">
   <link rel="stylesheet" href="css/whiteboard.css">
   <link rel="stylesheet" href="css/ai.css">
   <link rel="stylesheet" href="css/rtl.css">
@@ -74,11 +73,6 @@
           <svg class="face-mini nav-robot-face" viewBox="0 0 24 24" aria-hidden="true"><rect class="face-shell" x="1" y="3" width="22" height="18" rx="7"/><rect class="face-screen" x="3.6" y="5.6" width="16.8" height="12.8" rx="5"/><rect class="face-eye" x="7.6" y="8.6" width="2.8" height="5.4" rx="1.4"/><rect class="face-eye" x="13.6" y="8.6" width="2.8" height="5.4" rx="1.4"/><path class="face-mouth" d="M10.2 15.4q1.8 1.2 3.6 0"/></svg>
           <span>Robot</span>
           <span class="nav-live" id="nav-robot-state" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="nav-item" id="nav-missions" data-view="missions" title="Give it a goal and it gets done in the background">
-          <svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h11l-2 3.5L16 12H5"/></svg>
-          <span>Missions</span>
-          <span class="nav-badge" id="missions-badge" hidden></span>
         </button>
         <button type="button" class="nav-item" id="today-open" data-view="today" title="Tasks, reminders, habits, journal and calendar">
           <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/><polyline points="9 15 11 17 15 13"/></svg>
@@ -194,35 +188,20 @@
           </div>
           <p class="greeting" id="greeting">Hello</p>
           <p class="home-sub" id="home-sub">What are we doing today?</p>
-          <!-- A mission is running or waiting for you (src/js/missions/) -->
-          <a class="home-mission-note" id="home-mission-note" href="#missions" hidden></a>
         </div>
 
         <!-- First run: nothing answers yet (src/js/onboarding.js) -->
         <section class="onboarding" id="onboarding" aria-labelledby="onboarding-title" hidden>
           <h2 id="onboarding-title">Let's get you chatting</h2>
-          <p class="onboarding-lead">Friends needs an AI to answer you. Pick one below to chat, draw on the shared whiteboard, and run background missions. You can change it, or add more, at any time in Settings.</p>
+          <p class="onboarding-lead">Friends needs a cloud AI to answer you. Connect one below to chat, talk in voice mode, and draw on the shared whiteboard. You can change it, or add more, at any time in Settings.</p>
 
           <div class="onboarding-options">
-            <div class="onboarding-option" id="onb-local">
-              <div class="onboarding-option-head">
-                <span class="onboarding-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
-                <div>
-                  <h3>An AI on this computer</h3>
-                  <p>Private: your messages never leave this computer. Works offline.</p>
-                </div>
-              </div>
-              <p class="onboarding-status" id="onb-local-status" role="status">Looking for an AI on this computer…</p>
-              <div class="onboarding-actions" id="onb-local-actions"></div>
-              <p class="onboarding-help" id="onb-local-help" hidden data-i18n-html="onb.localHelp">None found yet. Install <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Ollama</a> (free), run <code>ollama pull llama3.2</code> in a terminal, then look again.</p>
-            </div>
-
             <form class="onboarding-option onb-cloud" id="onb-cloud">
               <div class="onboarding-option-head">
                 <span class="onboarding-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 0 9.5z"/></svg></span>
                 <div>
                   <h3>A cloud AI: Gemini, ChatGPT, Claude…</h3>
-                  <p>Faster and smarter. Your messages are sent to the company to be answered. Paste a key and Friends recognises the service.</p>
+                  <p>Paste an API key and Friends recognises the service. Your chats, settings, and memories are stored locally on this computer.</p>
                 </div>
               </div>
               <label class="onboarding-key">
@@ -245,7 +224,6 @@
                 <select class="field" data-setting="aiVoice.provider">
                   <option value="gemini-live">Gemini Live (Google)</option>
                   <option value="openai-realtime">OpenAI Realtime</option>
-                  <option value="local-pipeline">On this computer (speech, a local AI, a voice)</option>
                   <option value="text-sandbox">Typing only, no microphone (for trying things out)</option>
                 </select>
               </label>
@@ -272,24 +250,7 @@
           </details>
 
           <div class="onboarding-foot">
-            <label class="onboarding-private">
-              <input type="checkbox" class="toggle" data-setting="privacy.localOnly">
-              <span data-i18n-html="onb.private"><strong>Private mode</strong> Only an AI on this computer answers, and nothing is sent to the internet.</span>
-            </label>
             <button type="button" class="link-btn" id="onb-skip">Not now</button>
-          </div>
-        </section>
-
-        <!-- After the AI is set up: Missions exist (shown once, src/js/onboarding.js) -->
-        <section class="intro-card" id="missions-intro" aria-labelledby="missions-intro-title" hidden>
-          <span class="intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h11l-2 3.5L16 12H5"/></svg></span>
-          <div class="intro-text">
-            <h2 id="missions-intro-title">One more thing: Missions</h2>
-            <p>Give it a goal (research something, tidy your files, write and test a small program) and it makes a plan. You approve it once, and it gets done in the background.</p>
-          </div>
-          <div class="intro-actions">
-            <button type="button" class="btn btn-primary" id="missions-intro-go">See Missions</button>
-            <button type="button" class="link-btn" id="missions-intro-dismiss">Maybe later</button>
           </div>
         </section>
 
@@ -298,7 +259,7 @@
           <span class="intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span>
           <div class="intro-text">
             <h2 id="sounds-intro-title">Soft room sounds?</h2>
-            <p>Friends can play gentle, warm chimes when a mission finishes or a message arrives. They are made right here in your browser and stay off unless you want them.</p>
+            <p>Friends can play gentle, warm chimes when a reminder goes off or a message arrives. They are made right here in your browser and stay off unless you want them.</p>
           </div>
           <div class="intro-actions">
             <button type="button" class="btn btn-primary" id="sounds-intro-enable">Turn on soft sounds</button>
@@ -306,12 +267,12 @@
           </div>
         </section>
 
-        <!-- What's new in 0.7 card (src/js/onboarding.js) -->
+        <!-- What's new card (src/js/onboarding.js) -->
         <section class="intro-card" id="whats-new-intro" aria-labelledby="whats-new-intro-title" hidden>
           <span class="intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
           <div class="intro-text">
-            <h2 id="whats-new-intro-title">What's new in Friends 0.7</h2>
-            <p>Cozy theme packs and procedural room sounds, an interactive shared whiteboard, hardened background Missions with specialist AI roles, official Reddit discussions, and a paired Telegram bot companion.</p>
+            <h2 id="whats-new-intro-title">Welcome to Friends</h2>
+            <p>Cozy theme packs and procedural room sounds, an interactive shared whiteboard, and a lively 3D robot companion.</p>
           </div>
           <div class="intro-actions">
             <button type="button" class="btn btn-primary" id="whats-new-intro-explore">Explore what's new</button>
@@ -351,10 +312,6 @@
                 <svg viewBox="0 0 24 24"><path d="M19 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1m2 13a2 2 0 0 1-2-2V7m2 13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M7 16h6M7 8h6m-6 4h6"/></svg>
                 <span>News</span>
               </button>
-              <button type="button" class="plus-item ws-pill" role="menuitem" data-app="github" title="GitHub">
-                <svg viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
-                <span>GitHub</span>
-              </button>
             </div>
           </div>
           <input type="file" id="attach-input" multiple hidden
@@ -382,20 +339,6 @@
         </button>
       </div>
     </main>
-
-    <!-- Missions: everything the assistant does for you in the background (src/js/missions/) -->
-    <section class="view" id="view-missions" data-view="missions" role="main" aria-labelledby="missions-title" hidden>
-      <header class="topbar view-bar">
-        <button class="icon-btn sidebar-show" data-sidebar-open title="Show the sidebar" aria-controls="sidebar">
-          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
-        </button>
-        <h1 class="view-title" id="missions-title" tabindex="-1">Missions</h1>
-        <div class="view-actions" id="missions-actions"></div>
-      </header>
-      <div class="view-scroll">
-        <div class="view-body" id="missions-root"></div>
-      </div>
-    </section>
 
     <!-- Today: your day in one calm place -->
     <section class="view" id="view-today" data-view="today" role="main" aria-labelledby="life-title" hidden>
@@ -624,37 +567,14 @@
             <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><polyline points="9 12 11 14 15 10"/></svg>
             <span>AI &amp; privacy</span>
           </button>
-          <button class="tab" data-tab="specialists" role="tab" id="tab-specialists" aria-controls="pane-specialists" aria-selected="false" tabindex="-1">
-            <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><line x1="9" y1="2" x2="9" y2="6"/><line x1="15" y1="2" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="22"/><line x1="15" y1="18" x2="15" y2="22"/><line x1="2" y1="9" x2="6" y2="9"/><line x1="2" y1="15" x2="6" y2="15"/><line x1="18" y1="9" x2="22" y2="9"/><line x1="18" y1="15" x2="22" y2="15"/></svg>
-            <span>Specialists</span>
-          </button>
-          <button class="tab" data-tab="missions" role="tab" id="tab-missions" aria-controls="pane-missions" aria-selected="false" tabindex="-1">
-            <svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h11l-2 3.5L16 12H5"/></svg>
-            <span>Missions</span>
-            <span class="badge-labs">Labs</span>
-          </button>
           <div class="nav-group" role="presentation">Extras</div>
           <button class="tab" data-tab="integrations" role="tab" id="tab-integrations" aria-controls="pane-integrations" aria-selected="false" tabindex="-1">
             <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
             <span>Connected apps</span>
           </button>
-          <button class="tab" data-tab="telegram" role="tab" id="tab-telegram" aria-controls="pane-telegram" aria-selected="false" tabindex="-1">
-            <svg viewBox="0 0 24 24"><path d="M21 4 3 11l6 2 2 6 3-4 5 3z"/><path d="M9 13l8-6"/></svg>
-            <span>Telegram</span>
-            <span class="badge-labs">Labs</span>
-          </button>
-          <button class="tab" data-tab="reddit" role="tab" id="tab-reddit" aria-controls="pane-reddit" aria-selected="false" tabindex="-1">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/><path d="M9.5 15c.8.6 1.7.9 2.5.9s1.7-.3 2.5-.9"/><path d="M14 6l3-2M17 4a1 1 0 1 1 0 2 1 1 0 0 1 0-2"/></svg>
-            <span>Reddit</span>
-            <span class="badge-labs">Labs</span>
-          </button>
           <button class="tab" data-tab="notifications" role="tab" id="tab-notifications" aria-controls="pane-notifications" aria-selected="false" tabindex="-1">
             <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             <span>Notifications</span>
-          </button>
-          <button class="tab" data-tab="notes" role="tab" id="tab-notes" aria-controls="pane-notes" aria-selected="false" tabindex="-1">
-            <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><line x1="9" y1="8" x2="15" y2="8"/></svg>
-            <span>Notes vault</span>
           </button>
           <button class="tab" data-tab="life" role="tab" id="tab-life" aria-controls="pane-life" aria-selected="false" tabindex="-1">
             <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/><polyline points="9 15 11 17 15 13"/></svg>
@@ -940,7 +860,7 @@
           <label class="row">
             <div>
               <div class="row-label">Celebrations</div>
-              <div class="row-desc">A warm chord when a mission finishes or you keep a habit streak</div>
+              <div class="row-desc">A warm chord when you complete a task or keep a habit streak</div>
             </div>
             <input type="checkbox" class="toggle" checked data-setting="sound.celebrations">
           </label>
@@ -975,7 +895,6 @@
               <button type="button" class="subtab active" role="tab" id="subtab-ais" data-subtab="ais" aria-controls="subpane-ais" aria-selected="true">Your AIs</button>
               <button type="button" class="subtab" role="tab" id="subtab-answers" data-subtab="answers" aria-controls="subpane-answers" aria-selected="false" tabindex="-1">Answers</button>
               <button type="button" class="subtab" role="tab" id="subtab-privacy" data-subtab="privacy" aria-controls="subpane-privacy" aria-selected="false" tabindex="-1">Privacy</button>
-              <button type="button" class="subtab" role="tab" id="subtab-device" data-subtab="device" aria-controls="subpane-device" aria-selected="false" tabindex="-1">This computer</button>
             </div>
 
             <!-- ===== Your AIs ===== -->
@@ -983,7 +902,7 @@
               <div class="subhead">
                 <div>
                   <div class="subhead-title">Add an AI</div>
-                  <p class="hint">Run models on this computer, or use a cloud service. Add as many as you like.</p>
+                  <p class="hint">Connect cloud AI services like Gemini, ChatGPT, Claude, OpenRouter, or Groq. Add as many as you like.</p>
                 </div>
                 <button type="button" class="btn btn-primary" id="brain-add">
                   <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -992,44 +911,18 @@
               </div>
 
               <form class="smart-add" id="smart-add" autocomplete="off">
-                <label class="smart-label" for="smart-input">Paste an API key or a server address</label>
+                <label class="smart-label" for="smart-input">Paste an API key or a service address</label>
                 <div class="smart-row">
-                  <input class="field" id="smart-input" type="text" placeholder="sk-…, AIza…, gsk_…, or http://localhost:1234" spellcheck="false" autocomplete="off">
+                  <input class="field" id="smart-input" type="text" placeholder="sk-…, AIza…, gsk_…, or https://api.example.com/v1" spellcheck="false" autocomplete="off">
                   <button type="submit" class="btn" id="smart-go">Continue</button>
                 </div>
-                <p class="row-desc" id="smart-hint">Friends works out which service it belongs to.</p>
+                <p class="row-desc" id="smart-hint">Friends works out which cloud service it belongs to.</p>
               </form>
-
-              <div class="local-card" id="local-card" aria-live="polite">
-                <div class="local-card-head">
-                  <div>
-                    <div class="row-label">AI on this computer</div>
-                    <div class="row-desc" id="local-card-status">Looking for AI model servers…</div>
-                  </div>
-                  <button type="button" class="btn small" id="local-refresh">Look again</button>
-                </div>
-                <div class="local-servers" id="local-servers"></div>
-                <div class="local-help" id="local-help" hidden>
-                  <p>No AI server is running on this computer yet. To get one:</p>
-                  <ol>
-                    <li data-i18n-html="local.help1">Install <strong>Ollama</strong> from <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com/download</a> (or LM Studio, Jan, llama.cpp…).</li>
-                    <li data-i18n-html="local.help2">Get a model, e.g. run <code>ollama pull llama3.2</code> in a terminal. <em>This computer</em> suggests ones that fit.</li>
-                    <li data-i18n-html="local.help3">Click <em>Look again</em>. It appears here, one click adds it.</li>
-                  </ol>
-                </div>
-                <div class="local-voice" id="local-voice">
-                  <div>
-                    <div class="row-label">Local voice</div>
-                    <div class="row-desc" id="local-voice-status">Talk to a local AI and hear it answer, all on this computer.</div>
-                  </div>
-                  <button type="button" class="btn small" id="local-voice-btn">Set up</button>
-                </div>
-              </div>
 
               <div class="subhead">
                 <div>
                   <div class="subhead-title">Your AIs</div>
-                  <p class="hint" id="brain-list-hint">The AIs Friends can use. The star marks the default; the arrows set the order they are tried in.</p>
+                  <p class="hint" id="brain-list-hint">The cloud AIs Friends can use. The star marks the default; the arrows set the fallback order.</p>
                 </div>
               </div>
               <ul class="brain-list" id="brain-list"></ul>
@@ -1040,75 +933,9 @@
             <div class="subpane" id="subpane-answers" data-subpane="answers" role="tabpanel" aria-labelledby="subtab-answers">
               <div class="subhead">
                 <div>
-                  <div class="subhead-title">Which AI answers</div>
-                  <p class="hint">Use a local AI, a cloud AI, or both, and let Friends choose per message.</p>
+                  <div class="subhead-title">Answers &amp; fallback</div>
+                  <p class="hint">Control which cloud AI handles replies and small background tasks.</p>
                 </div>
-              </div>
-
-              <label class="row">
-                <div>
-                  <div class="row-label">Mode</div>
-                  <div class="row-desc" id="routing-mode-desc">The same choice is in the model menu next to the message box.</div>
-                </div>
-                <select class="field" data-setting="routing.mode" id="routing-mode">
-                  <option value="fixed">One AI (the one you pick)</option>
-                  <option value="auto">Auto</option>
-                  <option value="dynamic">Dynamic</option>
-                  <option value="fastest">Fastest</option>
-                  <option value="local">Local only</option>
-                  <option value="cloud">Cloud only</option>
-                </select>
-              </label>
-
-              <div class="routing-options" id="routing-options">
-                <label class="row" data-for="auto dynamic fastest">
-                  <div>
-                    <div class="row-label">Ask before using the cloud</div>
-                    <div class="row-desc">In Auto, Dynamic and Fastest, your message only goes to a cloud AI after you agree</div>
-                  </div>
-                  <select class="field" data-setting="routing.askBeforeCloud">
-                    <option value="chat">Once per chat</option>
-                    <option value="always">Every time</option>
-                    <option value="never">Never ask</option>
-                  </select>
-                </label>
-
-                <details class="advanced" id="routing-advanced">
-                  <summary>More routing rules</summary>
-                  <div class="row-label routing-sub" data-for="auto dynamic">Auto and Dynamic send a message to the cloud when…</div>
-                  <label class="row" data-for="auto dynamic">
-                    <div><div class="row-label">It has a PDF or picture</div><div class="row-desc">Local models can't read PDFs, and most can't see pictures</div></div>
-                    <input type="checkbox" class="toggle" data-setting="routing.auto.attachments">
-                  </label>
-                  <label class="row" data-for="auto dynamic">
-                    <div><div class="row-label">The chat is very long</div><div class="row-desc">When it no longer fits the local model's memory</div></div>
-                    <input type="checkbox" class="toggle" data-setting="routing.auto.longChats">
-                  </label>
-                  <label class="row" data-for="auto dynamic">
-                    <div><div class="row-label">It's a hard question</div><div class="row-desc">Long, detailed, code or multi-step requests</div></div>
-                    <input type="checkbox" class="toggle" data-setting="routing.auto.hardQuestions">
-                  </label>
-                  <label class="row" data-for="auto dynamic">
-                    <div><div class="row-label">Keep voice answers local</div><div class="row-desc">Spoken answers use the local AI when there is one, for speed</div></div>
-                    <input type="checkbox" class="toggle" data-setting="routing.auto.voiceLocal">
-                  </label>
-
-                  <div class="row-label routing-sub" data-for="dynamic">Dynamic mode</div>
-                  <label class="row" data-for="dynamic">
-                    <div><div class="row-label">Switch when the local AI is slow or fails</div><div class="row-desc">If it stays silent, errors or sends nothing, the cloud answers instead, and the local AI is left alone for 10 minutes</div></div>
-                    <input type="checkbox" class="toggle" data-setting="routing.dynamic.escalate">
-                  </label>
-                  <label class="row" data-for="dynamic">
-                    <div><div class="row-label">Patience with the local AI</div><div class="row-desc">How long it may stay silent before the cloud takes over. Loading a model counts; slow thinkers need more</div></div>
-                    <select class="field" data-setting="routing.dynamic.slowSeconds" data-type="number">
-                      <option value="15">15 seconds</option>
-                      <option value="30">30 seconds</option>
-                      <option value="45">45 seconds</option>
-                      <option value="90">90 seconds</option>
-                      <option value="180">3 minutes</option>
-                    </select>
-                  </label>
-                </details>
               </div>
 
               <label class="row">
@@ -1140,11 +967,11 @@
               <label class="row">
                 <div>
                   <div class="row-label">If the AI fails</div>
-                  <div class="row-desc">When the AI you chose can't answer, try the next one in your list. A local AI never falls back to the cloud, or the other way round.</div>
+                  <div class="row-desc">When the cloud AI you chose can't answer, try the next one in your list.</div>
                 </div>
                 <select class="field" data-setting="routing.fallback">
                   <option value="off">Say so</option>
-                  <option value="same-kind">Try the next one of the same kind</option>
+                  <option value="same-kind">Try the next cloud AI</option>
                 </select>
               </label>
               <label class="row">
@@ -1153,7 +980,7 @@
                   <div class="row-desc">Follow-up suggestions, summaries of long chats and moods. A small, quick one is enough.</div>
                 </div>
                 <select class="field" data-setting="routing.taskBrain" data-type="number" id="task-brain">
-                  <option value="0">Chosen by the mode</option>
+                  <option value="0">Default AI</option>
                 </select>
               </label>
 
@@ -1190,16 +1017,6 @@
                   <input type="range" class="range" min="5" max="50" step="5" value="20" data-setting="aiControl.contextWindow" id="context-window-slider">
                 </div>
               </div>
-              <label class="row">
-                <div>
-                  <div class="row-label">Tools for a local AI</div>
-                  <div class="row-desc">Small models work better with fewer tools (and each takes room in their memory)</div>
-                </div>
-                <select class="field" data-setting="aiControl.localTools">
-                  <option value="essential">Essential</option>
-                  <option value="all">All</option>
-                </select>
-              </label>
               <label class="row">
                 <div>
                   <div class="row-label">Confirm Google actions</div>
@@ -1259,26 +1076,6 @@
 
             <!-- ===== Privacy ===== -->
             <div class="subpane" id="subpane-privacy" data-subpane="privacy" role="tabpanel" aria-labelledby="subtab-privacy">
-              <div class="explain" id="local-vs-cloud">
-                <div class="explain-item">
-                  <span class="explain-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
-                  <p data-i18n-html="explain.local"><strong>Local AI</strong> runs on this computer. Your messages never leave it, and it works offline. It can be slower on an older computer.</p>
-                </div>
-                <div class="explain-item">
-                  <span class="explain-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 0 9.5z"/></svg></span>
-                  <p data-i18n-html="explain.cloud"><strong>Cloud AI</strong> (Gemini, ChatGPT, Claude…) runs on a company's servers. It is faster and smarter, but your messages are sent there to be answered.</p>
-                </div>
-              </div>
-
-              <label class="row">
-                <div>
-                  <div class="row-label">Private mode</div>
-                  <div class="row-desc">Only a local AI answers. Cloud AIs, Google sign-in, GitHub search and news are switched off; nothing is sent to the internet.</div>
-                </div>
-                <input type="checkbox" class="toggle" data-setting="privacy.localOnly" id="private-mode-toggle">
-              </label>
-              <p class="form-error" id="private-mode-note" hidden></p>
-
               <div class="leaving-card card" id="leaving-card">
                 <div class="row-label">What could leave this computer now</div>
                 <ul class="leaving-list" id="leaving-list"></ul>
@@ -1288,7 +1085,7 @@
               <div class="subhead">
                 <div>
                   <div class="subhead-title">Hide from cloud AIs</div>
-                  <p class="hint">These are swapped for a placeholder like [email] before a message goes to a cloud AI. A local AI sees everything.</p>
+                  <p class="hint">These are swapped for a placeholder like [email] before a message goes to a cloud AI.</p>
                 </div>
               </div>
               <label class="row">
@@ -1308,7 +1105,7 @@
                 <input type="checkbox" class="toggle" data-setting="privacy.redact.phones">
               </label>
               <label class="row">
-                <div><div class="row-label">Share my memories and notes with cloud AIs</div><div class="row-desc">Switch off to keep what you asked it to remember, its notes, your notes vault and what it remembers of past chats from cloud AIs</div></div>
+                <div><div class="row-label">Share my memories and notes with cloud AIs</div><div class="row-desc">Switch off to keep what you asked it to remember, its notes, and what it remembers of past chats from cloud AIs</div></div>
                 <input type="checkbox" class="toggle" data-setting="privacy.shareMemoryWithCloud">
               </label>
 
@@ -1330,7 +1127,7 @@
                 </select>
               </label>
               <label class="row">
-                <div><div class="row-label">Check for updates</div><div class="row-desc">Asks GitHub's public releases page once a day. Nothing about you is sent. Not in Private mode.</div></div>
+                <div><div class="row-label">Check for updates</div><div class="row-desc">Asks GitHub's public releases page once a day. Nothing about you is sent.</div></div>
                 <input type="checkbox" class="toggle" data-setting="updates.check">
               </label>
               <div class="clear-row">
@@ -1341,127 +1138,6 @@
                 <button type="button" class="btn small" data-clear="usage">Reset usage counts</button>
                 <span class="test-feedback" id="clear-feedback" role="status"></span>
               </div>
-
-              <div class="subhead" id="permissions-section">
-                <div>
-                  <div class="subhead-title">Permissions and file access</div>
-                  <p class="hint">Choose what the AI is allowed to do on your computer.</p>
-                </div>
-              </div>
-
-              <div class="form-field">
-                <div>
-                  <div class="row-label">Allowed folders</div>
-                  <div class="row-desc">The AI can only work inside these folders.</div>
-                </div>
-                <ul class="folder-list" id="folder-list"></ul>
-                <form class="folder-add" id="folder-add" hidden>
-                  <input class="field" name="path" placeholder="e.g. ~/Documents/Projects" autocomplete="off" spellcheck="false" required>
-                  <button type="submit" class="btn btn-primary">Add</button>
-                  <button type="button" class="btn" id="folder-add-cancel">Cancel</button>
-                </form>
-                <button class="btn add-folder-btn" id="folder-add-open">
-                  <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  <span>Add folder</span>
-                </button>
-              </div>
-
-              <div class="perm-grid" id="perm-grid">
-                <span></span>
-                <span class="perm-head">Create</span>
-                <span class="perm-head">Read</span>
-                <span class="perm-head">Edit</span>
-                <span class="perm-head">Delete</span>
-
-                <span class="perm-row-label">
-                  <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/></svg>
-                  Files
-                </span>
-                <input type="checkbox" class="perm-check" data-row="files" data-perm="create" aria-label="Create files">
-                <input type="checkbox" class="perm-check" data-row="files" data-perm="read" aria-label="Read files" checked>
-                <input type="checkbox" class="perm-check" data-row="files" data-perm="edit" aria-label="Edit files">
-                <input type="checkbox" class="perm-check" data-row="files" data-perm="delete" aria-label="Delete files">
-
-                <span class="perm-row-label">
-                  <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-                  Folders
-                </span>
-                <input type="checkbox" class="perm-check" data-row="folders" data-perm="create" aria-label="Create folders">
-                <input type="checkbox" class="perm-check" data-row="folders" data-perm="read" aria-label="Read folders" checked>
-                <input type="checkbox" class="perm-check" data-row="folders" data-perm="edit" aria-label="Edit folders">
-                <input type="checkbox" class="perm-check" data-row="folders" data-perm="delete" aria-label="Delete folders">
-              </div>
-              <p class="row-desc">Read = open files and see what's inside folders. Edit includes renaming and moving.</p>
-
-              <label class="row">
-                <div><div class="row-label">Ask before acting</div><div class="row-desc">Confirm each action before the AI does it</div></div>
-                <input type="checkbox" class="toggle" checked data-setting="permissions.askBeforeActing">
-              </label>
-              <label class="row">
-                <div><div class="row-label">Use the trash</div><div class="row-desc">Deleted items go to the trash so you can restore them</div></div>
-                <input type="checkbox" class="toggle" checked data-setting="permissions.useTrash">
-              </label>
-            </div>
-
-            <!-- ===== This computer ===== -->
-            <div class="subpane" id="subpane-device" data-subpane="device" role="tabpanel" aria-labelledby="subtab-device">
-              <div class="subhead">
-                <div>
-                  <div class="subhead-title">What Friends found</div>
-                  <p class="hint">Friends looks at this computer by itself and fits local AI to it. Nothing here leaves it.</p>
-                </div>
-                <button type="button" class="btn small" id="device-refresh">Look again</button>
-              </div>
-              <div class="device-card card" id="device-card" aria-live="polite">
-                <div class="device-head" id="device-head">Looking at this computer…</div>
-                <dl class="device-facts" id="device-facts"></dl>
-              </div>
-
-              <div class="subhead">
-                <div>
-                  <div class="subhead-title">What suits it</div>
-                  <p class="hint" id="device-fit">…</p>
-                </div>
-              </div>
-              <ul class="device-picks" id="device-picks"></ul>
-              <div class="actions-row">
-                <button type="button" class="btn small" id="device-open-specialists" data-open-tab="specialists">Set them up in Specialists</button>
-              </div>
-
-              <div class="subhead">
-                <div>
-                  <div class="subhead-title">How hard it may work</div>
-                  <p class="hint">Automatic follows what this computer is. Change it if you want a quieter or a faster one.</p>
-                </div>
-              </div>
-              <label class="row">
-                <div><div class="row-label">Profile</div><div class="row-desc" id="device-profile-desc">Sets the context size and how long a model stays loaded for a new local AI, and how many missions run at once.</div></div>
-                <select class="field" data-setting="device.profile" id="device-profile">
-                  <option value="auto">Automatic</option>
-                  <option value="light">Light: quiet and cool</option>
-                  <option value="balanced">Balanced</option>
-                  <option value="performance">Performance: as much as it can</option>
-                </select>
-              </label>
-              <label class="row">
-                <div><div class="row-label">Graphics card for local AI</div><div class="row-desc">Switch off to keep local models on the processor, for example when the card is busy or its driver misbehaves</div></div>
-                <select class="field" data-setting="device.gpu">
-                  <option value="auto">Use it when there is one</option>
-                  <option value="off">Don't use it</option>
-                </select>
-              </label>
-              <label class="row">
-                <div><div class="row-label">Save battery</div><div class="row-desc">On battery, repeating missions wait until the charger is back, and a model isn't kept loaded for long</div></div>
-                <input type="checkbox" class="toggle" data-setting="device.saveBattery">
-              </label>
-
-              <div class="subhead">
-                <div>
-                  <div class="subhead-title">This screen</div>
-                  <p class="hint">The window you are looking at now (it can be another device than the one Friends runs on).</p>
-                </div>
-              </div>
-              <div class="device-card card" id="browser-card"><dl class="device-facts" id="browser-facts"></dl></div>
             </div>
           </div>
 
@@ -1476,11 +1152,9 @@
             <!-- Step 1: which service -->
             <div id="ai-pick">
               <label class="form-field">
-                <span class="row-label">Find a service</span>
-                <input class="field" id="ai-search" type="search" placeholder="Ollama, ChatGPT, Claude, Groq, OpenRouter…" autocomplete="off" spellcheck="false">
+                <span class="row-label">Find a cloud service</span>
+                <input class="field" id="ai-search" type="search" placeholder="Gemini, ChatGPT, Claude, Groq, OpenRouter…" autocomplete="off" spellcheck="false">
               </label>
-              <div class="subhead-title small">On this computer</div>
-              <div class="service-grid" id="service-grid-local"></div>
               <div class="subhead-title small">Cloud services</div>
               <div class="service-grid" id="service-grid-cloud"></div>
               <p class="row-desc" id="service-none" hidden>Nothing matches. Try "Any other service" and give its address.</p>
@@ -1549,39 +1223,7 @@
                     <span class="row-desc">Decides whether a message with a picture needs another AI.</span></label>
                 </div>
                 <label class="form-field"><span class="row-label">Extra instructions</span><textarea class="field textarea wide" name="systemPrefix" rows="3" maxlength="2000" placeholder="e.g. Always answer in German."></textarea><span class="row-desc">Added in front of the character's instructions for this AI only.</span></label>
-                <label class="form-field"><span class="row-label">Note to yourself</span><input class="field" name="note" maxlength="300" placeholder="e.g. Best for code"></label>
-
-                <div class="own-ollama" id="ollama-field" hidden>
-                  <span class="row-label">Memory use (Ollama)</span>
-                  <label class="form-field"><span class="row-label">Context size</span>
-                    <select class="field" name="contextSize">
-                      <option value="0">Ollama's default (4096)</option>
-                      <option value="2048">2048 tokens</option>
-                      <option value="4096">4096 tokens</option>
-                      <option value="8192" selected>8192 tokens (recommended)</option>
-                      <option value="16384">16384 tokens</option>
-                      <option value="32768">32768 tokens</option>
-                      <option value="65536">65536 tokens</option>
-                      <option value="131072">131072 tokens</option>
-                    </select>
-                    <span class="row-desc" id="context-hint">How much of the chat the model sees at once. Too small and long chats get cut off; larger needs more memory.</span></label>
-                  <label class="form-field"><span class="row-label">Keep the model loaded</span>
-                    <select class="field" name="keepAlive">
-                      <option value="0">Ollama's default (5 minutes)</option>
-                      <option value="5">5 minutes</option>
-                      <option value="15">15 minutes</option>
-                      <option value="60">1 hour</option>
-                      <option value="240">4 hours</option>
-                      <option value="1440">All day</option>
-                    </select>
-                    <span class="row-desc">Loaded models answer at once; unloading frees memory.</span></label>
-                </div>
-                <div class="own-speech" id="speech-field" hidden>
-                  <span class="row-label">Voice (optional)</span>
-                  <span class="row-desc" data-i18n-html="speech.desc">Only for your own speech-to-text server (OpenAI-style <code>/audio/transcriptions</code>). Not needed if you set up <strong>Local voice</strong> under Your AIs.</span>
-                  <input class="field" name="speechUrl" type="text" placeholder="Speech server address, e.g. http://127.0.0.1:8000/v1" autocomplete="off" spellcheck="false">
-                  <input class="field" name="speechModel" type="text" placeholder="Speech model, e.g. Systran/faster-whisper-small" autocomplete="off" spellcheck="false">
-                </div>
+                <label class="form-field"><span class="row-label">Note to yourself</span><input class="field" name="note" maxlength="300" placeholder="e.g. Best for writing"></label>
               </details>
 
               <p class="form-error" id="ai-form-error" hidden></p>
@@ -1772,7 +1414,6 @@
               <select class="field" data-setting="aiVoice.provider" aria-label="Service">
                 <option value="gemini-live">Gemini Live (Google)</option>
                 <option value="openai-realtime">OpenAI Realtime</option>
-                <option value="local-pipeline">On this computer (speech, a local AI, a voice)</option>
                 <option value="text-sandbox">Typing only, no microphone (for trying things out)</option>
               </select>
             </div>
@@ -1794,33 +1435,11 @@
                 <option value="alloy">Alloy</option><option value="ash">Ash</option><option value="ballad">Ballad</option><option value="coral">Coral</option><option value="echo">Echo</option><option value="sage">Sage</option><option value="shimmer">Shimmer</option><option value="verse">Verse</option>
               </select>
             </div>
-            <div class="row" data-voice-for="local-pipeline">
-              <div><div class="row-label">Speech recognition address</div><div class="row-desc">The local server that turns your voice into text</div></div>
-              <input type="url" class="field" data-setting="aiVoice.localSttUrl" aria-label="Speech recognition address" spellcheck="false" autocomplete="off">
-            </div>
-            <div class="row" data-voice-for="local-pipeline">
-              <div><div class="row-label">Local AI address</div><div class="row-desc">An OpenAI-compatible chat address (Ollama, LM Studio…)</div></div>
-              <input type="url" class="field" data-setting="aiVoice.localLlmUrl" aria-label="Local AI address" spellcheck="false" autocomplete="off">
-            </div>
-            <div class="row" data-voice-for="local-pipeline">
-              <div><div class="row-label">Local model</div><div class="row-desc">The model&#x27;s name on that server</div></div>
-              <input type="text" class="field" data-setting="aiVoice.localLlmModel" aria-label="Local model" spellcheck="false" autocomplete="off">
-            </div>
-            <div class="row" data-voice-for="local-pipeline">
-              <div><div class="row-label">Voice engine</div><div class="row-desc">What speaks the answers</div></div>
-              <select class="field" data-setting="aiVoice.localTtsEngine" aria-label="Voice engine">
-                <option value="piper">Piper</option><option value="kokoro">Kokoro</option><option value="system">The system's voice</option>
-              </select>
-            </div>
-            <div class="row" data-voice-for="local-pipeline">
-              <div><div class="row-label">Speech address</div><div class="row-desc">The local server that speaks (Piper or Kokoro)</div></div>
-              <input type="url" class="field" data-setting="aiVoice.localTtsUrl" aria-label="Speech address" spellcheck="false" autocomplete="off">
-            </div>
-            <div class="row" data-voice-for="local-pipeline openai-realtime">
+            <div class="row" data-voice-for="openai-realtime">
               <div><div class="row-label">When it hears you</div><div class="row-desc">How loud your voice must be before it listens: higher ignores more background noise</div></div>
               <input type="range" min="0.005" max="0.4" step="0.005" class="field range" data-setting="aiVoice.vadThreshold" data-type="number" aria-label="When it hears you">
             </div>
-            <div class="form-field" data-voice-for="gemini-live openai-realtime local-pipeline">
+            <div class="form-field" data-voice-for="gemini-live openai-realtime">
               <label class="row-label" for="voice-persona">Extra instructions for live voice</label>
               <textarea class="field" id="voice-persona" data-setting="aiVoice.systemPersona" rows="3" maxlength="4000"></textarea>
               <p class="row-desc">Added to the character's own instructions in live conversations</p>
@@ -2119,7 +1738,7 @@
             </div>
           </div>
           <label class="row">
-            <div><div class="row-label">Ask before changing my things</div><div class="row-desc">The robot asks first when it wants to change, move or erase something you made. Missions never touch what you made.</div></div>
+            <div><div class="row-label">Ask before changing my things</div><div class="row-desc">The robot asks first when it wants to change, move or erase something you made.</div></div>
             <input type="checkbox" class="toggle" data-setting="whiteboard.askBeforeDrawOverUser">
           </label>
           <label class="row">
@@ -2127,12 +1746,8 @@
             <input type="checkbox" class="toggle" data-setting="whiteboard.voiceAllowed">
           </label>
           <label class="row">
-            <div><div class="row-label">In text chat</div><div class="row-desc">The AI may use the whiteboard in chats (and on Telegram)</div></div>
+            <div><div class="row-label">In text chat</div><div class="row-desc">The AI may use the whiteboard in text chats</div></div>
             <input type="checkbox" class="toggle" data-setting="whiteboard.chatAllowed">
-          </label>
-          <label class="row">
-            <div><div class="row-label">In missions</div><div class="row-desc">Background missions may draw their plans and results (never over your things)</div></div>
-            <input type="checkbox" class="toggle" data-setting="whiteboard.missionAllowed">
           </label>
 
           <div class="subhead"><div>
@@ -2206,7 +1821,7 @@
             </select>
           </div>
           <div class="row">
-            <div><div class="row-label">Who made what</div><div class="row-desc">A small tag on what the robot or a mission made</div></div>
+            <div><div class="row-label">Who made what</div><div class="row-desc">A small tag on what the robot made</div></div>
             <select class="field" data-setting="whiteboard.showAuthors" aria-label="Who made what">
               <option value="hover">When I point at it</option>
               <option value="always">Always</option>
@@ -2481,7 +2096,7 @@
             <select class="field" id="rb-room-season" aria-label="Season"></select>
           </div>
           <label class="row">
-            <div><div class="row-label">Weather from outside</div><div class="row-desc">Rain or snow in the window when it rains or snows where you are (not in Private mode)</div></div>
+            <div><div class="row-label">Weather from outside</div><div class="row-desc">Rain or snow in the window when it rains or snows where you are</div></div>
             <input type="checkbox" class="toggle" id="rb-room-weather">
           </label>
           <div class="row">
@@ -2578,16 +2193,8 @@
             <p class="hint">How the robot reacts to what happens in your day.</p>
           </div></div>
           <label class="row">
-            <div><div class="row-label">Missions</div><div class="row-desc">Gets to work, cheers or worries as a mission goes</div></div>
-            <input type="checkbox" class="toggle" data-setting="robot.reactions.mission">
-          </label>
-          <label class="row">
             <div><div class="row-label">Reminders and habits</div><div class="row-desc">Reacts when reminders go off</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.reactions.reminder">
-          </label>
-          <label class="row">
-            <div><div class="row-label">Messages</div><div class="row-desc">Looks at its phone when a Telegram or Reddit message comes in</div></div>
-            <input type="checkbox" class="toggle" data-setting="robot.reactions.notifications">
           </label>
           <label class="row">
             <div><div class="row-label">Tasks done</div><div class="row-desc">Cheers when you tick off a task</div></div>
@@ -2936,7 +2543,7 @@
           </div>
           <div class="rb-privacy-things" id="rb-privacy-things"></div>
           <div class="row">
-            <div><div class="row-label">Describe a room in Private mode</div><div class="row-desc">With Private mode on, only an AI on this computer is asked. With a cloud AI, your words leave this computer (listed in AI &amp; privacy).</div></div>
+            <div><div class="row-label">Describe a room</div><div class="row-desc">Your words go to your cloud AI and leave this computer (listed in AI &amp; privacy).</div></div>
           </div>
           </div>
         </section>
@@ -3114,93 +2721,6 @@
         </section>
 
         <!-- Connected Apps & Workspace -->
-        <!-- Specialists -->
-        <section class="pane" data-pane="specialists" id="pane-specialists" role="tabpanel" aria-labelledby="tab-specialists">
-          <h3>Specialists</h3>
-          <p class="hint">Small AI models on this computer, each with a job. The manager (Gemini) hands steps of a mission to the right one. When memory is limited only one big model fits at a time, so Friends loads and unloads them for you, and keeps steps that use the same model together.</p>
-          <div class="spec-status card" id="spec-status" role="status"></div>
-          <div class="spec-setup card" id="spec-setup" hidden>
-            <div>
-              <div class="row-label">Pick models for my computer</div>
-              <div class="row-desc" id="spec-setup-text"></div>
-            </div>
-            <div class="actions-row">
-              <button type="button" class="btn btn-primary" id="spec-use-suggestions">Use the suggestions</button>
-              <button type="button" class="link-btn" id="spec-dismiss-suggestions">Not now</button>
-            </div>
-          </div>
-          <ul class="spec-list" id="spec-roles" aria-label="The roles"></ul>
-          <div class="actions-row">
-            <button type="button" class="btn" id="spec-add">Add a role</button>
-            <button type="button" class="btn" id="spec-reset">Reset to the suggested defaults</button>
-            <span class="test-feedback" id="spec-feedback" role="status"></span>
-          </div>
-          <form class="card spec-new" id="spec-new" hidden>
-            <label class="form-field"><span class="row-label">Name</span><input class="field wide" name="label" maxlength="60" placeholder="Translator" autocomplete="off" required></label>
-            <label class="form-field"><span class="row-label">When should the manager choose it?</span><input class="field wide" name="when" maxlength="300" placeholder="Translating between English and German" autocomplete="off"></label>
-            <label class="form-field"><span class="row-label">Its instructions</span><textarea class="field textarea wide" name="system" rows="3" maxlength="4000" placeholder="You translate text exactly, keeping the tone."></textarea></label>
-            <div class="actions-row"><button type="submit" class="btn btn-primary">Add this role</button><button type="button" class="btn btn-ghost" id="spec-new-cancel">Cancel</button></div>
-          </form>
-
-          <div class="subhead"><div>
-            <div class="subhead-title">Models on this computer</div>
-            <p class="hint">What Ollama has. Pull a new one by name (for example one of the suggestions); it needs the internet once, and Private mode keeps it off.</p>
-          </div></div>
-          <form class="spec-pull" id="spec-pull">
-            <input class="field" id="spec-pull-name" list="spec-pull-list" placeholder="qwen3.5:4b" autocomplete="off" spellcheck="false" aria-label="Model to pull">
-            <datalist id="spec-pull-list"></datalist>
-            <button type="submit" class="btn btn-primary" id="spec-pull-go">Pull</button>
-          </form>
-          <div class="spec-progress" id="spec-progress" hidden>
-            <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Download progress"><i id="spec-progress-bar" style="width:0%"></i></div>
-            <p class="row-desc" id="spec-progress-text" role="status"></p>
-          </div>
-          <ul class="spec-models" id="spec-models" aria-label="Installed models"></ul>
-        </section>
-
-        <!-- Missions -->
-        <section class="pane" data-pane="missions" id="pane-missions" role="tabpanel" aria-labelledby="tab-missions">
-          <h3>Missions <span class="badge-labs">Labs</span></h3>
-          <p class="hint">Goals that your companion carries out in the background: it makes a plan, you approve it once, and it gets done. Where they work, how long they may take, and who plans them.</p>
-          <label class="row">
-            <div><div class="row-label">Missions on</div><div class="row-desc">Switch off to hide Missions and stop the companion from starting them</div></div>
-            <input type="checkbox" class="toggle" data-setting="missions.enabled">
-          </label>
-          <label class="form-field">
-            <span class="row-label">Workspace folder</span>
-            <span class="row-desc">Every mission gets a folder of its own in here to work in (files it makes, projects it builds, commands it runs).</span>
-            <input class="field wide" type="text" data-setting="missions.workspace" placeholder="~/friends-workspace" autocomplete="off" spellcheck="false">
-          </label>
-
-          <div class="subhead"><div>
-            <div class="subhead-title">Limits</div>
-            <p class="hint">What each plan starts with, and what no plan may go beyond. The plan shows its limits before you approve it.</p>
-          </div></div>
-          <label class="row"><div><div class="row-label">Minutes at most</div><div class="row-desc">A mission pauses when it has been working this long</div></div><input class="field narrow" type="number" min="1" max="1440" data-type="number" data-setting="missions.limits.maxMinutes"></label>
-          <label class="row"><div><div class="row-label">Steps at most</div></div><input class="field narrow" type="number" min="1" max="200" data-type="number" data-setting="missions.limits.maxSteps"></label>
-          <label class="row"><div><div class="row-label">Cloud calls at most</div><div class="row-desc">How often it may ask Gemini (each call counts against your free limit)</div></div><input class="field narrow" type="number" min="0" max="2000" data-type="number" data-setting="missions.limits.maxCloudCalls"></label>
-          <label class="row"><div><div class="row-label">Command time limit (seconds)</div><div class="row-desc">One command is stopped after this long</div></div><input class="field narrow" type="number" min="5" max="3600" data-type="number" data-setting="missions.commandTimeoutSeconds"></label>
-          <label class="row"><div><div class="row-label">Missions at the same time</div></div><input class="field narrow" type="number" min="1" max="4" data-type="number" data-setting="missions.maxConcurrent"></label>
-
-          <div class="subhead"><div>
-            <div class="subhead-title">The manager</div>
-            <p class="hint">Gemini plans, delegates and checks. A stronger model plans and checks; a faster one does routine steps. Leave them empty to choose from what your key can use. In Private mode a model on this computer is the manager.</p>
-          </div></div>
-          <label class="form-field"><span class="row-label">Planning and checking model</span><input class="field wide" type="text" data-setting="missions.manager.planModel" placeholder="Automatic (the newest Pro)" autocomplete="off" spellcheck="false"></label>
-          <label class="form-field"><span class="row-label">Routine steps model</span><input class="field wide" type="text" data-setting="missions.manager.fastModel" placeholder="Automatic (your Gemini AI's model)" autocomplete="off" spellcheck="false"></label>
-
-          <div class="subhead"><div>
-            <div class="subhead-title">Telling you</div>
-            <p class="hint">At the milestones: a plan to approve, a question, halfway, done, or trouble.</p>
-          </div></div>
-          <label class="row"><div><div class="row-label">On this computer</div><div class="row-desc">A notification, also with the window closed</div></div><input type="checkbox" class="toggle" data-setting="missions.notify.desktop"></label>
-          <label class="row"><div><div class="row-label">On Telegram</div><div class="row-desc">With buttons to approve a plan or answer a question (set up under Telegram)</div></div><input type="checkbox" class="toggle" data-setting="missions.notify.telegram"></label>
-          <div class="honesty-note">
-            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span>Approving a plan covers exactly the actions it lists. Anything else that sends, deletes or runs a command pauses the mission and asks you. Files stay inside the folders you allow (AI &amp; privacy) and the mission's own folder, deleting goes to the trash, commands run in the mission's folder with a time limit and without your keys. Stop works at once.</span>
-          </div>
-        </section>
-
         <section class="pane" data-pane="integrations" id="pane-integrations" role="tabpanel" aria-labelledby="tab-integrations">
           <h3>Connected apps</h3>
 
@@ -3325,15 +2845,6 @@
               </div>
             </div>
             <div class="ws-feature-item">
-              <div class="ws-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg></div>
-              <div class="ws-feature-content">
-                <strong>GitHub</strong>
-                <span>Search repositories and see what's trending.</span>
-              </div>
-              <button type="button" class="btn btn-sm" id="test-github-btn">Test</button>
-            </div>
-
-            <div class="ws-feature-item">
               <div class="ws-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1m2 13a2 2 0 0 1-2-2V7m2 13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M7 16h6M7 8h6m-6 4h6"/></svg></div>
               <div class="ws-feature-content">
                 <strong>News</strong>
@@ -3349,326 +2860,9 @@
           </div></div>
           <div class="app-grid" id="app-grid"></div>
 
-          <div class="subhead"><div>
-            <div class="subhead-title">More apps (MCP)</div>
-            <p class="hint">Any app with an MCP server: Slack, Spotify, Linear, a browser, your Git repositories, docs… thousands exist. It runs on this computer (a command) or at an address. Each action asks you first, unless you trust the app.</p>
-          </div></div>
-          <ul class="mcp-list" id="mcp-list"></ul>
-          <details class="form-field mcp-add" id="mcp-add">
-            <summary class="row-label">Add an app</summary>
-            <form class="mcp-form" id="mcp-form">
-              <label class="form-field"><span class="row-label">Start from</span>
-                <select class="field" name="preset" id="mcp-preset">
-                  <option value="">Your own</option>
-                </select>
-              </label>
-              <p class="row-desc" id="mcp-preset-help"></p>
-              <label class="form-field"><span class="row-label">Name</span><input class="field" name="name" maxlength="40" required autocomplete="off"></label>
-              <label class="form-field"><span class="row-label">How it runs</span>
-                <select class="field" name="transport">
-                  <option value="stdio">A program on this computer</option>
-                  <option value="http">An address (Streamable HTTP)</option>
-                </select>
-              </label>
-              <div class="mcp-stdio">
-                <label class="form-field"><span class="row-label">Command</span><input class="field" name="command" placeholder="npx" autocomplete="off" spellcheck="false"></label>
-                <label class="form-field"><span class="row-label">Arguments</span><input class="field" name="args" placeholder="-y @playwright/mcp@latest" autocomplete="off" spellcheck="false"></label>
-                <label class="form-field"><span class="row-label">Folder to run in (optional)</span><input class="field" name="cwd" placeholder="~/projects/my-app" autocomplete="off" spellcheck="false"></label>
-                <label class="form-field"><span class="row-label">Environment (optional, kept secret)</span><textarea class="field textarea" name="env" rows="2" placeholder="API_KEY=…" spellcheck="false"></textarea></label>
-              </div>
-              <div class="mcp-http" hidden>
-                <label class="form-field"><span class="row-label">Address</span><input class="field" name="url" placeholder="https://…/mcp" autocomplete="off" spellcheck="false"></label>
-                <label class="form-field"><span class="row-label">Token (optional, kept secret)</span><input class="field" name="token" type="password" autocomplete="off"></label>
-              </div>
-              <label class="form-field"><span class="row-label">Ask before each action</span>
-                <select class="field" name="trust">
-                  <option value="ask">Always ask</option>
-                  <option value="read-only">Ask, except for what only reads</option>
-                  <option value="all">Never ask (I trust this app)</option>
-                </select>
-              </label>
-              <label class="life-toggle"><input type="checkbox" name="local"> It works only on this computer (allowed in Private mode)</label>
-              <div class="form-test-bar">
-                <button type="submit" class="btn small btn-primary">Add</button>
-                <span class="test-feedback" id="mcp-status"></span>
-              </div>
-            </form>
-          </details>
-
           <div class="honesty-note">
             <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span>Your Google sign-in token is kept in this window's memory only, never saved to disk. Sending an email or adding an event asks you first (Settings → AI &amp; privacy → Confirm Google actions). None of this is available in Private mode.</span>
-          </div>
-        </section>
-
-        <!-- Telegram -->
-        <section class="pane" data-pane="telegram" id="pane-telegram" role="tabpanel" aria-labelledby="tab-telegram">
-          <h3>Telegram <span class="badge-labs">Labs</span></h3>
-          <div class="subhead"><div>
-            <div class="subhead-title">Telegram companion bot <span class="badge-labs">Labs</span></div>
-            <p class="hint">Talk to Friends and receive alerts from anywhere via Telegram. Safe outbound connection with zero open ports or webhooks required.</p>
-          </div></div>
-
-          <!-- 0.7.1 Security Notice for existing paired users -->
-          <div class="honesty-note" id="telegram-071-notice" style="display: none; margin-bottom: 16px;">
-            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <div style="flex: 1;">
-              <strong>Security update (Friends 0.7.1)</strong>
-              <p style="margin: 4px 0 8px 0; font-size: 0.9em;">In Friends 0.7.1, pairing via one-time 6-digit codes is the only way to connect. Automatic admin assignment has been removed. Review your paired users below and remove any you do not recognize.</p>
-              <ul id="telegram-071-users-list" style="list-style: none; padding: 0; margin: 0 0 10px 0; display: flex; flex-direction: column; gap: 6px;"></ul>
-              <button type="button" class="btn small" id="telegram-071-dismiss-btn">I've reviewed my paired users</button>
-            </div>
-          </div>
-          <div class="app-card" id="telegram-card">
-            <div class="app-head">
-              <div class="app-title">
-                <strong>Telegram bot</strong>
-                <span class="app-status off" id="telegram-status-pill">Off</span>
-              </div>
-              <input type="checkbox" class="toggle" id="telegram-enabled-toggle" data-setting="telegram.enabled" aria-label="Telegram Bot on">
-            </div>
-            <p class="row-desc">A private bot you can message on your phone. Your companion answers, you can start missions with /mission, approve their plans with a button, and stop everything with /stop. Reminders and mission news come here too.</p>
-            <details class="app-setup" id="telegram-setup" open>
-              <summary>Bot setup &amp; credentials</summary>
-              <label class="form-field">
-                <span class="row-label">Bot token</span>
-                <span class="row-desc">Create a bot with @BotFather on Telegram and paste the token here. It is kept in your system keyring, never in a file.</span>
-                <input class="field" type="password" id="telegram-token-input" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ" autocomplete="off" spellcheck="false">
-              </label>
-
-              <!-- Instant Pairing Code -->
-              <div class="setting-subcard" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
-                <span class="row-label">Instant Device Pairing</span>
-                <span class="row-desc">Connect your phone without typing numeric IDs. Generate a one-time 6-digit code valid for 10 minutes.</span>
-                <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
-                  <button type="button" class="btn small" id="telegram-pair-btn">Generate pairing code</button>
-                  <span id="telegram-pair-display" style="font-family: monospace; font-size: 1.25em; font-weight: bold; letter-spacing: 2px; color: var(--accent);"></span>
-                </div>
-                <p class="hint" id="telegram-pair-hint" style="margin-top: 6px; display: none;">Open your bot on Telegram and send: <code id="telegram-pair-cmd">/pair 123456</code></p>
-              </div>
-
-              <!-- Paired Users & Roles List -->
-              <div class="setting-subcard" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
-                <span class="row-label">Paired Users &amp; Permissions</span>
-                <span class="row-desc">Roles: Admin (full mission approval and control), Chat (companion chat &amp; personal tasks), or Notify-only.</span>
-                <div id="telegram-paired-container" style="margin-top: 8px;">
-                  <span class="hint" id="telegram-no-paired">No paired users yet. Generate a pairing code above.</span>
-                  <ul id="telegram-paired-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;"></ul>
-                </div>
-              </div>
-
-              <!-- Fallback Manual Allowed IDs -->
-              <label class="form-field" style="margin-top: 14px;">
-                <span class="row-label">Legacy Allowed User IDs (Optional)</span>
-                <span class="row-desc">Comma-separated user IDs. Pairing codes above are recommended instead.</span>
-                <input class="field" type="text" id="telegram-allowed-users" placeholder="e.g. 12345678, 87654321" autocomplete="off" spellcheck="false">
-              </label>
-
-              <!-- Group Chat Mode -->
-              <label class="form-field" style="margin-top: 14px;">
-                <span class="row-label">Group Chat Behavior</span>
-                <span class="row-desc">Control how the bot responds when added to group chats.</span>
-                <select class="field" data-setting="telegram.groupMode" id="telegram-group-mode">
-                  <option value="mention_only">Mention only (responds when @mentioned or replied to)</option>
-                  <option value="command_only">Commands only (responds only to /commands)</option>
-                  <option value="all">All messages</option>
-                </select>
-              </label>
-
-              <!-- Group Chat Permissions -->
-              <div class="setting-subcard" id="telegram-groups-card" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
-                <span class="row-label">Group Chat Permissions</span>
-                <span class="row-desc">Manage privacy settings for group chats where this bot has been added.</span>
-                <div id="telegram-groups-container" style="margin-top: 8px;">
-                  <span class="hint" id="telegram-no-groups">No group chats active yet. When the bot is added to a group, it will appear here.</span>
-                  <ul id="telegram-groups-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;"></ul>
-                </div>
-              </div>
-
-              <!-- Custom Bot API URL & Proxy -->
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px;">
-                <label class="form-field" style="margin: 0;">
-                  <span class="row-label">Custom Bot API URL</span>
-                  <input class="field" type="text" data-setting="telegram.botApiUrl" placeholder="https://api.telegram.org" autocomplete="off" spellcheck="false">
-                </label>
-                <label class="form-field" style="margin: 0;">
-                  <span class="row-label">Proxy (HTTP/SOCKS)</span>
-                  <input class="field" type="text" data-setting="telegram.proxy" placeholder="e.g. http://127.0.0.1:8080" autocomplete="off" spellcheck="false">
-                </label>
-              </div>
-
-              <!-- Toggles & Buttons -->
-              <div style="margin-top: 14px;">
-                <label class="life-toggle">
-                  <input type="checkbox" data-setting="telegram.notifyReminders"> Push reminder alerts to Telegram
-                </label>
-                <label class="life-toggle">
-                  <input type="checkbox" data-setting="telegram.notifyFocus"> Push focus timer alerts to Telegram
-                </label>
-              </div>
-
-              <div class="form-test-bar" style="margin-top: 12px;">
-                <button type="button" class="btn small btn-primary" id="telegram-save-btn">Save</button>
-                <button type="button" class="btn small" id="telegram-test-btn">Test Bot</button>
-                <span class="test-feedback" id="telegram-feedback"></span>
-              </div>
-            </details>
-          </div>
-        </section>
-
-        <!-- Reddit Companion & Watchers -->
-        <section class="pane" data-pane="reddit" id="pane-reddit" role="tabpanel" aria-labelledby="tab-reddit">
-          <h3>Reddit <span class="badge-labs">Labs</span></h3>
-          <div class="subhead"><div>
-            <div class="subhead-title">Reddit companion server &amp; watchers <span class="badge-labs">Labs</span></div>
-            <p class="hint">Communicate with Friends via Reddit Private Messages and Mentions, receive proactive notifications, and monitor subreddits.</p>
-          </div></div>
-
-          <div class="app-card" id="reddit-card">
-            <div class="app-head">
-              <div class="app-title">
-                <strong>Reddit companion bot</strong>
-                <span class="app-status off" id="reddit-status-pill">Off</span>
-              </div>
-              <input type="checkbox" class="toggle" id="reddit-enabled-toggle" data-setting="reddit.companionEnabled" aria-label="Reddit companion on">
-            </div>
-            <p class="row-desc">A bidirectional companion over Reddit. Message your bot account in private messages or mention it in threads. Ask questions, launch background missions with /mission, review today's schedule with /today, and receive reminders.</p>
-            
-            <details class="app-setup" id="reddit-setup" open>
-              <summary class="row-label">Connection &amp; Credentials</summary>
-              <p class="row-desc">Create a personal script app at <a href="https://www.reddit.com/prefs/apps" target="_blank" rel="noopener">reddit.com/prefs/apps</a>. Provide your App ID (Client ID), Secret, Bot Username, and Refresh Token. Credentials are kept safely in your OS keyring.</p>
-
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px;">
-                <label class="form-field" style="margin: 0;">
-                  <span class="row-label">Client ID (App ID)</span>
-                  <input class="field" type="text" id="reddit-client-id-input" data-setting="reddit.clientId" placeholder="e.g. 14-char app ID" autocomplete="off" spellcheck="false">
-                </label>
-                <label class="form-field" style="margin: 0;">
-                  <span class="row-label">Bot Username</span>
-                  <input class="field" type="text" id="reddit-username-input" data-setting="reddit.username" placeholder="e.g. my_companion_bot" autocomplete="off" spellcheck="false">
-                </label>
-              </div>
-
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px;">
-                <label class="form-field" style="margin: 0;">
-                  <span class="row-label">Client Secret</span>
-                  <input class="field" type="password" id="reddit-client-secret-input" placeholder="••••••••••••" autocomplete="new-password">
-                </label>
-                <label class="form-field" style="margin: 0;">
-                  <span class="row-label">OAuth Refresh Token</span>
-                  <input class="field" type="password" id="reddit-refresh-token-input" placeholder="••••••••••••" autocomplete="new-password">
-                </label>
-              </div>
-
-              <div class="form-test-bar" style="margin-top: 14px;">
-                <button type="button" class="btn small btn-primary" id="reddit-cred-save">Save Credentials</button>
-                <button type="button" class="btn small" id="reddit-test-btn">Test Connection</button>
-                <span class="test-feedback" id="reddit-test-status"></span>
-              </div>
-            </details>
-          </div>
-
-          <!-- Authorized Users & Roles -->
-          <div class="app-card" style="margin-top: 16px;">
-            <div class="app-head">
-              <div class="app-title">
-                <strong>Authorized Reddit Users</strong>
-              </div>
-            </div>
-            <p class="row-desc">Only authorized usernames can communicate with your companion or run commands. Unknown Reddit accounts are silently ignored for spam and prompt-injection safety.</p>
-
-            <div style="display: flex; gap: 8px; margin-top: 12px; align-items: flex-end;">
-              <label class="form-field" style="margin: 0; flex: 1;">
-                <span class="row-label">Reddit Username</span>
-                <input class="field" type="text" id="reddit-new-user-input" placeholder="e.g. your_reddit_username" autocomplete="off" spellcheck="false">
-              </label>
-              <label class="form-field" style="margin: 0; width: 140px;">
-                <span class="row-label">Permission Role</span>
-                <select class="field" id="reddit-new-user-role">
-                  <option value="admin">Admin (Full)</option>
-                  <option value="chat" selected>Chat only</option>
-                  <option value="notify_only">Alerts only</option>
-                </select>
-              </label>
-              <button type="button" class="btn small btn-primary" id="reddit-add-user-btn" style="height: 36px;">Add User</button>
-            </div>
-
-            <div id="reddit-users-container" style="margin-top: 14px;">
-              <span class="hint" id="reddit-no-users" hidden>No authorized users yet. Add your Reddit account username above.</span>
-              <ul id="reddit-users-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;"></ul>
-            </div>
-          </div>
-
-          <!-- Inbound & Outbound Channels -->
-          <div class="app-card" style="margin-top: 16px;">
-            <div class="app-head">
-              <div class="app-title">
-                <strong>Channels &amp; Outbound Notifications</strong>
-              </div>
-            </div>
-            <p class="row-desc">Configure which message types the bot monitors, and what events trigger outbound Reddit PM alerts.</p>
-
-            <div style="margin-top: 10px;">
-              <label class="life-toggle">
-                <input type="checkbox" data-setting="reddit.respondPM" checked> Respond to Private Messages (PMs)
-              </label>
-              <label class="life-toggle">
-                <input type="checkbox" data-setting="reddit.respondMentions" checked> Respond to username mentions (/u/botname)
-              </label>
-              <label class="life-toggle">
-                <input type="checkbox" data-setting="reddit.respondComments"> Respond to comment replies on submitted posts
-              </label>
-            </div>
-
-            <div class="row" style="margin-top: 12px;">
-              <div><div class="row-label">Inbox poll interval</div><div class="row-desc">How often the companion checks for unread messages</div></div>
-              <select class="field" data-setting="reddit.pollIntervalSeconds" data-type="number" aria-label="Inbox poll interval">
-                <option value="15">Every 15 seconds (Fast)</option>
-                <option value="30" selected>Every 30 seconds (Standard)</option>
-                <option value="60">Every 1 minute (Conservative)</option>
-                <option value="120">Every 2 minutes (Minimal)</option>
-              </select>
-            </div>
-
-            <div class="subhead-title" style="margin-top: 14px; font-size: 13px;">Outbound Alerts to Authorized Inboxes</div>
-            <div style="margin-top: 8px;">
-              <label class="life-toggle">
-                <input type="checkbox" data-setting="reddit.notifyReminders" checked> Push reminder alarms to Reddit PMs
-              </label>
-              <label class="life-toggle">
-                <input type="checkbox" data-setting="reddit.notifyMissions" checked> Push background mission completions to Reddit PMs
-              </label>
-              <label class="life-toggle">
-                <input type="checkbox" data-setting="reddit.notifyBriefing"> Deliver morning daily briefing to Reddit PMs
-              </label>
-            </div>
-          </div>
-
-          <!-- Community Watchers -->
-          <div class="app-card" style="margin-top: 16px;">
-            <div class="app-head">
-              <div class="app-title">
-                <strong>Subreddit &amp; Keyword Watchers</strong>
-              </div>
-            </div>
-            <p class="row-desc">Monitor public subreddits for keywords (e.g. project mentions, tech news) and route matches to your notifications.</p>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr 100px; gap: 8px; margin-top: 12px; align-items: flex-end;">
-              <label class="form-field" style="margin: 0;">
-                <span class="row-label">Subreddit</span>
-                <input class="field" type="text" id="reddit-watcher-sub-input" placeholder="e.g. localmultiplayer" autocomplete="off" spellcheck="false">
-              </label>
-              <label class="form-field" style="margin: 0;">
-                <span class="row-label">Keywords (comma-separated)</span>
-                <input class="field" type="text" id="reddit-watcher-kw-input" placeholder="e.g. AI, friends, open source" autocomplete="off" spellcheck="false">
-              </label>
-              <button type="button" class="btn small btn-primary" id="reddit-add-watcher-btn" style="height: 36px;">Add Watcher</button>
-            </div>
-
-            <div id="reddit-watchers-container" style="margin-top: 14px;">
-              <span class="hint" id="reddit-no-watchers">No watchers configured yet.</span>
-              <ul id="reddit-watchers-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;"></ul>
-            </div>
+            <span>Your Google sign-in token is kept in this window's memory only, never saved to disk. Sending an email or adding an event asks you first (Settings → AI &amp; privacy → Confirm Google actions).</span>
           </div>
         </section>
 
@@ -3676,8 +2870,8 @@
         <section class="pane" data-pane="notifications" id="pane-notifications" role="tabpanel" aria-labelledby="tab-notifications">
           <h3>Notifications</h3>
           <div class="subhead"><div>
-            <div class="subhead-title">Unified Notification Router</div>
-            <p class="hint">Decide where system alerts go across Desktop, In-App notification center, and Telegram companion.</p>
+            <div class="subhead-title">Notification Router</div>
+            <p class="hint">Decide where system alerts go across Desktop and the In-App notification center.</p>
           </div></div>
 
           <!-- Notification Matrix -->
@@ -3695,7 +2889,6 @@
                     <th scope="col" style="padding: 8px 12px;">Event category</th>
                     <th scope="col" style="padding: 8px 12px; text-align: center;">Desktop</th>
                     <th scope="col" style="padding: 8px 12px; text-align: center;">In-App</th>
-                    <th scope="col" style="padding: 8px 12px; text-align: center;">Telegram</th>
                   </tr>
                 </thead>
                 <tbody id="notif-matrix-tbody">
@@ -3749,30 +2942,6 @@
           </div>
         </section>
 
-        <!-- Notes vault -->
-        <section class="pane" data-pane="notes" id="pane-notes" role="tabpanel" aria-labelledby="tab-notes">
-          <h3>Notes vault</h3>
-          <div class="subhead"><div>
-            <div class="subhead-title">Local Markdown Notes Vault</div>
-            <p class="hint">Keep your thoughts, meeting logs, and knowledge in standard Markdown (.md) files compatible with Obsidian, Logseq, and plain text editors.</p>
-          </div></div>
-          <div class="app-card" id="vault-card">
-            <div class="app-head">
-              <div class="app-title">
-                <strong>Markdown notes vault</strong>
-              </div>
-              <input type="checkbox" class="toggle" data-setting="localNotes.enabled" aria-label="Notes Vault on">
-            </div>
-            <p class="row-desc">The AI can read, search, create, and append to notes in your local vault. Also lets you pull notes directly into voice mode for live discussion.</p>
-            <label class="form-field" style="margin-top: 8px;">
-              <span class="row-label">Vault Folder Path</span>
-              <span class="row-desc">Absolute path or ~/Documents/notes. Leave empty to use the default ~/.friends-vault folder.</span>
-              <input class="field" type="text" data-setting="localNotes.folder" placeholder="~/.friends-vault" autocomplete="off" spellcheck="false">
-            </label>
-          </div>
-
-        </section>
-
         <!-- Daily life -->
         <section class="pane" data-pane="life" id="pane-life" role="tabpanel" aria-labelledby="tab-life">
           <h3>Daily life</h3>
@@ -3803,7 +2972,7 @@
             <input type="time" class="field" data-setting="life.briefing.time">
           </div>
           <label class="row">
-            <div><div class="row-label">Headlines in the briefing</div><div class="row-desc">Top news (not in Private mode)</div></div>
+            <div><div class="row-label">Headlines in the briefing</div><div class="row-desc">Top news</div></div>
             <input type="checkbox" class="toggle" data-setting="life.briefingNews">
           </label>
 
@@ -3852,7 +3021,7 @@
             <p class="hint">Friends looks for a newer version on GitHub once a day and tells you. It never installs anything by itself.</p>
           </div></div>
           <label class="row">
-            <div><div class="row-label">Check for updates</div><div class="row-desc">Asks GitHub's public releases page. Nothing about you is sent. Not in Private mode.</div></div>
+            <div><div class="row-label">Check for updates</div><div class="row-desc">Asks GitHub's public releases page. Nothing about you is sent.</div></div>
             <input type="checkbox" class="toggle" data-setting="updates.check">
           </label>
           <div class="card update-card" id="update-card">
@@ -3991,7 +3160,7 @@
               <div><dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search your chats</dd></div>
               <div><dt><kbd>Ctrl</kbd> <kbd>F</kbd></dt><dd>Find in this chat</dd></div>
               <div><dt><kbd>Alt</kbd> <kbd>N</kbd></dt><dd>Start a new chat</dd></div>
-              <div><dt><kbd>Alt</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Go to Talk, Missions or Today</dd></div>
+              <div><dt><kbd>Alt</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Go to Talk, Today or the Robot</dd></div>
               <div><dt><kbd>Ctrl</kbd> <kbd>,</kbd></dt><dd>Open Settings</dd></div>
               <div><dt><kbd>?</kbd></dt><dd>Show this list</dd></div>
               <div><dt><kbd>Esc</kbd></dt><dd>Close the window that is open</dd></div>
@@ -4045,38 +3214,93 @@
 
     <div class="voice-top">
       <div class="voice-status" role="status" aria-live="polite"><span class="voice-dot" aria-hidden="true"></span><span id="voice-status">Listening</span></div>
-      <div class="voice-theme-bar" id="voice-theme-bar" role="group" aria-label="Look of the voice screen">
-        <button type="button" class="voice-theme-btn active" data-theme="sunset" aria-pressed="true" title="Warm Sunset Waves"><svg viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><line x1="12" y1="6" x2="12" y2="9"/><line x1="4.6" y1="11.6" x2="6.4" y2="13"/><line x1="19.4" y1="11.6" x2="17.6" y2="13"/></svg><span>Sunset Waves</span></button>
-        <button type="button" class="voice-theme-btn" data-theme="aurora" aria-pressed="false" title="Warm Aurora"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg><span>Aurora</span></button>
-        <button type="button" class="voice-theme-btn" data-theme="cosmic" aria-pressed="false" title="Cosmic Pulse"><svg viewBox="0 0 24 24"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg><span>Cosmic</span></button>
-        <button type="button" class="voice-theme-btn" data-theme="zen" aria-pressed="false" title="Zen Ripples"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><span>Zen</span></button>
-        <button type="button" class="voice-theme-btn" data-theme="hearth" aria-pressed="false" title="Firefly Hearth"><svg viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 2.5 1.5 2.5C10 9 11 6 12 3z"/></svg><span>Hearth</span></button>
-        <button type="button" class="voice-theme-btn" data-theme="robot" aria-pressed="false" title="Robot: a 3D robot that is the AI's body"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="4"/><line x1="9.5" y1="12.5" x2="9.5" y2="14.5"/><line x1="14.5" y1="12.5" x2="14.5" y2="14.5"/><path d="M7.5 8 6 4.5M16.5 8 18 4.5"/></svg><span>Robot</span></button>
+      <div class="voice-top-badges">
+        <span class="voice-rec-badge" id="voice-rec-badge"><span class="voice-rec-dot"></span>REC <span id="voice-rec-time">0:00</span></span>
+        <span class="voice-onair-badge" id="voice-onair-badge" aria-hidden="true">ON AIR</span>
       </div>
-      <div class="character-switch voice-character-switch" id="voice-character-switch" role="radiogroup" aria-label="Who you're talking to"></div>
-      <button type="button" class="voice-speed-pill voice-role" id="voice-role" aria-haspopup="dialog" aria-expanded="false" title="What the robot is to you right now"></button>
-      <button type="button" class="voice-onair" id="voice-onair" aria-pressed="false" title="Co-host mode: it knows it's on camera and keeps private things out of it" aria-label="On air: co-host mode, private things stay out of it">ON AIR</button>
-      <span class="voice-rec-badge" id="voice-rec-badge"><span class="voice-rec-dot"></span>REC <span id="voice-rec-time">0:00</span></span>
-      <button type="button" class="voice-speed-pill" id="voice-engine" title="How the conversation runs: Live (Google), Studio or Instant">
-        <span class="speed-bolt" id="voice-engine-icon"><svg viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 9 13 9 13 2"/></svg></span>
-        <span id="voice-engine-label">Live</span>
-      </button>
-      <button type="button" class="voice-speed-pill" id="voice-style" title="How much it talks: Listener, Balanced or Chatty">
-        <span class="speed-bolt" id="voice-style-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg></span>
-        <span id="voice-style-label">Balanced</span>
-      </button>
-      <button type="button" class="voice-top-btn voice-robot-only" id="voice-scene" title="Robot scene: background and camera" aria-label="Robot scene: background and camera" aria-expanded="false" aria-controls="voice-scene-pop">
-        <svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
-      </button>
-      <button type="button" class="voice-top-btn voice-robot-only" id="voice-place" title="Move the robot: drag it where you want it, and make it bigger or smaller" aria-label="Move the robot" aria-pressed="false">
-        <svg viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
-      </button>
-      <button type="button" class="voice-top-btn" id="voice-filming" title="Filming mode (F): for filming the screen with a camera or phone" aria-label="Filming mode">
-        <svg viewBox="0 0 24 24"><path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="m4 10-.6-3.2 15.7-2.9.6 3.2z"/><path d="m8.2 5.9 2 3.2M13 5l2 3.3"/></svg>
-      </button>
-      <button class="voice-top-btn" id="voice-fullscreen" title="Full screen" aria-label="Full screen">
-        <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-      </button>
+    </div>
+
+    <!-- All secondary voice, stage and tool controls live in one calm popover -->
+    <div class="voice-more-pop" id="voice-more-pop" role="dialog" aria-label="Voice options" hidden>
+      <div class="voice-more-section">
+        <div class="voice-more-heading">Conversation</div>
+        <div class="voice-more-row">
+          <div class="character-switch voice-character-switch" id="voice-character-switch" role="radiogroup" aria-label="Who you're talking to"></div>
+          <button type="button" class="voice-speed-pill voice-role" id="voice-role" aria-haspopup="dialog" aria-expanded="false" title="What the robot is to you right now"></button>
+        </div>
+        <div class="voice-more-row">
+          <button type="button" class="voice-speed-pill" id="voice-engine" title="How the conversation runs: Live (Google), Studio or Instant">
+            <span class="speed-bolt" id="voice-engine-icon"><svg viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 9 13 9 13 2"/></svg></span>
+            <span id="voice-engine-label">Live</span>
+          </button>
+          <button type="button" class="voice-speed-pill" id="voice-style" title="How much it talks: Listener, Balanced or Chatty">
+            <span class="speed-bolt" id="voice-style-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg></span>
+            <span id="voice-style-label">Balanced</span>
+          </button>
+          <button type="button" class="voice-onair" id="voice-onair" aria-pressed="false" title="Co-host mode: it knows it's on camera and keeps private things out of it" aria-label="On air: co-host mode, private things stay out of it">ON AIR</button>
+        </div>
+      </div>
+
+      <div class="voice-more-section">
+        <div class="voice-more-heading">Tools</div>
+        <div class="voice-more-grid">
+          <button type="button" class="voice-menu-btn" id="voice-drafts-btn" title="Drafts, transcript & document grounding" aria-label="Drafts, transcript & document grounding" aria-controls="voice-drawer" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+            <span>Drafts</span>
+            <span class="voice-ctrl-badge" id="voice-drafts-badge" hidden></span>
+          </button>
+          <button type="button" class="voice-menu-btn wb-voice-btn" id="voice-board-btn" title="Whiteboard: draw together while you talk" aria-label="Whiteboard" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 17v4m10-4v4m-12 0h14M8 12h8"/></svg>
+            <span>Whiteboard</span>
+          </button>
+          <button type="button" class="voice-menu-btn" id="voice-activities-btn" title="Let's do something: games, debates, stories" aria-label="Let's do something: games, debates, stories" aria-expanded="false" aria-controls="voice-activities">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+            <span>Activities</span>
+          </button>
+          <button type="button" class="voice-menu-btn rec" id="voice-record" title="Record a video" aria-label="Record a video">
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span>Record</span>
+          </button>
+          <button type="button" class="voice-menu-btn" id="voice-filming" title="Filming mode (F): for filming the screen with a camera or phone" aria-label="Filming mode">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="m4 10-.6-3.2 15.7-2.9.6 3.2z"/><path d="m8.2 5.9 2 3.2M13 5l2 3.3"/></svg>
+            <span>Filming</span>
+          </button>
+          <button type="button" class="voice-menu-btn" id="voice-fullscreen" title="Full screen" aria-label="Full screen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            <span>Full screen</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="voice-more-section">
+        <div class="voice-more-heading">Look and stage</div>
+        <div class="voice-theme-bar" id="voice-theme-bar" role="group" aria-label="Look of the voice screen">
+          <button type="button" class="voice-theme-btn active" data-theme="sunset" aria-pressed="true" title="Warm Sunset Waves"><svg viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><line x1="12" y1="6" x2="12" y2="9"/><line x1="4.6" y1="11.6" x2="6.4" y2="13"/><line x1="19.4" y1="11.6" x2="17.6" y2="13"/></svg><span>Sunset Waves</span></button>
+          <button type="button" class="voice-theme-btn" data-theme="aurora" aria-pressed="false" title="Warm Aurora"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg><span>Aurora</span></button>
+          <button type="button" class="voice-theme-btn" data-theme="cosmic" aria-pressed="false" title="Cosmic Pulse"><svg viewBox="0 0 24 24"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg><span>Cosmic</span></button>
+          <button type="button" class="voice-theme-btn" data-theme="zen" aria-pressed="false" title="Zen Ripples"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><span>Zen</span></button>
+          <button type="button" class="voice-theme-btn" data-theme="hearth" aria-pressed="false" title="Firefly Hearth"><svg viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 2.5 1.5 2.5C10 9 11 6 12 3z"/></svg><span>Hearth</span></button>
+          <button type="button" class="voice-theme-btn" data-theme="robot" aria-pressed="false" title="Robot: a 3D robot that is the AI's body"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="4"/><line x1="9.5" y1="12.5" x2="9.5" y2="14.5"/><line x1="14.5" y1="12.5" x2="14.5" y2="14.5"/><path d="M7.5 8 6 4.5M16.5 8 18 4.5"/></svg><span>Robot</span></button>
+        </div>
+        <div class="voice-more-grid voice-more-stage-actions">
+          <button type="button" class="voice-menu-btn voice-robot-only" id="voice-scene" title="Robot scene: background and camera" aria-label="Robot scene: background and camera" aria-expanded="false" aria-controls="voice-scene-pop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+            <span>Scene</span>
+          </button>
+          <button type="button" class="voice-menu-btn voice-robot-only" id="voice-place" title="Move the robot: drag it where you want it, and make it bigger or smaller" aria-label="Move the robot" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+            <span>Move robot</span>
+          </button>
+          <button type="button" class="voice-menu-btn voice-robot-only" id="voice-dock-toggle" title="Show or hide the quick room toolbar" aria-label="Room toolbar" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+            <span>Room toolbar</span>
+          </button>
+          <button type="button" class="voice-menu-btn" id="voice-hide-trigger" title="Hide everything" aria-label="Hide everything">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10 10 0 0 1 12 19c-6.5 0-10-7-10-7a18 18 0 0 1 4.1-5.1M9.9 5.2A9 9 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            <span>Hide controls</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- The robot's scene (the same settings as Settings → Robot) -->
@@ -4152,29 +3376,20 @@
 
     <div class="voice-hint" id="voice-hint" hidden aria-hidden="true" data-i18n-html="voice.hint">Tap it &middot; hold it &middot; drag to look around &middot; <kbd>M</kbd> mutes</div>
 
-    <div class="voice-controls">
-      <button class="voice-ctrl" id="voice-drafts-btn" title="Drafts, transcript & document grounding" aria-label="Drafts, transcript & document grounding" aria-controls="voice-drawer" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
-        <span class="voice-ctrl-badge" id="voice-drafts-badge" hidden></span>
+    <div class="voice-controls" role="toolbar" focusgroup="toolbar wrap" aria-label="Voice controls">
+      <button type="button" class="voice-ctrl" id="voice-keyboard-btn" title="Type instead of talking" aria-label="Type instead of talking">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 16h8"/></svg>
       </button>
-      <button class="voice-ctrl wb-voice-btn" id="voice-board-btn" title="Whiteboard: draw together while you talk" aria-label="Whiteboard" aria-pressed="false">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 17v4m10-4v4m-12 0h14M8 12h8"/></svg>
+      <button type="button" class="voice-ctrl voice-ctrl-mic" id="voice-mute" title="Microphone (M)" aria-label="Microphone" aria-pressed="false">
+        <svg class="mic-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+        <svg class="mic-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10V6a3 3 0 0 0-5.7-1.3"/><path d="M9 9v2a3 3 0 0 0 5 2.2"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11 5.7"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="3" x2="21" y2="21"/></svg>
       </button>
-      <button class="voice-ctrl" id="voice-keyboard-btn" title="Type instead of talking" aria-label="Type instead of talking">
-        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 16h8"/></svg>
+      <button type="button" class="voice-ctrl" id="voice-more-btn" title="Voice options" aria-label="Voice options" aria-haspopup="dialog" aria-expanded="false" aria-controls="voice-more-pop">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>
+        <span class="voice-more-dot" id="voice-more-dot" hidden aria-hidden="true"></span>
       </button>
-      <button class="voice-ctrl" id="voice-activities-btn" title="Let's do something: games, debates, stories" aria-label="Let's do something: games, debates, stories" aria-expanded="false" aria-controls="voice-activities">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
-      </button>
-      <button class="voice-ctrl" id="voice-mute" title="Microphone (M)" aria-label="Microphone" aria-pressed="false">
-        <svg class="mic-on" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
-        <svg class="mic-off" viewBox="0 0 24 24"><path d="M15 10V6a3 3 0 0 0-5.7-1.3"/><path d="M9 9v2a3 3 0 0 0 5 2.2"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11 5.7"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="3" x2="21" y2="21"/></svg>
-      </button>
-      <button class="voice-ctrl rec" id="voice-record" title="Record a video" aria-label="Record a video">
-        <span class="rec-dot"></span>
-      </button>
-      <button class="voice-ctrl end" id="voice-end" title="End the conversation (Esc)" aria-label="End the conversation">
-        <svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      <button type="button" class="voice-ctrl end" id="voice-end" title="End the conversation (Esc)" aria-label="End the conversation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
       </button>
     </div>
 
@@ -4200,17 +3415,8 @@
           </div>
           <button type="button" class="btn small btn-danger" id="voice-doc-clear-btn" hidden>Clear</button>
         </div>
-        <div class="voice-doc-section" style="margin-bottom: 16px;">
-          <div class="row-label" style="margin-bottom: 4px;">Ground from Notes Vault</div>
-          <div style="display: flex; gap: 6px;">
-            <select class="field" id="voice-doc-vault-select" style="flex: 1;">
-              <option value="">Select a vault note…</option>
-            </select>
-            <button type="button" class="btn small btn-primary" id="voice-doc-attach-vault-btn">Attach</button>
-          </div>
-        </div>
         <div class="voice-doc-section">
-          <div class="row-label" style="margin-bottom: 4px;">Or Custom Text / Script</div>
+          <div class="row-label" style="margin-bottom: 4px;">Custom Text / Script</div>
           <input class="field" id="voice-doc-custom-title" placeholder="Document title (e.g. Video Script)" autocomplete="off" style="margin-bottom: 6px;">
           <textarea class="field textarea" id="voice-doc-custom-text" rows="6" placeholder="Paste script, discussion outline, or article here…" style="margin-bottom: 6px;"></textarea>
           <button type="button" class="btn small btn-primary" id="voice-doc-attach-custom-btn">Attach Text</button>

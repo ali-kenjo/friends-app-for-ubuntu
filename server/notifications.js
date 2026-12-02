@@ -1,5 +1,5 @@
 // Central Notification Router (server/notifications.js)
-// Unified event dispatcher across Desktop, In-App Center, and Telegram.
+// Unified event dispatcher across Desktop and the In-App Center.
 // Controls event-destination routing matrix, quiet hours, DND, digest mode,
 // rate limits, retry queues with exponential backoff, and outbound audit logs.
 
@@ -20,17 +20,9 @@ let digestTimer = null;
 const EVENT_TYPES = [
   "reminder",
   "focus_complete",
-  "mission_plan",
-  "mission_question",
-  "mission_approval",
-  "mission_progress",
-  "mission_done",
-  "mission_trouble",
-  "watch_alert",
   "briefing",
   "habit_nudge",
   "follow_up",
-  "reddit_match",
 ];
 
 // Helper to check if current time is within HH:MM - HH:MM window
@@ -150,9 +142,9 @@ async function dispatch(event, payload = {}, options = {}) {
   const title = String(payload.title || event);
   const body = String(payload.body || "");
   const action = payload.action || null;
-  const urgent = Boolean(options.urgent || payload.urgent || event === "mission_approval");
+  const urgent = Boolean(options.urgent || payload.urgent);
   const matrix = notifSettings.matrix || {};
-  const eventMatrix = matrix[event] || { desktop: true, inapp: true, telegram: true };
+  const eventMatrix = matrix[event] || { desktop: true, inapp: true };
 
   // DND Check
   if (isDndActive(notifSettings) && !urgent) {

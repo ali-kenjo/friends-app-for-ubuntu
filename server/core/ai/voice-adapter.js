@@ -3,7 +3,6 @@
 // transcripts, emotion tags, interaction_status lifecycle, and async tool calling across:
 //   - gemini-live (Gemini 3.8 Live + Extended Thinking option)
 //   - openai-realtime (OpenAI Realtime WebSocket API)
-//   - local-pipeline (Local STT Faster-Whisper/Whisper.cpp + Ollama/LM Studio/vLLM + Piper/Kokoro TTS)
 //   - text-sandbox (Zero-API-key, zero-mic interactive mode)
 const EventEmitter = require("events");
 const keys = require("../../keys");
@@ -62,37 +61,6 @@ class VoiceProviderAdapter extends EventEmitter {
   }
 }
 
-/** Probe localhost ports for local OpenAI-compatible / Ollama / Whisper servers. */
-async function detectLocalEndpoints() {
-  const voicePort = Number(process.env.FRIENDS_VOICE_PORT) || 8178;
-  const probes = [
-    { id: "ollama", name: "Ollama", url: "http://127.0.0.1:11434/api/tags", endpoint: "http://127.0.0.1:11434/v1/chat/completions" },
-    { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1/models", endpoint: "http://127.0.0.1:1234/v1/chat/completions" },
-    { id: "vllm", name: "vLLM", url: "http://127.0.0.1:8000/v1/models", endpoint: "http://127.0.0.1:8000/v1/chat/completions" },
-    { id: "localai", name: "LocalAI", url: "http://127.0.0.1:8080/v1/models", endpoint: "http://127.0.0.1:8080/v1/chat/completions" },
-    { id: "friends_voice", name: "Friends Local Voice (Whisper/Piper)", url: `http://127.0.0.1:${voicePort}/health`, endpoint: `http://127.0.0.1:${voicePort}/v1` },
-    { id: "local_voice", name: "Local Whisper/TTS", url: "http://127.0.0.1:18492/health", endpoint: "http://127.0.0.1:18492" },
-  ];
-  const found = [];
-  await Promise.all(
-    probes.map(async (p) => {
-      try {
-        const res = await fetch(p.url, { signal: AbortSignal.timeout(700) });
-        if (res.ok) {
-          let models = [];
-          try {
-            const json = await res.json();
-            if (Array.isArray(json.models)) models = json.models.map((m) => m.name || m.id).filter(Boolean);
-            else if (Array.isArray(json.data)) models = json.data.map((m) => m.id).filter(Boolean);
-          } catch {}
-          found.push({ id: p.id, name: p.name, endpoint: p.endpoint, models });
-        }
-      } catch {}
-    })
-  );
-  return found;
-}
-
 /** Resolve API keys safely from settings -> keyring/0600 file -> env. */
 function resolveProviderKey(provider, settings, brainKey = "") {
   if (brainKey) return brainKey;
@@ -111,10 +79,6 @@ function createAdapter(providerId, options = {}) {
   if (id === "openai-realtime") {
     const OpenAIRealtimeAdapter = require("./adapters/openai-realtime-adapter");
     return new OpenAIRealtimeAdapter(options);
-  }
-  if (id === "local-pipeline") {
-    const LocalPipelineAdapter = require("./adapters/local-pipeline-adapter");
-    return new LocalPipelineAdapter(options);
   }
   if (id === "gemini-live") {
     const GeminiLiveAdapter = require("./adapters/gemini-live-adapter");
@@ -141,14 +105,6 @@ const PROVIDER_CATALOG = [
     voices: ["alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"],
   },
   {
-    id: "local-pipeline",
-    name: "Local / OpenAI-Compatible Pipeline",
-    description: "Local STT (Faster-Whisper/Whisper.cpp) + Ollama/LM Studio/vLLM/LocalAI + Piper/Kokoro TTS.",
-    requiresKey: false,
-    defaultModel: "llama3.2",
-    voices: ["piper", "kokoro", "system"],
-  },
-  {
     id: "text-sandbox",
     name: "Text / Silent Sandbox Mode",
     description: "Zero API keys and zero microphone required. Full interactive chat & 3D room choreography.",
@@ -162,6 +118,5 @@ module.exports = {
   VoiceProviderAdapter,
   PROVIDER_CATALOG,
   createAdapter,
-  detectLocalEndpoints,
   resolveProviderKey,
 };

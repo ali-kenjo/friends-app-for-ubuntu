@@ -1,5 +1,5 @@
 // ---------- Celebrations & Ambient Golden-Hour Particles ----------
-// Tasteful sparkles/confetti when a mission finishes, a task is checked off, or a habit streak grows.
+// Tasteful sparkles/confetti when a task is checked off or a habit streak grows.
 // Respects prefers-reduced-motion, the Appearance animation setting, and hardware quality tier.
 import { getSettings, onSettings } from "./store.js";
 

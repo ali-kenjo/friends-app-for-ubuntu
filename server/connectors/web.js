@@ -37,8 +37,7 @@ async function search(query, ctx) {
   const redact = require("../redact");
   const redactOpts = s?.privacy?.redact;
   const safeQuery = redact.active(redactOpts) ? redact.redactText(q, redactOpts) : q;
-  const allowCloudAi = s?.routing?.mode !== "local" && s?.privacy?.localOnly !== true;
-  const brain = allowCloudAi ? require("../brains").getByKind("cloud") : null;
+  const brain = require("../brains").getByKind("cloud");
   if (brain?.provider === "gemini") {
     try {
       const searchFn = brain.api?.searchWeb || require("../gemini").searchWeb;

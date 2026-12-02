@@ -1,6 +1,6 @@
 // Settings shared by every part of the page. Loaded from the helper once;
 // changes are applied right away and saved a moment later. Only what changed is sent (a patch), so a copy of the rest
-// that has gone stale (the helper changed it meanwhile: the specialists, the missions) never overwrites it.
+// that has gone stale (the helper changed it meanwhile) never overwrites it.
 import { api } from "./api.js";
 import { followSetting } from "./i18n.js";
 
@@ -128,7 +128,8 @@ export async function resetSettings(paths) {
       if (value !== undefined) write(path, clone(value));
     }
   });
-  return true;
+  // A reset is one deliberate click: saved at once, before the page gets busy redrawing with the defaults
+  return flushSettings();
 }
 
 // Simple controls bind themselves: <input data-setting="personality.name">

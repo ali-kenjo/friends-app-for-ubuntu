@@ -21,7 +21,6 @@ test("Unified Notification Router", async (t) => {
     notifications.clearLog();
     notifications.unregisterChannel("desktop");
     notifications.unregisterChannel("inapp");
-    notifications.unregisterChannel("telegram");
     const s = settings.get();
     settings.set({
       ...s,
@@ -43,14 +42,14 @@ test("Unified Notification Router", async (t) => {
         return { status: "sent" };
       },
     });
-    notifications.registerChannel("telegram", {
+    notifications.registerChannel("inapp", {
       send: async (item) => {
-        delivered.push({ channel: "telegram", id: item.id });
+        delivered.push({ channel: "inapp", id: item.id });
         return { status: "sent" };
       },
     });
 
-    // Reminder is enabled on both desktop and telegram by default
+    // Reminder is enabled on both desktop and inapp by default
     const res = await notifications.dispatch("reminder", {
       title: "Drink water",
       body: "Stay hydrated",
@@ -59,7 +58,7 @@ test("Unified Notification Router", async (t) => {
     assert.equal(res.dispatched, true);
     assert.equal(delivered.length, 2);
     assert.equal(res.destinations.desktop.status, "sent");
-    assert.equal(res.destinations.telegram.status, "sent");
+    assert.equal(res.destinations.inapp.status, "sent");
 
     const log = notifications.getLog();
     assert.equal(log.length, 1);
@@ -74,13 +73,21 @@ test("Unified Notification Router", async (t) => {
         delivered.push("desktop");
       },
     });
-    notifications.registerChannel("telegram", {
+    notifications.registerChannel("inapp", {
       send: async (item) => {
-        delivered.push("telegram");
+        delivered.push("inapp");
       },
     });
 
-    // Override habit_nudge which has telegram: false in default matrix
+    const s = settings.get();
+    settings.set({
+      ...s,
+      notifications: {
+        ...s.notifications,
+        matrix: { ...s.notifications.matrix, habit_nudge: { desktop: true, inapp: false } },
+      },
+    });
+
     const res = await notifications.dispatch("habit_nudge", {
       title: "Meditation streak",
       body: "Keep it up!",
@@ -88,8 +95,8 @@ test("Unified Notification Router", async (t) => {
 
     assert.equal(res.dispatched, true);
     assert.equal(delivered.includes("desktop"), true);
-    assert.equal(delivered.includes("telegram"), false);
-    assert.equal(res.destinations.telegram.status, "disabled_in_matrix");
+    assert.equal(delivered.includes("inapp"), false);
+    assert.equal(res.destinations.inapp.status, "disabled_in_matrix");
   });
 
   await t.test("DND suppresses non-urgent notifications but allows urgent ones", async () => {
@@ -116,8 +123,8 @@ test("Unified Notification Router", async (t) => {
     assert.equal(resNormal.reason, "suppressed_dnd");
     assert.equal(delivered.length, 0);
 
-    // Urgent approval bypasses DND
-    const resUrgent = await notifications.dispatch("mission_approval", { title: "Critical action" }, { urgent: true });
+    // Urgent notification bypasses DND
+    const resUrgent = await notifications.dispatch("reminder", { title: "Critical reminder" }, { urgent: true });
     assert.equal(resUrgent.dispatched, true);
     assert.equal(delivered.length, 1);
 

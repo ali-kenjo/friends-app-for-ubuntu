@@ -16,14 +16,10 @@ const prompt = require("./prompt");
 const summary = require("./summary");
 const live = require("./live");
 const robot = require("./robot");
-const local = require("./local");
 const router = require("./router");
-const voiceLocal = require("./voice");
 const firebase = require("./firebase");
 const backup = require("./backup");
 const updates = require("./updates");
-const hardware = require("./hardware");
-const deviceApi = require("./device-api");
 const services = require("./services");
 const usage = require("./usage");
 const privacy = require("./privacy");
@@ -33,17 +29,8 @@ const { ACTIVITIES } = require("./activities");
 const life = require("./life");
 const briefing = require("./briefing");
 const connectors = require("./connectors");
-const mcp = require("./mcp");
-const localNotes = require("./local-notes");
-const telegram = require("./telegram");
 const notifications = require("./notifications");
-const redditWatcher = require("./reddit-watcher");
-const redditCompanion = require("./reddit-companion");
-const models = require("./models");
 const { say, noteBrowser } = require("./say");
-const companion = require("./companion");
-const missions = require("./missions");
-const specialistsApi = require("./specialists-api");
 const google = require("./google");
 const whiteboard = require("./whiteboard");
 const rooms = require("./rooms");
@@ -292,7 +279,7 @@ async function chat(req, res) {
   const rawHeaderToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
   // Never mistake the Friends local session token for a Google OAuth token (would leak it to Google APIs)
   const headerToken = rawHeaderToken && !auth.validateToken(rawHeaderToken) ? rawHeaderToken : null;
-  const { chatId = null, text = "", retry = false, from = null, force = null, brainId = null, voice = false, robot: robotOnScreen = false, attachments: files = [], googleAccessToken, onAir: onAirFlag = false, greet = false, note = "", doc = null } = await readJson(req);
+  const { chatId = null, text = "", retry = false, from = null, brainId = null, voice = false, robot: robotOnScreen = false, attachments: files = [], googleAccessToken, onAir: onAirFlag = false, greet = false, note = "", doc = null } = await readJson(req);
   const onAir = onAirFlag === true;
   // greet: voice mode just opened; the AI speaks first (nothing of yours is added).
   // note: the same for something the app tells it (a reminder went off), in voice mode.
@@ -365,20 +352,14 @@ async function chat(req, res) {
 
   const current = settings.get();
   const window = current.aiControl?.contextWindow || 20;
-  const lastUser = greeting ? { role: "user", text: "" } : conversation.messages.at(-1);
 
-  // Which AI answers: see router.js (the routing mode in Settings → AI & privacy)
+  // Which cloud AI answers: see router.js
   let routePlan;
   try {
     routePlan = router.plan({
       settings: current,
-      text: lastUser.text || "",
-      attachments: lastUser.attachments || [],
-      messages: conversation.messages.slice(0, -1),
-      voice: voice === true,
-      force: force === "local" || force === "cloud" ? force : null,
       preferId: Number(brainId) || null,
-      deps: { has: brains.has, byKind: brains.getByKind, chosen: (id) => brains.getForChat(id), others: brains.othersOfKind, privateMode: current.privacy.localOnly === true },
+      deps: { chosen: (id) => brains.getForChat(id), others: brains.othersOfKind },
     });
     if (!routePlan.steps.length) throw new Error("NO_BRAIN");
   } catch (err) {
@@ -392,86 +373,63 @@ async function chat(req, res) {
   let answeredBy = null;
   const lost = () => Object.assign(new Error("Another AI answered first."), { name: "AbortError" });
 
-  // One AI call. started() must come before anything the page or your files can notice.
+  // One AI call. started() must come before anything the page can notice.
   const run = async (step, { signal, started }) => {
     const brain = step.brain;
-    // Google tools are left out for a local AI until you're signed in with Google
-    // A cloud AI doesn't get the memories and notes when Settings → Privacy says so
-    const withhold = brain.kind === "cloud" && current.privacy.shareMemoryWithCloud === false;
+    const withhold = current.privacy.shareMemoryWithCloud === false;
     const source = voice === true ? "voice" : "chat";
-    const all = tools.declarations(current, { voice, robot: robotOnScreen === true, workspace: brain.kind !== "local" || Boolean(activeToken), onAir, withhold, source });
-    const offered = brain.kind === "local" ? tools.forLocal(all, current) : all;
-    // The whiteboard as it is right now: part of the instructions of every reply, so the AI is never working from an old picture
-    const board = offered.some((t) => t.name.startsWith("whiteboard_")) ? whiteboardTools.awareness(current, { source, user: prompt.userName(current), withhold, maxChars: brain.kind === "local" ? 1800 : 3500 }) : null;
+    const offered = tools.declarations(current, { voice, robot: robotOnScreen === true, workspace: true, onAir, withhold, source });
+    const board = offered.some((t) => t.name.startsWith("whiteboard_")) ? whiteboardTools.awareness(current, { source, user: prompt.userName(current), withhold, maxChars: 3500 }) : null;
     const contents = toContents(conversation.messages, summary.windowStart(conversation, window), characters.others(current));
-    // The greeting's note from the app goes last, as if said, but it's never saved
     if (greeting) contents.push({ role: "user", parts: [{ text: appNote ? prompt.appNote(current, appNote) : prompt.greeting(current, { chatId: conversation.messages.length ? conversation.id : null, onAir, withhold }) }] });
-    const invoke = async (b) => {
-      await b.api.streamChat({
-        key: b.key,
-        model: b.model,
-        contents,
-        system: prompt.build(current, { voice, toolsOffered: offered, summary: conversation.summary?.text, onAir, chatId: conversation.id, doc, withhold, board, room: robotOnScreen === true ? roomContext.formatPromptBlock(undefined, { settings: current, maxChars: brain.kind === "local" ? 1500 : 3500 }) : null }),
-        temperature: prompt.temperature(current),
-        // Thinking at length makes a reply start 10+ seconds later; only "Deep" does
-        fast: voice || current.aiControl?.reasoningEffort !== "deep",
-        tools: offered,
-        isFreeTool: tools.isRobotTool,
-        signal,
-        onText: (piece) => {
-          if (!started()) throw lost();
-          reply += piece;
-          send({ type: "text", text: piece });
-        },
-        runTool: (name, args) => {
-          if (!started()) throw lost();
-          return tools.run(name, args, {
-            settings: current,
-            source,
-            batch: replyId,
-            withhold,
-            googleAccessToken: activeToken,
-            onRobot: (event) => send({ type: "robot", ...event }),
-            onWhiteboard: (event) => send({ type: "whiteboard", ...event }),
-            // tools.js decides which actions need asking (see its settings checks)
-            confirm: (summary, details) => {
-              const id = crypto.randomUUID();
-              send({ type: "confirm", id, summary, details });
-              return waitForConfirmation(id, (fn) => closeHandlers.push(fn));
-            },
-            onActivity: (textLine) => {
-              activity.push(textLine);
-              send({ type: "activity", text: textLine });
-            },
-            onDraft: (draft) => {
-              drafts.push(draft);
-              send({ type: "draft", draft });
-            },
-          });
-        },
-      });
-    };
-    if (brain.kind === "local") {
-      await models.use(brain, { role: "chat", priority: "chat", why: "You are chatting", signal }, invoke);
-    } else {
-      await invoke(brain);
-    }
+    await brain.api.streamChat({
+      key: brain.key,
+      model: brain.model,
+      contents,
+      system: prompt.build(current, { voice, toolsOffered: offered, summary: conversation.summary?.text, onAir, chatId: conversation.id, doc, withhold, board, room: robotOnScreen === true ? roomContext.formatPromptBlock(undefined, { settings: current, maxChars: 3500 }) : null }),
+      temperature: prompt.temperature(current),
+      fast: voice || current.aiControl?.reasoningEffort !== "deep",
+      tools: offered,
+      isFreeTool: tools.isRobotTool,
+      signal,
+      onText: (piece) => {
+        if (!started()) throw lost();
+        reply += piece;
+        send({ type: "text", text: piece });
+      },
+      runTool: (name, args) => {
+        if (!started()) throw lost();
+        return tools.run(name, args, {
+          settings: current,
+          source,
+          batch: replyId,
+          withhold,
+          googleAccessToken: activeToken,
+          onRobot: (event) => send({ type: "robot", ...event }),
+          onWhiteboard: (event) => send({ type: "whiteboard", ...event }),
+          confirm: (summaryText, details) => {
+            const id = crypto.randomUUID();
+            send({ type: "confirm", id, summary: summaryText, details });
+            return waitForConfirmation(id, (fn) => closeHandlers.push(fn));
+          },
+          onActivity: (textLine) => {
+            activity.push(textLine);
+            send({ type: "activity", text: textLine });
+          },
+          onDraft: (draft) => {
+            drafts.push(draft);
+            send({ type: "draft", draft });
+          },
+        });
+      },
+    });
   };
 
   try {
     const { step } = await router.execute(routePlan, {
       run,
-      emit: (event) => (routePlan.mode !== "fixed" || routePlan.steps.length > 1) && send(event), // one fixed brain needs no explaining
+      emit: (event) => routePlan.steps.length > 1 && send(event),
       signal: controller.signal,
-      slowMs: Number(process.env.FRIENDS_ROUTER_SLOW_MS) || current.routing.dynamic.slowSeconds * 1000,
-      cloudAllowed: () => conversation.cloudOk === true,
-      allowCloud: () => (conversation.cloudOk = true),
-      // Before the cloud gets your message (Settings → "Ask before using the cloud")
-      confirmCloud: (step) => {
-        const id = crypto.randomUUID();
-        send({ type: "confirm", id, summary: `Send this message to ${step.brain.name}, a cloud AI?`, details: { type: "cloud", reason: step.reason, name: step.brain.name } });
-        return waitForConfirmation(id, (fn) => closeHandlers.push(fn));
-      },
     });
     answeredBy = step;
     // An AI that can't call tools may draw with a ```whiteboard block; it's drawn once the reply is complete
@@ -486,29 +444,23 @@ async function chat(req, res) {
   } catch (err) {
     if (err.name !== "AbortError" && !controller.signal.aborted) send({ type: "error", error: err.message });
   } finally {
-    // Voice: a reply that only says it chose to stay silent isn't a message (see prompt.js)
     if (voice === true && prompt.isSilent(reply)) reply = "";
-    // Keep whatever arrived, even if the reply was stopped halfway
     if (reply || activity.length || drafts.length) {
       const message = { id: replyId, role: "model", text: reply, at: Date.now(), by: current.characters.active };
       if (activity.length) message.activity = activity;
       if (drafts.length) message.drafts = drafts;
-      if (answeredBy && (routePlan.mode !== "fixed" || routePlan.steps.length > 1)) message.via = { kind: answeredBy.kind, name: answeredBy.brain.name, model: answeredBy.brain.model, reason: answeredBy.reason, mode: routePlan.mode };
+      if (answeredBy && routePlan.steps.length > 1) message.via = { kind: answeredBy.kind, name: answeredBy.brain.name, model: answeredBy.brain.model, reason: answeredBy.reason, mode: routePlan.mode };
       conversation.messages.push(message);
     }
-    if (announced && (reply || activity.length || drafts.length || conversation.cloudOk)) chats.save(conversation);
+    if (announced && (reply || activity.length || drafts.length)) chats.save(conversation);
   }
   res.end();
-  // Long chats: summarize what dropped out of the window, in the background. With a choice
-  // of AIs a local one does it (private and free).
-  const summarizer = answeredBy && (routePlan.mode === "fixed" || routePlan.mode === "force") ? answeredBy.brain : brains.forTask() || answeredBy?.brain;
-  // On Gemini a light model does it, so the main model's free quota is kept for replies
+  const summarizer = brains.forTask() || answeredBy?.brain;
   if (summarizer) summary.update(conversation.id, { api: summarizer.api, key: summarizer.key, model: summarizer.provider === "gemini" ? require("./gemini").TASK_MODEL : summarizer.model, window }).catch((err) => logger.debug("Summary skipped:", err.message));
 }
 
-// Your Google access token when you stay signed in (none in Private mode)
+// Your Google access token when you stay signed in
 async function googleToken() {
-  if (settings.get().privacy.localOnly) return null;
   return google.token().catch((err) => (logger.warn("Google token:", err.message), null));
 }
 
@@ -536,22 +488,6 @@ async function speak(req, res) {
   } catch (err) {
     sendJson(res, 400, { error: err.message });
   }
-}
-
-// ---------- Pulling a model (progress as it downloads) ----------
-async function pullModel(req, res) {
-  const { model } = await readJson(req);
-  res.writeHead(200, securityHeaders({ "Content-Type": "application/x-ndjson; charset=utf-8" }));
-  const controller = new AbortController();
-  res.on("close", () => controller.abort());
-  const write = (event) => !res.writableEnded && res.write(JSON.stringify(event) + "\n");
-  try {
-    await specialistsApi.pull(model, (p) => write({ type: "progress", ...p }), controller.signal);
-    write({ type: "done" });
-  } catch (err) {
-    if (err.name !== "AbortError") write({ type: "error", error: err.message });
-  }
-  res.end();
 }
 
 // ---------- Liked and pinned replies ----------
@@ -714,7 +650,7 @@ async function describeRoom(id, body) {
   const words = String(body?.text || "").trim();
   if (!words) fail("Say what the room should be like.", 400);
   const brain = brains.forTask();
-  if (!brain) fail(current.privacy?.localOnly ? "Private mode is on and there's no local AI to ask." : "There's no AI set up to ask.", 409);
+  if (!brain) fail("There's no AI set up to ask.", 409);
   const answer = await brain.api.generateText({ key: brain.key, model: brain.model, prompt: roomAI.describePrompt(room, words), temperature: 0.4 });
   return roomAI.describeResult(room, answer);
 }
@@ -758,15 +694,6 @@ whiteboard.events.on("presence", (e) => {
   if (e.who === "ai") push("whiteboard", { kind: "presence", ...e });
 });
 
-function broadcast(type, data, { title, body, action } = {}) {
-  push(type, data);
-  if (!settings.get().life.notify) return;
-  if (nativeNotify) return nativeNotify({ title, body, action });
-  if (!eventClients.size && process.platform === "linux") {
-    execFile("notify-send", ["--app-name=Friends", "-i", "friends", "--", title, body], () => {});
-  }
-}
-
 life.onReminder((r) => {
   push("reminder", r);
   const s = settings.get();
@@ -776,14 +703,11 @@ life.onReminder((r) => {
       title: say("Friends reminder"),
       body: r.text,
       action: { type: "reminder", id: r.id },
-      data: { telegramText: say("Reminder: {text}", { text: r.text }) },
       urgent: true,
     },
     {
       channelOverrides: {
         ...(s.life.notify ? {} : { desktop: false }),
-        ...(s.telegram.notifyReminders === false ? { telegram: false } : {}),
-        ...(s.reddit?.notifyReminders === false ? { reddit: false } : {}),
       },
     }
   );
@@ -797,12 +721,10 @@ life.onFocusComplete((f) => {
       title: say("Focus complete"),
       body: say("Completed focus session on {task}", { task: f.task }),
       action: { type: "focus" },
-      data: { telegramText: say("Focus complete! You finished your session on: {task}", { task: f.task }) },
     },
     {
       channelOverrides: {
         ...(s.life.notify ? {} : { desktop: false }),
-        ...(s.telegram.notifyFocus === false ? { telegram: false } : {}),
       },
     }
   );
@@ -816,7 +738,6 @@ const briefingReady = (made) => {
     {
       channelOverrides: {
         ...(s.life.notify ? {} : { desktop: false }),
-        ...(s.reddit?.notifyBriefing === false ? { reddit: false } : {}),
       },
     }
   );
@@ -842,10 +763,6 @@ backup.beforeSnapshot(() => whiteboard.flush());
 backup.onRestore(() => {
   settings.reload();
   brains.reload();
-  try {
-    require("./missions/store").reload();
-    missions.automations.reload?.();
-  } catch {}
   // Boards are kept in memory while they are being worked on: start again from the files, and tell the open pages
   whiteboard.reset();
   try {
@@ -854,8 +771,6 @@ backup.onRestore(() => {
   } catch {}
   rooms.reset();
   episodes.forget();
-  mcp.stopAll();
-  mcp.startAll();
 });
 
 function sendBackup(res, buffer, name) {
@@ -889,8 +804,6 @@ const routes = [
   ["GET", /^\/api\/privacy$/, () => privacy.summary()],
   ["POST", /^\/api\/privacy\/clear$/, async (req) => privacy.clear((await readJson(req)).what)],
   ["GET", /^\/api\/usage$/, () => usage.summary(brains.publicState().brains.map((b) => b.id))],
-  // What this computer is, and what a local AI may ask of it
-  ["GET", /^\/api\/hardware$/, async () => deviceApi.report()],
 
   ["GET", /^\/api\/chats$/, () => chats.list()],
   ["GET", /^\/api\/chats\/search$/, (req, id, url) => chats.search(url.searchParams.get("q"))],
@@ -991,20 +904,7 @@ const routes = [
     return { ok: true };
   }],
 
-  ["GET", /^\/api\/voice\/local$/, () => voiceLocal.status()],
-  ["POST", /^\/api\/voice\/local\/install$/, async () => {
-    // The setup downloads from the internet (PyPI, Hugging Face)
-    if (settings.get().privacy.localOnly) throw new Error("Private mode is on, so nothing can be downloaded. Turn it off for the setup, then back on.");
-    voiceLocal.install();
-    return voiceLocal.status();
-  }],
-  ["POST", /^\/api\/local\/warm$/, async (req) => brains.warm(await readJson(req))],
-  ["GET", /^\/api\/local\/servers$/, async () => ({ servers: await local.detect() })],
-
-  ["GET", /^\/api\/firebase-config$/, () => {
-    if (settings.get().privacy.localOnly) return { private: true }; // Private mode: no Google sign-in
-    return firebase.read() || { notConfigured: true };
-  }],
+  ["GET", /^\/api\/firebase-config$/, () => firebase.read() || { notConfigured: true }],
   // Set up Google sign-in from the page: paste the Firebase web config (Settings → Connected Apps)
   ["PUT", /^\/api\/firebase-config$/, async (req) => {
     const config = firebase.save((await readJson(req)).config);
@@ -1013,7 +913,6 @@ const routes = [
   ["DELETE", /^\/api\/firebase-config$/, () => (firebase.remove(), { ok: true })],
 
   ["GET", /^\/api\/news$/, async (req, id, url) => {
-    if (settings.get().privacy.localOnly) throw new Error("Private mode is on, so the news is off.");
     const news = require("./news");
     return news.getNews(url.searchParams.get("q") || "");
   }],
@@ -1052,83 +951,21 @@ const routes = [
   ["GET", /^\/api\/life\/focus$/, () => life.checkFocus()],
   ["POST", /^\/api\/life\/focus\/stop$/, () => life.stopFocus()],
 
-  // Telegram bot companion
-  ["GET", /^\/api\/telegram\/status$/, () => telegram.status()],
-  ["GET", /^\/api\/telegram\/health$/, () => telegram.health()],
-  ["POST", /^\/api\/telegram\/test$/, () => telegram.testConnection()],
-  ["PUT", /^\/api\/telegram\/token$/, async (req) => telegram.saveToken((await readJson(req)).token)],
-  ["POST", /^\/api\/telegram\/pair\/start$/, () => telegram.createPairingCode()],
-  ["GET", /^\/api\/telegram\/pair\/status$/, () => telegram.getPairingStatus()],
-  ["POST", /^\/api\/telegram\/users\/role$/, async (req) => {
-    const b = await readJson(req);
-    return { ok: telegram.setPairedUserRole(b.id, b.role) };
-  }],
-  ["DELETE", /^\/api\/telegram\/users\/([\w-]+)$/, (req, id) => ({ ok: telegram.revokePairedUser(id) })],
-
-  // Reddit companion & connector
-  ["GET", /^\/api\/reddit\/status$/, () => redditCompanion.status()],
-  ["GET", /^\/api\/reddit\/health$/, () => redditCompanion.health()],
-  ["POST", /^\/api\/reddit\/test$/, () => redditCompanion.testConnection()],
-  ["PUT", /^\/api\/reddit\/credentials$/, async (req) => redditCompanion.saveCredentials(await readJson(req))],
-  ["GET", /^\/api\/reddit\/users$/, () => ({ users: redditCompanion.getAllowedUsers() })],
-  ["POST", /^\/api\/reddit\/users$/, async (req) => {
-    const b = await readJson(req);
-    return redditCompanion.addAllowedUser(b.username, b.role);
-  }],
-  ["DELETE", /^\/api\/reddit\/users\/([\w-]+)$/, (req, username) => redditCompanion.removeAllowedUser(username)],
-  ["POST", /^\/api\/reddit\/poll$/, async () => {
-    await redditCompanion.pollOnce();
-    const matches = await redditWatcher.pollOnce().catch(() => []);
-    return { ok: true, status: redditCompanion.status(), matchesCount: matches.length };
-  }],
-
   // Notifications router
   ["GET", /^\/api\/notifications\/log$/, () => ({ log: notifications.getLog() })],
   ["POST", /^\/api\/notifications\/test$/, async (req) => {
     const b = await readJson(req);
-    return notifications.dispatch("watch_alert", {
+    return notifications.dispatch("reminder", {
       title: b.title || "Test Notification",
       body: b.body || "This is a test notification from Friends.",
       urgent: true,
     });
   }],
 
-  // Reddit watchers (the status and the poll are above: they cover the companion and the watchers both)
-  ["POST", /^\/api\/reddit\/watchers$/, async (req) => {
-    const b = await readJson(req);
-    const s = settings.get();
-    const r = s.reddit || {};
-    const watchers = r.watchers || [];
-    const newWatcher = {
-      id: b.id || `w_${Date.now().toString(36)}`,
-      name: b.name || b.subreddit || b.query || "Watcher",
-      subreddit: b.subreddit || "",
-      query: b.query || "",
-      keywords: Array.isArray(b.keywords) ? b.keywords : (b.keywords || "").split(",").map((k) => k.trim()).filter(Boolean),
-      scoreThreshold: Math.max(0, Number(b.scoreThreshold) || 0),
-      flair: String(b.flair || "").trim(),
-      minAgeMinutes: Math.max(0, Number(b.minAgeMinutes) || 0),
-      enabled: b.enabled !== false,
-    };
-    const updated = [...watchers.filter((w) => w.id !== newWatcher.id), newWatcher];
-    const saved = settings.set({ ...s, reddit: { ...r, watchers: updated } });
-    const persisted = saved.reddit?.watchers?.find((w) => w.id === newWatcher.id) || newWatcher;
-    return { ok: true, watcher: persisted };
-  }],
-  ["DELETE", /^\/api\/reddit\/watchers\/([\w-]+)$/, (req, id) => {
-    const s = settings.get();
-    const r = s.reddit || {};
-    const updated = (r.watchers || []).filter((w) => w.id !== id);
-    settings.set({ ...s, reddit: { ...r, watchers: updated } });
-    return { ok: true };
-  }],
-
-  // v1.0 Studio Providers, Live Room Context & Text Sandbox
+  // Cloud Studio Providers, Live Room Context & Text Sandbox
   ["GET", /^\/api\/studio\/providers$/, async () => ({
     catalog: voiceAdapter.PROVIDER_CATALOG,
-    localEndpoints: await voiceAdapter.detectLocalEndpoints(),
   })],
-  ["GET", /^\/api\/studio\/ollama\/detect$/, async () => ({ endpoints: await voiceAdapter.detectLocalEndpoints() })],
   ["GET", /^\/api\/studio\/room-context$/, () => roomContext.get()],
   ["POST", /^\/api\/studio\/room-context$/, async (req) => roomContext.update(await readJson(req))],
   ["POST", /^\/api\/studio\/voice\/sandbox$/, async (req) => {
@@ -1161,103 +998,18 @@ const routes = [
     return studioBundle.importStudioBundle(raw);
   }],
 
-  // Missions: goals carried out in the background (server/missions/)
-  ["GET", /^\/api\/missions$/, () => missions.overview()],
-  ["POST", /^\/api\/missions$/, async (req) => {
-    const b = await readJson(req);
-    return missions.create(b.goal, {
-      source: b.source === "chat" ? "chat" : "app",
-      private: b.private === true,
-      automation: b.automation || null,
-      managerChoice: b.managerChoice || "auto",
-      modelOverrides: b.modelOverrides || {},
-      dryRun: b.dryRun === true,
-      leastPrivilege: b.leastPrivilege || null,
-      approvalPolicy: b.approvalPolicy || null,
-      notificationRouting: b.notificationRouting || null,
-      reportFormat: b.reportFormat || "vault",
-    });
-  }],
-  ["POST", /^\/api\/missions\/stop-all$/, () => missions.stopAll()],
-  ["GET", /^\/api\/missions\/([\w-]+)$/, (req, id) => missions.get(id)],
-  ["DELETE", /^\/api\/missions\/([\w-]+)$/, (req, id) => missions.remove(id)],
-  ["POST", /^\/api\/missions\/([\w-]+)\/answers$/, async (req, id) => missions.answer(id, (await readJson(req)).answers)],
-  ["PUT", /^\/api\/missions\/([\w-]+)\/plan$/, async (req, id) => missions.editPlan(id, await readJson(req))],
-  ["POST", /^\/api\/missions\/([\w-]+)\/approve$/, (req, id) => missions.approve(id)],
-  ["POST", /^\/api\/missions\/([\w-]+)\/stop$/, (req, id) => missions.stop(id)],
-  ["POST", /^\/api\/missions\/([\w-]+)\/pause$/, (req, id) => missions.pause(id)],
-  ["POST", /^\/api\/missions\/([\w-]+)\/duplicate$/, (req, id) => missions.duplicate(id)],
-  ["POST", /^\/api\/missions\/([\w-]+)\/archive$/, async (req, id) => missions.archive(id, (await readJson(req)).archived !== false)],
-  ["POST", /^\/api\/missions\/([\w-]+)\/steps\/([\w-]+)\/retry$/, (req, id, url, stepId) => missions.retryStep(id, stepId)],
-  ["POST", /^\/api\/missions\/([\w-]+)\/steps\/([\w-]+)\/skip$/, (req, id, url, stepId) => missions.skipStep(id, stepId)],
-  ["PUT", /^\/api\/missions\/([\w-]+)\/steps\/([\w-]+)$/, async (req, id, url, stepId) => missions.editStepInRun(id, stepId, await readJson(req))],
-  ["POST", /^\/api\/missions\/([\w-]+)\/resume$/, async (req, id) => missions.resume(id, { extend: (await readJson(req)).extend === true })],
-  ["POST", /^\/api\/missions\/([\w-]+)\/decision$/, async (req, id) => {
-    const b = await readJson(req);
-    return missions.decide(id, String(b.requestId || ""), b.allow === true);
-  }],
-  ["POST", /^\/api\/missions\/([\w-]+)\/automate$/, async (req, id) => missions.automate(id, await readJson(req))],
-  ["GET", /^\/api\/missions\/([\w-]+)\/audit$/, (req, id) => ({ entries: missions.audit(id) })],
-  ["GET", /^\/api\/missions\/([\w-]+)\/audit\/verify$/, (req, id) => missions.verifyAudit(id)],
-  ["GET", /^\/api\/missions\/([\w-]+)\/audit\/export\.json$/, (req, id) => ({ json: missions.exportAuditJson(id) })],
-  ["GET", /^\/api\/missions\/([\w-]+)\/audit\/export\.csv$/, (req, id) => ({ csv: missions.exportAuditCsv(id) })],
-  ["GET", /^\/api\/missions\/([\w-]+)\/report$/, (req, id) => ({ markdown: missions.report(id) })],
-
-  // Mission templates
-  ["GET", /^\/api\/mission-templates$/, () => ({ templates: missions.templates.list() })],
-  ["GET", /^\/api\/mission-templates\/([\w-]+)$/, (req, id) => {
-    const t = missions.templates.get(id);
-    if (!t) throw new Error("Template not found");
-    return t;
-  }],
-  ["POST", /^\/api\/mission-templates$/, async (req) => missions.templates.saveTemplate(await readJson(req))],
-  ["DELETE", /^\/api\/mission-templates\/([\w-]+)$/, (req, id) => ({ ok: missions.templates.removeTemplate(id) })],
-  ["GET", /^\/api\/mission-templates\/([\w-]+)\/export$/, (req, id) => ({ json: missions.templates.exportTemplate(id) })],
-  ["POST", /^\/api\/mission-templates\/import$/, async (req) => {
-    const b = await readJson(req);
-    return missions.templates.importTemplate(b.json || JSON.stringify(b));
-  }],
-  // The specialists: local models with a job each, and how they fit the graphics card (Settings → AI → Specialists)
-  ["GET", /^\/api\/specialists$/, () => specialistsApi.overview()],
-  ["POST", /^\/api\/specialists$/, async (req) => specialistsApi.addRole(await readJson(req))],
-  ["POST", /^\/api\/specialists\/reset$/, () => specialistsApi.reset()],
-  ["PUT", /^\/api\/specialists\/([\w-]+)$/, async (req, id) => specialistsApi.saveRole(id, await readJson(req))],
-  ["DELETE", /^\/api\/specialists\/([\w-]+)$/, (req, id) => specialistsApi.removeRole(id)],
-  ["POST", /^\/api\/specialists\/([\w-]+)\/test$/, (req, id) => specialistsApi.test(id)],
-  ["POST", /^\/api\/specialists\/([\w-]+)\/benchmark$/, (req, id) => specialistsApi.benchmark(id)],
-  ["DELETE", /^\/api\/specialist-models\/(.+)$/, (req, name) => specialistsApi.deleteModel(decodeURIComponent(name))],
-  ["GET", /^\/api\/automations$/, () => ({ automations: missions.overview().automations })],
-  ["POST", /^\/api\/automations$/, async (req) => {
-    const b = await readJson(req);
-    return missions.automations.create({ name: b.name, goal: b.goal || "", schedule: b.schedule, trigger: b.trigger, watch: b.watch });
-  }],
-  ["PATCH", /^\/api\/automations\/([\w-]+)$/, async (req, id) => missions.automations.update(id, await readJson(req))],
-  ["POST", /^\/api\/automations\/([\w-]+)\/run$/, async (req, id) => ({ started: Boolean(await missions.automations.runNow(id)) })],
-  ["DELETE", /^\/api\/automations\/([\w-]+)$/, (req, id) => missions.automations.remove(id)],
-
-  // Local Markdown Notes Vault (Obsidian/Logseq compatible)
-  ["GET", /^\/api\/notes-vault$/, (req, id, url) => localNotes.listNotes({ ...settings.get(), limit: Number(url.searchParams.get("limit")) || 50 })],
-  ["GET", /^\/api\/notes-vault\/search$/, (req, id, url) => localNotes.searchNotes(settings.get(), url.searchParams.get("q") || "")],
-  ["GET", /^\/api\/notes-vault\/note$/, (req, id, url) => localNotes.readNote(settings.get(), url.searchParams.get("title") || "")],
-  ["POST", /^\/api\/notes-vault\/note$/, async (req) => { const b = await readJson(req); return localNotes.writeNote(settings.get(), b.title, b.content, { tags: b.tags }); }],
-  ["POST", /^\/api\/notes-vault\/append$/, async (req) => { const b = await readJson(req); return localNotes.appendToNote(settings.get(), b.title, b.text); }],
-  ["DELETE", /^\/api\/notes-vault\/note$/, (req, id, url) => localNotes.deleteNote(settings.get(), url.searchParams.get("title") || "")],
-
   // Staying signed in to Google (google.js)
-  ["GET", /^\/api\/google\/status$/, () => (settings.get().privacy.localOnly ? { private: true } : google.status())],
+  ["GET", /^\/api\/google\/status$/, () => google.status()],
   ["PUT", /^\/api\/google\/client$/, async (req) => google.setClient(await readJson(req))],
   ["DELETE", /^\/api\/google\/client$/, () => google.removeClient()],
   ["GET", /^\/api\/google\/token$/, async () => ({ accessToken: await googleToken() })],
   ["POST", /^\/api\/google\/disconnect$/, () => google.disconnect()],
 
-  // Connected apps (Settings → Connected Apps) and MCP servers
-  ["GET", /^\/api\/connectors$/, () => ({ apps: connectors.list(settings.get()), mcp: mcp.list() })],
+  // Connected apps (Settings → Connected Apps)
+  ["GET", /^\/api\/connectors$/, () => ({ apps: connectors.list(settings.get()) })],
   ["PUT", /^\/api\/connectors\/([\w-]+)$/, async (req, id) => connectors.save(id, await readJson(req))],
   ["DELETE", /^\/api\/connectors\/([\w-]+)$/, (req, id) => connectors.remove(id)],
   ["POST", /^\/api\/connectors\/([\w-]+)\/test$/, (req, id) => connectors.test(id)],
-  ["POST", /^\/api\/mcp$/, async (req) => mcp.save(await readJson(req))],
-  ["DELETE", /^\/api\/mcp\/([\w-]+)$/, (req, id) => mcp.remove(id)],
-  ["POST", /^\/api\/mcp\/([\w-]+)\/restart$/, async (req, id) => (await mcp.restart(id), mcp.list().find((s) => s.id === id))],
 
   // Is there a newer Friends? (GitHub Releases; it only tells you, and never in Private mode)
   ["GET", /^\/api\/updates$/, () => updates.state()],
@@ -1338,7 +1090,6 @@ async function handle(req, res) {
   // The sign-in popup opens here (this app's own address, so the desktop app allows it) and goes on to Google
   if (pathname === "/api/google/signin" && req.method === "GET") {
     try {
-      if (settings.get().privacy.localOnly) throw new Error("Private mode is on, so Google sign-in is off.");
       const { url: to } = google.start(`http://${req.headers.host}`);
       res.writeHead(302, securityHeaders({ Location: to }));
       return res.end();
@@ -1348,7 +1099,6 @@ async function handle(req, res) {
     }
   }
   if (pathname === "/api/voice/speak" && req.method === "POST") return speak(req, res);
-  if (pathname === "/api/specialists/pull" && req.method === "POST") return pullModel(req, res);
   const boardPic = pathname.match(/^\/api\/whiteboards\/assets\/([\w-]+)\/([\w.-]+)$/);
   if (boardPic && (req.method === "GET" || req.method === "HEAD")) {
     const asset = whiteboard.readAsset(boardPic[1], boardPic[2]);
@@ -1493,28 +1243,11 @@ function start(port = PORT, host = HOST, opts = {}) {
   backup.schedule(settings.get);
   updates.schedule(settings.get);
   privacy.schedule(settings.get);
-  hardware.get().catch(() => {}); // what this computer is, looked up once now so Settings and the missions know
-  // Quiet conversations become memories, in the background (a local AI does it when there is one)
+  // Quiet conversations become memories, in the background
   episodes.schedule({ getBrain: () => brains.forTask(), getSettings: settings.get });
   // Reminders go off, and the morning briefing is made
   life.schedule();
   briefing.schedule(briefingReady);
-  // Apps connected through MCP start in the background; they stop with Friends
-  mcp.startAll();
-  telegram.setHandlers({
-    chat: (text, opts) => companion.reply(text, { ...opts, googleToken }),
-    onPairingBurned: () => broadcast("telegram_pairing_invalidated", {}),
-  });
-  telegram.start();
-
-  redditCompanion.setHandlers({
-    chat: (text, opts) => companion.reply(text, { ...opts, googleToken }),
-    missions: {
-      start: (goal, opts) => missions.create(goal, opts),
-      stopAll: () => missions.stopAll?.(),
-    },
-  });
-  redditCompanion.start();
 
   // Unified Notification Router channels
   notifications.registerChannel("desktop", {
@@ -1530,44 +1263,9 @@ function start(port = PORT, host = HOST, opts = {}) {
       return { ok: true };
     },
   });
-  notifications.registerChannel("telegram", {
-    send: async (item) => {
-      if (telegram.ready()) {
-        await telegram.sendAlert(item.data?.telegramText || `${item.title}\n${item.body}`);
-        return { ok: true };
-      }
-      return { ok: false, reason: "Telegram not ready" };
-    },
-  });
-  notifications.registerChannel("reddit", {
-    send: async (item) => {
-      if (redditCompanion.ready()) {
-        await redditCompanion.sendAlert(`${item.title}\n${item.body}`);
-        return { ok: true };
-      }
-      return { ok: false, reason: "Reddit companion not ready" };
-    },
-  });
   notifications.init();
 
-  // Reddit Watchers daemon
-  redditWatcher.start(15);
-
-  // The mission engine: it carries on after a restart, and runs its schedules and watches
-  missions.init({
-    push,
-    notify: ({ event = "watch_alert", title, body, action }) => {
-      notifications.dispatch(event, { title, body, action }, {
-        channelOverrides: {
-          telegram: false, // missions send their own rich interactive Telegram messages via telegram.onMissionEvent
-          ...(settings.get().reddit?.notifyMissions === false ? { reddit: false } : {}),
-        },
-      });
-    },
-    telegram: { send: (text) => telegram.sendAlert(text), ready: () => telegram.ready(), event: (e) => telegram.onMissionEvent(e), alert: (text) => telegram.sendAlert(text) },
-    googleToken,
-  });
-  process.once("exit", () => (mcp.stopAll(), telegram.stop(), redditWatcher.stop(), redditCompanion.stop(), notifications.stopDigestScheduler()));
+  process.once("exit", () => notifications.stopDigestScheduler());
   const connections = new Set();
   let isShuttingDown = false;
 
@@ -1625,10 +1323,6 @@ function start(port = PORT, host = HOST, opts = {}) {
     if (isShuttingDown) return;
     isShuttingDown = true;
     logger.info(`Received ${signal}. Shutting down gracefully...`);
-    mcp.stopAll();
-    telegram.stop();
-    redditCompanion.stop();
-    redditWatcher.stop();
     notifications.stopDigestScheduler();
 
     server.close(() => {
