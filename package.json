@@ -1,6 +1,6 @@
 {
   "name": "friends",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "An open-source interactive 3D desktop AI robot companion for Ubuntu",
   "private": true,
   "main": "electron/main.js",

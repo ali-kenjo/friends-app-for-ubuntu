@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.2] - 2026-12-02
+
+A calmer, clearer voice mode: the robot no longer says everything twice, and it stays quiet when you do.
 
 ### Fixed
 - **The robot said everything twice in Live voice.** When Gemini Live calls a tool in the middle of a sentence (the robot's mood, a gesture, where it looks), it can start its answer over and say all of it again in the same turn, a known Live bug. Moods, gestures and looks aren't offered to Live any more: the robot's face, arms and gaze already follow its words. Going places and using things still are, and when a tool call does make it start over, the repeated words are neither played, shown nor saved. A turn's transcript sent once more at the end is also only kept once.
