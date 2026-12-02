@@ -36,7 +36,7 @@ function stageApp(dest) {
 
   // The app, with only its runtime dependencies
   fs.mkdirSync(app, { recursive: true });
-  for (const dir of ["electron", "server", "src", "voice"]) fs.cpSync(path.join(root, dir), path.join(app, dir), { recursive: true });
+  for (const dir of ["electron", "server", "src"]) fs.cpSync(path.join(root, dir), path.join(app, dir), { recursive: true });
   fs.mkdirSync(path.join(app, "build"));
   fs.copyFileSync(path.join(root, "build", "icon.png"), path.join(app, "build", "icon.png"));
   const appPkg = { ...pkg, scripts: undefined, devDependencies: undefined, build: undefined };
