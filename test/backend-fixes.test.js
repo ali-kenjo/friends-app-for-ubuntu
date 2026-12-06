@@ -50,9 +50,10 @@ describe("Backend security, privacy, and reliability regression suite", () => {
 
   test("GEMINI_API_KEY env fallback is isolated to Gemini brains only", () => {
     const prev = process.env.GEMINI_API_KEY;
-    process.env.GEMINI_API_KEY = "AIzaTestGeminiEnvKey9999999999999999999";
+    // Not shaped like a real key, so GitHub's secret scanning doesn't flag it.
+    process.env.GEMINI_API_KEY = "test-gemini-env-key";
     try {
-      assert.equal(keys.getKey(4242, { provider: "gemini" }), "AIzaTestGeminiEnvKey9999999999999999999");
+      assert.equal(keys.getKey(4242, { provider: "gemini" }), "test-gemini-env-key");
       assert.throws(() => keys.getKey(4242, { provider: "openai" }), /missing/);
     } finally {
       if (prev === undefined) delete process.env.GEMINI_API_KEY;
@@ -81,7 +82,9 @@ describe("Backend security, privacy, and reliability regression suite", () => {
   });
 
   test("Redaction scrubs Telegram bot tokens and preserves Date/Buffer instances, and logger handles circular refs", () => {
-    const tgToken = "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsawx";
+    // A fake token, put together at run time so no token-shaped text sits in the code
+    // (GitHub's secret scanning would report it as a leaked Telegram token).
+    const tgToken = `123456789:${"AA"}${"x".repeat(33)}`;
     const scrubbed = redact.redactText(`Bot token is ${tgToken}`, { keys: true });
     assert.ok(!scrubbed.includes(tgToken));
     assert.match(scrubbed, /\[key\]/);
