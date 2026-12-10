@@ -58,8 +58,9 @@ worktree snapshot (see Gotchas) so editing can go on.
       `robot.ai.rearrange` (`src/js/room/permissions.mjs`, server/settings.js); fixture `test/fixtures/settings-1.2.json`;
       `test/migrations-1.3.test.js` (0.6, 0.7, 0.8, 1.0, 1.0-assets, 1.2). (`robot.changeStyle` show|instant
       comes with its feature in step 12, so no dead control ships.)
-- [ ] 3.2 Settings → Robot → "What the robot may change" UI (one row per category, Off/Ask first/Allowed,
-      Show it doing it vs Instant, Confirm my own voice changes too), translated, a11y.
+- [x] 3.2 Settings → Robot → Behaviour → "What the robot may change" (one row per category, Off/Ask first/Allowed,
+      "Confirm my own changes too"; replaces "Rearrange the room"), translated (de/ar, RTL checked on screenshots),
+      labelled selects. "Show it doing it" vs "Instant" is added with A.6 (step 12). axe run: with the gates.
 - [x] 3.3 "Ask first": preview + approve with a tickable list of changes; the robot is told what was
       declined and doesn't retry (declined memory per chat/session, D13). Browser test + screenshot.
 - [x] 3.4 Toast after any AI change: what changed + Undo (extends `voice/robot-place.js`). User request vs
@@ -152,11 +153,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 3.2 the settings UI for "What the robot may change"
+**Current step:** 4 C.1 + C.3 free camera (4.1 key handler audit first)
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 3.2: Settings → Robot → "What the robot may change" (one row per category: Off / Ask first /
-Allowed, "Confirm my own changes too"), replacing the old "AI may rearrange" control.
+**Next action:** 4.1: list every keydown handler (grep `keydown` in src/js) and which keys each takes, write
+the conflict list for W/A/S/D/Q/E/F/B/R/Home/1–9/C/V/G into DECISIONS; then 4.2 the pure camera controller.
 **Known red / blocked:** baseline e2e/a11y/per-tier run (worktree `<scratch>/wt-baseline`) still running at the time
 of this commit; results go into DECISIONS B1/B2.
 **Gotchas for the next session:**
@@ -172,4 +173,5 @@ of this commit; results go into DECISIONS B1/B2.
 - The fake Gemini for browser tests (`test/helpers/fakes.js`) can call tools: `fakes.behave.cloud.parts = (body, round) => [...]`.
 - In browser tests pick chat messages with `.msg.model.msg-new` (the settings pane has a hidden sample `.msg.model`).
 - The robot next to the chat needs a wide window (≥ ~1500 px with the sidebar) to show.
+- `node scripts/lib/add-translations.js --prune` removes translations nothing uses any more (after replacing UI text).
 **Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873.

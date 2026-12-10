@@ -1,11 +1,30 @@
 // Adds translations to src/js/i18n/<lang>.js from a JSON file { "<english>": { "de": "…", "ar": "…" } }.
-//   node scripts/lib/add-translations.js <file.json>
+//   node scripts/lib/add-translations.js <file.json> [--replace]
+//   node scripts/lib/add-translations.js --prune        removes entries no text of the interface uses any more
 // Existing entries are kept (pass --replace to overwrite them). Used while building a release.
 const fs = require("node:fs");
 const path = require("node:path");
 
-const file = process.argv[2];
+const file = process.argv.slice(2).find((a) => !a.startsWith("--"));
 const replace = process.argv.includes("--replace");
+if (process.argv.includes("--prune")) {
+  const { scan, loadCatalog, LANGS } = require("./i18n-scan");
+  const { keys, plurals, html } = scan();
+  const want = new Set([...keys, ...plurals, ...[...html.keys()].map((k) => `@${k}`)]);
+  for (const lang of LANGS) {
+    const p = path.join(__dirname, "..", "..", "src", "js", "i18n", `${lang}.js`);
+    let src = fs.readFileSync(p, "utf8");
+    const unused = Object.keys(loadCatalog(lang)).filter((k) => !want.has(k));
+    for (const k of unused) {
+      const at = src.indexOf(`\n  ${JSON.stringify(k)}: `);
+      if (at < 0) continue;
+      src = src.slice(0, at) + src.slice(src.indexOf("\n", at + 1));
+    }
+    fs.writeFileSync(p, src);
+    console.log(`${lang}: ${unused.length} unused removed${unused.length ? `: ${unused.map((k) => JSON.stringify(k)).join(", ")}` : ""}`);
+  }
+  process.exit(0);
+}
 if (!file) {
   console.error("usage: node scripts/lib/add-translations.js <file.json> [--replace]");
   process.exit(2);

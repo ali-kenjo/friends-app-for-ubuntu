@@ -1998,14 +1998,81 @@
             <div><div class="row-label">Look around</div><div class="row-desc">Turn its eyes and head</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.ai.look">
           </label>
+          <div class="subhead"><div>
+            <div class="subhead-title">What the robot may change</div>
+            <p class="hint">What it may change in its room on its own. When you ask for a change yourself, by voice or in the chat, it's made; you can always undo it.</p>
+          </div></div>
           <div class="row">
-            <div><div class="row-label" id="robot-ai-rearrange-label">Rearrange the room</div><div class="row-desc">Move, add, remove and recolor things when you ask. With "Ask first" you see the changes and approve them; you can always undo.</div></div>
-            <select class="field" data-setting="robot.ai.rearrange" aria-labelledby="robot-ai-rearrange-label">
-              <option value="off">Never</option>
+            <div><div class="row-label" id="robot-perm-things-label">Things in the room</div><div class="row-desc">Add, move, turn, recolor and remove furniture and things</div></div>
+            <select class="field" data-setting="robot.permissions.things" aria-labelledby="robot-perm-things-label">
+              <option value="off">Off</option>
               <option value="ask">Ask first</option>
-              <option value="allowed">Without asking</option>
+              <option value="allowed">Allowed</option>
             </select>
           </div>
+          <div class="row">
+            <div><div class="row-label" id="robot-perm-architecture-label">Walls, floor and ceiling</div><div class="row-desc">The room's size, walls, finishes and colors</div></div>
+            <select class="field" data-setting="robot.permissions.architecture" aria-labelledby="robot-perm-architecture-label">
+              <option value="off">Off</option>
+              <option value="ask">Ask first</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="robot-perm-atmosphere-label">Outside and atmosphere</div><div class="row-desc">The view outside, the mood, time of day, season and what's in the air</div></div>
+            <select class="field" data-setting="robot.permissions.atmosphere" aria-labelledby="robot-perm-atmosphere-label">
+              <option value="off">Off</option>
+              <option value="ask">Ask first</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="robot-perm-lights-label">Lights</div><div class="row-desc">Lamps on and off, their color and brightness, the room's light</div></div>
+            <select class="field" data-setting="robot.permissions.lights" aria-labelledby="robot-perm-lights-label">
+              <option value="off">Off</option>
+              <option value="ask">Ask first</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="robot-perm-cameras-label">Camera shots</div><div class="row-desc">Save, rename and delete shots, and which one voice mode starts with</div></div>
+            <select class="field" data-setting="robot.permissions.cameras" aria-labelledby="robot-perm-cameras-label">
+              <option value="off">Off</option>
+              <option value="ask">Ask first</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="robot-perm-whiteboard-label">Whiteboard</div><div class="row-desc">Put a board in the room when it wants to write</div></div>
+            <select class="field" data-setting="robot.permissions.whiteboard" aria-labelledby="robot-perm-whiteboard-label">
+              <option value="off">Off</option>
+              <option value="ask">Ask first</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="robot-perm-rooms-label">Rooms</div><div class="row-desc">Switch rooms, make a new one, copy or rename one (never delete)</div></div>
+            <select class="field" data-setting="robot.permissions.rooms" aria-labelledby="robot-perm-rooms-label">
+              <option value="off">Off</option>
+              <option value="ask">Ask first</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="robot-perm-robot-label">Its home, spots and routes</div><div class="row-desc">Where it lives, where it looks, its spots and routes</div></div>
+            <select class="field" data-setting="robot.permissions.robot" aria-labelledby="robot-perm-robot-label">
+              <option value="off">Off</option>
+              <option value="ask">Ask first</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
+          <label class="row">
+            <div><div class="row-label">Confirm my own changes too</div><div class="row-desc">Where a row says "Ask first", your own requests are shown for a yes as well</div></div>
+            <input type="checkbox" class="toggle" data-setting="robot.confirmOwn">
+          </label>
+          <div class="subhead"><div>
+            <div class="subhead-title">The AI and the room</div>
+          </div></div>
           <label class="row">
             <div><div class="row-label">Describe a room</div><div class="row-desc">In the Room Editor: your words become a room from the catalog, made by your AI for small jobs</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.ai.describe">
