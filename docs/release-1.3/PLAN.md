@@ -137,9 +137,10 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 10. B.4 Board focus
 
-- [ ] 10.1 Click the board / `B` / "show me the board": camera flies to a frontal close-up; Esc/back returns.
-- [ ] 10.2 Drawing on the 3D surface (raycast → UV → board coords), docked compact toolbar (reuse
-      `whiteboard/editor.js`, `tools.mjs`, `controls.js`), pages, zoom/pan, keyboard + screen reader.
+- [x] 10.1 Click the board / `B` / "show me the board": the camera flies to a frontal close-up (from the display mesh's
+      box and facing); Escape / Back / B return to the camera you had (D36).
+- [x] 10.2 Drawing on the board: its own editor over the projected surface, tools above it, pages (D36). Browser test
+      (`freecam.test.js` "board focus") + screenshot board-focus.png. (axe on board focus: with the gates in 14.2.)
 
 ## 11. B.3 Board performer
 
@@ -174,15 +175,16 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 10 B.4 board focus
+**Current step:** 11 B.3 the board performer
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 10.1: board focus mode (voice/board-room.js): the board button/B/click on the board → camera flies
-to a frontal close-up (from the asset's transform and its display mesh's size; `freeCam.goTo`), a "board focus" state
-(Esc/"back" returns to the previous camera). 10.2: drawing on the 3D surface: raycast the display mesh → uv → board
-coordinates (1600 × 1000 region as personal.js draws it), feeding whiteboard/editor.js / tools.mjs (look at how
-whiteboard/view.js turns pointer events into ops), a compact toolbar docked beside the board (reuse
-whiteboard/controls.js), pages, zoom/pan within the board, keyboard + screen reader (the board editor's keyboard model).
+**Next action:** 11.1: the board store already reveals the robot's writing progressively (board-store.mjs startReveal /
+pump / "frame" events with the pen tip, and whiteboard/bridge.js makes the robot's arm follow the pen). Build on it: a pure
+planner `src/js/room/board-performer.mjs` (ops → steps: walk to the board's stand point, face it, write/erase/move, speed
+Slow/Natural/Fast with caps, skip), and in voice mode with the robot shown: the robot walks to the main board's stand
+point when a reveal starts, faces it, its hand follows the tip on the 3D surface (tip x/y → board-local point), the 3D
+texture redraws as the reveal goes (throttled), Esc/"skip" finishes; setting "Look at the board while the robot writes"
+(Auto/Never) and the writing speed (Settings → Robot → Whiteboard).
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);

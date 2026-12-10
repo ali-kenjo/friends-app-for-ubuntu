@@ -224,6 +224,15 @@ Things that could not be verified here are listed under "Not verifiable here" at
   the room (`noBoard`) so it's never asked again there; Off → not done. The writing itself always goes to the board
   document (the board stays usable from the chat or the Robot page).
 
+- **D36 Drawing on the 3D board: the board's own editor laid over the surface.** In board focus the camera looks
+  straight at the board, so its surface is a flat rectangle on the screen; the board's full editor (BoardView with its
+  tool pill) is placed exactly over that rectangle (its four corners projected), showing the board with the same look
+  as the room draws it (classic, no pattern). This gives every tool, pages, zoom/pan, selection, text, sticky notes,
+  undo and the board's keyboard and screen-reader model at once, which a raycast → UV → board-coordinates layer would
+  have had to rebuild. The camera is held while in focus (`freeCam.locked`); the tools sit in one row above the board
+  (or below it); Escape, "Back" or the B key return to the camera you had (your free view, else the room's shot). A
+  click on the room's board, the B key and "show me the board" open focus; the AI's "show" cue only frames the board.
+
 ---
 
 ## Not verifiable here

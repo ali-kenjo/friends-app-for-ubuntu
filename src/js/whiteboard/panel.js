@@ -353,7 +353,7 @@ board.on("cue", (cue) => {
   if (cue.type !== "show") return;
   const inVoice = voiceMode && !voiceMode.hidden;
   if (inVoice && robotStyle()) {
-    if (cue.open !== false) document.dispatchEvent(new CustomEvent("friends:board-show", { detail: { quiet: true } }));
+    if (cue.open !== false) document.dispatchEvent(new CustomEvent("friends:board-show", { detail: { quiet: true, cue: true } }));
     return;
   }
   (inVoice ? voicePanel : dock)?.setOpen(cue.open !== false);

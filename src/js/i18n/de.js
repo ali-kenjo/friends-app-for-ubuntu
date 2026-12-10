@@ -5036,4 +5036,9 @@ export default {
   "This is your whiteboard: voice mode shows your board on it, and the robot writes on it.": "Das ist dein Whiteboard: Im Sprachmodus erscheint deine Tafel darauf, und der Roboter schreibt darauf.",
   "Camera: the board": "Kamera: die Tafel",
   "There's no board in this room yet.": "In diesem Raum gibt es noch keine Tafel.",
+  "Back to the room": "Zurück in den Raum",
+  "Back to the room (Escape)": "Zurück in den Raum (Escape)",
+  "Board tools": "Tafel-Werkzeuge",
+  "The board, up close": "Die Tafel, aus der Nähe",
+  "The board, up close: draw and write on it. Escape goes back.": "Die Tafel aus der Nähe: zeichne und schreibe darauf. Escape geht zurück.",
 };

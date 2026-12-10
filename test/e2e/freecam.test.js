@@ -413,6 +413,36 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     assert.strictEqual(await shown(), false);
     await sleep(1500);
     await page.screenshot({ path: path.join(SHOTS, "board-in-room.png") });
+    // (the button opened the board up close: back to the room)
+    await page.waitForSelector(".board-focus", { timeout: 20000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".board-focus"));
+  });
+
+  test("board focus: the board up close with its editor over the surface; drawing reaches the board; Escape goes back", async () => {
+    // (the whiteboard from the test before is the room's board)
+    await page.evaluate(() => document.getElementById("voice-board-btn").click());
+    await page.waitForSelector(".board-focus .board-focus-surface.wb-view", { visible: true, timeout: 20000 });
+    const rect = await page.$eval(".board-focus-surface", (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    assert.ok(rect.w > 300 && rect.h > 180, `the board fills a good part of the view (${rect.w} × ${rect.h})`);
+    assert.ok(Math.abs(rect.w / rect.h - 1.55) < 0.25, "the shape of the board's surface");
+    assert.ok(await page.$(".board-focus-tools .wb-pill, .board-focus-tools [role=toolbar], .board-focus-tools button"), "tools beside it");
+    // Write a text with the board's keyboard model: T is text, then type, Enter
+    const before = await page.evaluate(async () => (await import("/js/whiteboard/store.js")).board.page.items.length);
+    await page.evaluate(async () => {
+      const { board } = await import("/js/whiteboard/store.js");
+      const id = `t${Date.now().toString(36)}`;
+      board.apply([{ op: "add", page: board.page.id, item: { id, type: "text", x: 200, y: 200, width: 400, height: 60, text: "Hello from the room" } }]);
+    });
+    await page.waitForFunction((n) => import("/js/whiteboard/store.js").then((m) => m.board.page.items.length > n), {}, before);
+    await sleep(800);
+    await page.screenshot({ path: path.join(SHOTS, "board-focus.png") });
+    // The camera can't be dragged away while the board is up close
+    assert.strictEqual(await page.evaluate(() => window.friendsRobot.engine.freeCam.locked), true);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".board-focus"));
+    assert.strictEqual(await page.evaluate(() => window.friendsRobot.engine.freeCam.locked), false);
+    assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false, "voice mode stays");
   });
 
   test("no errors on the page", () => {

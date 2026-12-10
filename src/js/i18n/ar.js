@@ -5036,4 +5036,9 @@ export default {
   "This is your whiteboard: voice mode shows your board on it, and the robot writes on it.": "هذه سبورتك: يعرض وضع الصوت لوحك عليها، ويكتب الروبوت عليها.",
   "Camera: the board": "الكاميرا: اللوح",
   "There's no board in this room yet.": "لا يوجد لوح في هذه الغرفة بعد.",
+  "Back to the room": "العودة إلى الغرفة",
+  "Back to the room (Escape)": "العودة إلى الغرفة (Escape)",
+  "Board tools": "أدوات اللوح",
+  "The board, up close": "اللوح عن قرب",
+  "The board, up close: draw and write on it. Escape goes back.": "اللوح عن قرب: ارسم واكتب عليه. Escape للعودة.",
 };

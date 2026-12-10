@@ -1637,7 +1637,9 @@ export class RobotEngine {
       const def = propId && this.rooms.mode === "doc" ? this.rooms.instances?.get(propId)?.def : null;
       // (1.3) In its room: a thing that switches (a lamp) is switched; a rug is floor (it walks there); anything
       // else, it walks to it
-      if (propId && def && this.behaving() && this.animator.state !== "speaking" && !(def.states && "on" in def.states)) {
+      // The room's board: a click opens it up close to draw on (board focus, voice/board-room.js)
+      if (propId && this.behaving() && propId === mainBoard(this.look.roomDoc)?.id) this.emit("board-click", { id: propId });
+      else if (propId && def && this.behaving() && this.animator.state !== "speaking" && !(def.states && "on" in def.states)) {
         if (def.overlap) this.walkTo(this.floorUnder(e));
         else if (this.behaviour.command({ kind: "asset", id: propId, action: "go", actor: "user" }).ok) this.emit("walk", { asset: propId });
       } else if (propId) this.triggerProp(propId, "toggle");

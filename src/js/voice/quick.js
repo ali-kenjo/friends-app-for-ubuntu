@@ -12,7 +12,7 @@ import { match } from "./intents.mjs";
 import { run as runCommand } from "../room/commands.mjs";
 import { entryFor } from "../room/catalog.mjs";
 import { voiceMode } from "./dom.js";
-import { showBoard } from "./board-room.js";
+import { mainBoard } from "../room/boards.mjs";
 import { relativeAngles, toAnimator } from "../robot/gaze.mjs";
 
 const enabled = () => getSettings()?.voice?.quickCommands !== false && !voiceMode.hidden;
@@ -98,8 +98,9 @@ function carryOut({ intent, args }) {
     case "camera.show": {
       // "Show me the board": the room's own board (voice/board-room.js)
       if (/^(board|whiteboard|tafel|السبوره|اللوح|لوح|سبوره)$/.test(String(args.target).toLowerCase())) {
-        // (no board in the room: the AI hears it and can put one there)
-        if (!showBoard({ quiet: true })) return false;
+        // (no board in the room: the AI hears it and can put one there); with one: the board up close (board focus)
+        if (!mainBoard(robot.room) || !robot.engine?.behaving()) return false;
+        document.dispatchEvent(new CustomEvent("friends:board-show"));
         done(t("Camera: the board"));
         return true;
       }

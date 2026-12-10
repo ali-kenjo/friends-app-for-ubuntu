@@ -139,7 +139,7 @@ export class FreeCamHost {
 
   // Every finger on the view is counted: with two, they move and pinch the camera. Returns true while pinching.
   touchDown(e) {
-    if (!this.enabled() || e.pointerType !== "touch") return false;
+    if (!this.enabled() || e.pointerType !== "touch" || this.locked) return false;
     this.touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (this.touches.size !== 2) return false;
     const [a, b] = [...this.touches.values()];
@@ -151,7 +151,7 @@ export class FreeCamHost {
 
   // A press on the empty room (not on the robot): left turns, right or middle (or Shift + left) moves
   down(e) {
-    if (!this.enabled() || this.pinch0) return false;
+    if (!this.enabled() || this.pinch0 || this.locked) return false;
     this.drag = { kind: e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey) ? "pan" : "orbit", x: e.clientX, y: e.clientY, moved: 0 };
     return true;
   }
@@ -196,7 +196,7 @@ export class FreeCamHost {
   }
 
   wheel(e) {
-    if (!this.enabled()) return false;
+    if (!this.enabled() || this.locked) return false;
     e.preventDefault();
     this.start();
     const p = this.prefs;
@@ -209,7 +209,7 @@ export class FreeCamHost {
 
   // A double-click frames the thing under the pointer (or the robot)
   dblclick(e, onRobot = false) {
-    if (!this.enabled()) return false;
+    if (!this.enabled() || this.locked) return false;
     if (onRobot) return this.focusRobot();
     const thing = this.assetUnder(e);
     if (!thing) return false;
@@ -376,13 +376,15 @@ export class FreeCamHost {
     const k = this.keys;
     const p = this.prefs;
     if (this.driving && !this.e.behaving()) this.setDriving(false);
-    if (this.driving) this.drive(dt);
+    if (this.locked) {
+      // (held still: board focus)
+    } else if (this.driving) this.drive(dt);
     else if (k.forward || k.right || k.up) {
       if (this.follow) this.follow = null;
       F.fly(this.cam, k.forward, k.right, k.up, dt, { speed: p.flySpeed, fast: k.fast, slow: k.slow });
       this.touched();
     }
-    if ((k.yaw || k.pitch) && !this.driving) {
+    if ((k.yaw || k.pitch) && !this.driving && !this.locked) {
       F.turn(this.cam, k.yaw * dt * 1.4 * p.sensitivity, k.pitch * dt * 0.9 * p.sensitivity * (p.invertY ? -1 : 1));
       this.touched();
     }
