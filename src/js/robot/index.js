@@ -106,6 +106,8 @@ document.addEventListener("friends:robot-freeview", (e) => {
 // What only the page can do for the AI's room tools: go to another room, save the camera's view as a shot
 function roomActionByAI(action = {}) {
   const done = Array.isArray(action.words) ? action.words : [];
+  // The AI moves the camera's view (room_camera): voice/quick.js carries it out like the spoken command
+  if (action.kind === "view") return document.dispatchEvent(new CustomEvent("friends:camera-view", { detail: action }));
   if (action.kind === "room" && action.op === "switch" && typeof action.id === "string") {
     const from = getSettings()?.robot?.room?.layoutId || "";
     if (from === action.id) return;

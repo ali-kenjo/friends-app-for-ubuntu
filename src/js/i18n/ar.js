@@ -4994,4 +4994,6 @@ export default {
   "Quick voice commands": "أوامر صوتية سريعة",
   "Short commands to the camera and the robot are done at once, without asking the AI (in English, German and Arabic)": "تُنفَّذ الأوامر القصيرة للكاميرا والروبوت فورًا دون سؤال الذكاء الاصطناعي (بالإنجليزية والألمانية والعربية)",
   "What you can say": "ما يمكنك قوله",
+  "The robot may move the camera": "يمكن للروبوت تحريك الكاميرا",
+  "To show you something it talks about. What you ask for is always done; never while filming": "ليريك شيئًا يتحدث عنه. ما تطلبه يُنفَّذ دائمًا؛ ولا يحدث أبدًا أثناء التصوير",
 };

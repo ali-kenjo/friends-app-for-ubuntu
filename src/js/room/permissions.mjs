@@ -51,11 +51,11 @@ export function decide(settings, category, { byUser = false } = {}) {
 // something: a verb of changing (English, German, Arabic). Anything else counts as the robot's own idea.
 const REQUEST = [
   // English
-  /\b(move|put|place|add|remove|delete|take (away|out)|get rid|make|paint|colou?r|change|turn|rotate|spin|switch|open|close|shut|hang|swap|replace|set|show|hide|bigger|smaller|larger|darker|brighter|lighter|dim|resize|rename|call it|name it|save|go to|use|new room|duplicate|copy|lock|unlock|group|push|pull|shift|bring|drop|clear|tidy|decorate|furnish|redo|rearrange|light|lamp)\b/i,
+  /\b(move|put|place|add|remove|delete|take (away|out)|get rid|make|paint|colou?r|change|turn|rotate|spin|switch|open|close|shut|hang|swap|replace|set|show|hide|bigger|smaller|larger|darker|brighter|lighter|dim|resize|rename|call it|name it|save|go to|use|new room|duplicate|copy|lock|unlock|group|push|pull|shift|bring|drop|clear|tidy|decorate|furnish|redo|rearrange|light|lamp|zoom|closer|further|camera|view|shot|angle|eye level|from above|whole room|follow)\b/i,
   // German (stems)
-  /\b(verschieb|verrück|stell|setz|leg|füg|hinzu|entfern|lösch|weg|mach|mal|färb|farbe|änder|wechsel|dreh|schalt|öffne|offen|schließ|zu\b|häng|tausch|ersetz|zeig|versteck|größer|kleiner|dunkler|heller|umbenenn|nenn|speicher|geh|neuer raum|kopier|sperr|gruppier|schieb|bring|räum|einricht|licht|lampe|an\b|aus\b)/i,
+  /\b(verschieb|verrück|stell|setz|leg|füg|hinzu|entfern|lösch|weg|mach|mal|färb|farbe|änder|wechsel|dreh|schalt|öffne|offen|schließ|zu\b|häng|tausch|ersetz|zeig|versteck|größer|kleiner|dunkler|heller|umbenenn|nenn|speicher|geh|neuer raum|kopier|sperr|gruppier|schieb|bring|räum|einricht|licht|lampe|an\b|aus\b|zoom|kamera|ansicht|einstellung|naher|näher|augenh|von oben|ganzen raum|folge)/i,
   // Arabic
-  /(حرّ?ك|انقل|نقل|ضع|حط|أضف|اضف|زِد|احذف|أزل|ازل|شيل|اجعل|خلّ?ي|لوّ?ن|لون|غيّ?ر|بدّ?ل|أدر|ادر|لف|شغّ?ل|أطفئ|اطف|افتح|أغلق|اغلق|سكّ?ر|علّ?ق|استبدل|أظهر|اظهر|أخف|اخف|أكبر|اكبر|أصغر|اصغر|أغمق|أفتح|سمّ?|احفظ|اذهب|روح|غرفة جديدة|انسخ|اقفل|رتّ?ب|ضوء|مصباح|نور)/,
+  /(حرّ?ك|انقل|نقل|ضع|حط|أضف|اضف|زِد|احذف|أزل|ازل|شيل|اجعل|خلّ?ي|لوّ?ن|لون|غيّ?ر|بدّ?ل|أدر|ادر|لف|شغّ?ل|أطفئ|اطف|افتح|أغلق|اغلق|سكّ?ر|علّ?ق|استبدل|أظهر|اظهر|أخف|اخف|أكبر|اكبر|أصغر|اصغر|أغمق|أفتح|سمّ?|احفظ|اذهب|روح|غرفة جديدة|انسخ|اقفل|رتّ?ب|ضوء|مصباح|نور|الكاميرا|كاميرا|قرّ?ب|ابعد|المنظر|لقطة|مستوى العين|من فوق|اتبع)/,
 ];
 export function looksLikeRequest(text) {
   const s = String(text || "").slice(0, 2000);

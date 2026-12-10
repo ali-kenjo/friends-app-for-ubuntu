@@ -155,6 +155,31 @@ export function focus(cam, center, radius, { yaw = null, pitch = null, margin = 
   applyBounds(cam);
 }
 
+// Keeps something (the robot, [x, z] with a radius) out of the line from the camera to what it shows: the camera
+// swings round the target a little, to the nearer side that's clear. Returns true when the view is clear.
+export function avoid(cam, obstacle, radius = 0.45) {
+  const g = cam.goal;
+  const yaw0 = g.yaw;
+  for (const off of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+    g.yaw = yaw0 + off;
+    const p = positionOf(g, cam.tmp);
+    // Distance from the obstacle to the segment camera → target, on the floor plan
+    const ax = p[0];
+    const az = p[2];
+    const bx = g.target[0];
+    const bz = g.target[2];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = clamp(((obstacle[0] - ax) * dx + (obstacle[1] - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    if (Math.hypot(ax + dx * t - obstacle[0], az + dz * t - obstacle[1]) > radius) {
+      applyBounds(cam);
+      return true;
+    }
+  }
+  g.yaw = yaw0;
+  return false;
+}
+
 // Goes straight to a view (a saved shot, the whole room): eased, or at once when cut
 export function goTo(cam, pos, target, fov, { cut = false } = {}) {
   poseFrom(cam.goal, pos, target);

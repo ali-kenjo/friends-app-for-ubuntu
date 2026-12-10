@@ -28,11 +28,11 @@ describe("Hands on: the AI changes the room", { skip: !CHROME && "no Chrome foun
     roomId = rooms.create({ template: "lounge", name: "Living room" }).id;
     cafeId = rooms.create({ template: "cafe", name: "Café corner" }).id;
     const s = settings.get();
-    settings.set({ ...s, onboarding: { done: true }, robot: { ...s.robot, chatDock: false, quality: "low", room: { layoutId: roomId }, permissions: { ...s.robot.permissions, things: "ask" } } });
+    settings.set({ ...s, onboarding: { done: true }, voice: { ...s.voice, engine: "studio" }, robot: { ...s.robot, chatDock: false, quality: "low", room: { layoutId: roomId }, permissions: { ...s.robot.permissions, things: "ask" } } });
     const { start } = require("../../server/server");
     server = start(0, "127.0.0.1");
     await new Promise((resolve) => (server.listening ? resolve() : server.on("listening", resolve)));
-    browser = await require("puppeteer-core").launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--accept-lang=en-US,en", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+    browser = await require("puppeteer-core").launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--accept-lang=en-US,en", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
     page = await browser.newPage();
     await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, "languages", { get: () => ["en-US", "en"] }));
     await page.setViewport({ width: 1600, height: 900 }); // wide enough for the robot next to the chat
@@ -122,6 +122,25 @@ describe("Hands on: the AI changes the room", { skip: !CHROME && "no Chrome foun
     await page.waitForFunction((id) => fetch("/api/settings").then((x) => x.json()).then((s) => s.robot.room.layoutId === id), { timeout: 15000, polling: 300 }, cafeId);
     await page.waitForFunction((id) => window.friendsRobot?.room?.id === id, { timeout: 15000 }, cafeId);
     assert.match(await page.$eval(".room-edit-notice", (el) => el.innerText), /switched to the room Café corner/);
+  });
+
+  test("in voice mode the AI can move the camera to show a thing (what isn't a quick command goes to it)", async () => {
+    // Back in the living room, voice mode in the Robot style, Studio voice (the fake Gemini answers)
+    await page.evaluate((id) => window.friendsSettings.updateSettings((s) => void (s.robot.room = { layoutId: id })), roomId);
+    await page.waitForFunction((id) => fetch("/api/settings").then((x) => x.json()).then((s) => s.robot.room.layoutId === id), { timeout: 15000, polling: 300 }, roomId);
+    await page.evaluate(() => localStorage.setItem("friends.voiceTheme", "robot"));
+    await page.goto(page.url().replace(/\?.*$/, "") + "?robot-debug&voice=1", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction((id) => window.friendsRobot?.engine?.running && window.friendsRobot.room?.id === id, { timeout: 60000 }, roomId);
+    script("room_camera", { op: "show_thing", thing: "fireplace", by_user: true }, "There it is.");
+    await page.evaluate(() => document.getElementById("voice-keyboard-btn").click());
+    await page.waitForSelector("#voice-type-input", { visible: true });
+    await page.type("#voice-type-input", "could you show me the fireplace up close so I can see the stones");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on && /Camera: the/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 20000 });
+    const target = await page.evaluate(() => window.friendsRobot.engine.freeCam.cam.goal.target);
+    const fire = (await roomNow()).assets.find((a) => a.id === "fireplace").pos;
+    assert.ok(Math.hypot(target[0] - fire[0], target[2] - fire[2]) < 0.8, `the camera looks at the fireplace (${target} vs ${fire})`);
+    await page.screenshot({ path: path.join(SHOTS, "ai-camera-show.png") });
   });
 
   test("no errors on the page", () => {

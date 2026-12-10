@@ -23,7 +23,7 @@ describe("1.3 settings from older files", () => {
       const s = settings.sanitize(fixture(v));
       assert.deepEqual(s.robot.permissions, ALL_ASK);
       assert.equal(s.robot.confirmOwn, false);
-      assert.deepEqual(s.robot.camera, { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false });
+      assert.deepEqual(s.robot.camera, { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false, robotMoves: "allowed" });
     });
   }
 
@@ -42,8 +42,8 @@ describe("1.3 settings from older files", () => {
 
   test("the camera's settings: kept when valid, limited, defaults otherwise", () => {
     const s = settings.sanitize({ robot: { camera: { free: false, sensitivity: 9, flySpeed: "0.1", invertY: "yes", invertZoom: true } } });
-    assert.deepEqual(s.robot.camera, { free: false, sensitivity: 3, flySpeed: 0.25, invertY: false, invertZoom: true });
-    assert.deepEqual(settings.sanitize(fixture("1.2")).robot.camera, { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false });
+    assert.deepEqual(s.robot.camera, { free: false, sensitivity: 3, flySpeed: 0.25, invertY: false, invertZoom: true, robotMoves: "allowed" });
+    assert.deepEqual(settings.sanitize(fixture("1.2")).robot.camera, { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false, robotMoves: "allowed" });
   });
 
   test("rooms: schema 1 → 2 (a wall's own finish, the remembered free view)", async () => {

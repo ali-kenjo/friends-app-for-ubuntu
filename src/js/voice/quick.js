@@ -205,6 +205,35 @@ function carryOut({ intent, args }) {
   return false;
 }
 
+// The AI moved the view (room_camera, server/room-tools.js): the same as the spoken commands
+const VIEW = {
+  zoom_in: (a) => ({ intent: "camera.zoom", args: { dir: "in", amount: a.amount } }),
+  zoom_out: (a) => ({ intent: "camera.zoom", args: { dir: "out", amount: a.amount } }),
+  orbit_left: (a) => ({ intent: "camera.orbit", args: { dir: "left", amount: a.amount } }),
+  orbit_right: (a) => ({ intent: "camera.orbit", args: { dir: "right", amount: a.amount } }),
+  orbit_up: (a) => ({ intent: "camera.orbit", args: { dir: "up", amount: a.amount } }),
+  orbit_down: (a) => ({ intent: "camera.orbit", args: { dir: "down", amount: a.amount } }),
+  show_robot: () => ({ intent: "camera.robot", args: {} }),
+  show_thing: (a) => ({ intent: "camera.show", args: { target: a.thing } }),
+  whole_room: () => ({ intent: "camera.whole", args: {} }),
+  from_above: () => ({ intent: "camera.above", args: {} }),
+  eye_level: () => ({ intent: "camera.eye", args: {} }),
+  follow_robot: () => ({ intent: "camera.follow", args: { on: true } }),
+  stop_following: () => ({ intent: "camera.follow", args: { on: false } }),
+  reset_view: () => ({ intent: "camera.reset", args: {} }),
+  go_to_shot: (a) => ({ intent: "camera.shot", args: /^[1-9]$/.test(a.shot) ? { n: Number(a.shot) } : { name: String(a.shot || "").toLowerCase() } }),
+};
+document.addEventListener("friends:camera-view", (e) => {
+  const a = e.detail || {};
+  const m = VIEW[a.op]?.(a);
+  if (!m) return;
+  try {
+    carryOut(m);
+  } catch (err) {
+    console.warn("Camera move failed:", err.message);
+  }
+});
+
 // Something you said or typed: true when it was a quick command and it was done
 export function quickCommand(text) {
   if (!enabled()) return false;

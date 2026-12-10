@@ -4994,4 +4994,6 @@ export default {
   "Quick voice commands": "Schnelle Sprachbefehle",
   "Short commands to the camera and the robot are done at once, without asking the AI (in English, German and Arabic)": "Kurze Befehle an die Kamera und den Roboter werden sofort ausgeführt, ohne die KI zu fragen (auf Englisch, Deutsch und Arabisch)",
   "What you can say": "Was du sagen kannst",
+  "The robot may move the camera": "Der Roboter darf die Kamera bewegen",
+  "To show you something it talks about. What you ask for is always done; never while filming": "Um dir etwas zu zeigen, worüber er spricht. Was du verlangst, wird immer gemacht; nie beim Filmen",
 };

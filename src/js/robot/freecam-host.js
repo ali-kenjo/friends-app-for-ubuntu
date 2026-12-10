@@ -216,6 +216,12 @@ export class FreeCamHost {
     if (this.box.isEmpty()) return false;
     this.box.getBoundingSphere(this.sphere);
     F.focus(this.cam, this.sphere.center.toArray(), this.sphere.radius);
+    // The robot isn't in the way of what you asked to see
+    const root = this.e.robot?.root;
+    if (root) {
+      root.getWorldPosition(this.v);
+      F.avoid(this.cam, [this.v.x, this.v.z], 0.5);
+    }
     this.jumped();
     this.e.emit("freecam-focus", { id });
     return true;

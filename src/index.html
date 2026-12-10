@@ -2246,6 +2246,13 @@
             <div><div class="row-label">Zoom the other way</div><div class="row-desc">Scrolling up goes further away</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.camera.invertZoom">
           </label>
+          <div class="row">
+            <div><div class="row-label" id="robot-cam-moves-label">The robot may move the camera</div><div class="row-desc">To show you something it talks about. What you ask for is always done; never while filming</div></div>
+            <select class="field" data-setting="robot.camera.robotMoves" aria-labelledby="robot-cam-moves-label">
+              <option value="off">Off</option>
+              <option value="allowed">Allowed</option>
+            </select>
+          </div>
 
           </div>
 

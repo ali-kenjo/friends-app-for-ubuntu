@@ -324,3 +324,39 @@ describe("Live: a quick command the page already did isn't done again", () => {
     assert.doesNotMatch(off, /The app itself carries out short commands/);
   });
 });
+
+describe("the AI moves the camera (room_camera view ops)", () => {
+  const settings = require("../server/settings");
+  const tools = require("../server/tools");
+  const call = async (args, extra = {}) => {
+    const events = [];
+    const result = await tools.run("room_camera", args, { settings: settings.get(), onRobot: (e) => events.push(e), onScreen: true, filming: false, ...extra });
+    return { result, events };
+  };
+  const setMoves = (robotMoves) => {
+    const s = settings.get();
+    settings.set({ ...s, robot: { ...s.robot, camera: { ...s.robot.camera, robotMoves } } });
+  };
+
+  test("a move becomes a page action; the user's request always, the robot's idea only when allowed and not filming", async () => {
+    setMoves("allowed");
+    let r = await call({ op: "zoom_in", amount: "lot", by_user: false });
+    assert.equal(r.result.ok, true, r.result.error);
+    assert.deepEqual(r.events[0].roomAction, { kind: "view", op: "zoom_in", amount: "lot", thing: "", shot: "" });
+    r = await call({ op: "show_thing", thing: "fireplace", by_user: false });
+    assert.equal(r.events[0].roomAction.thing, "fireplace");
+    r = await call({ op: "whole_room", by_user: false }, { filming: true });
+    assert.match(r.result.error, /filming/);
+    setMoves("off");
+    r = await call({ op: "from_above", by_user: false });
+    assert.match(r.result.error, /may not move the camera/);
+    assert.equal(r.events.length, 0);
+    r = await call({ op: "from_above", by_user: true }, { userText: "show it from above please" });
+    assert.equal(r.result.ok, true);
+    r = await call({ op: "eye_level", by_user: true }, { userText: "eye level", onScreen: false });
+    assert.match(r.result.error, /isn't on screen/);
+    r = await call({ op: "show_thing", by_user: true }, { userText: "show me" });
+    assert.match(r.result.error, /Which thing/);
+    setMoves("allowed");
+  });
+});

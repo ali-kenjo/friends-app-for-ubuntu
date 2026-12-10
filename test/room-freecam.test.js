@@ -158,6 +158,21 @@ describe("free camera", () => {
     assert.ok(F.roomBounds(roof).maxY < room.size.h);
   });
 
+  test("avoid: the camera swings round so the robot isn't between it and what it shows", () => {
+    const cam = F.createFreeCam();
+    F.setFromView(cam, [0, 1, 4], [0, 0.8, 0], 30);
+    assert.equal(F.avoid(cam, [0, 2], 0.45), true);
+    const p = F.positionOf(cam.goal);
+    // The obstacle is now off the line from the camera to the target
+    const dx = -p[0];
+    const dz = -p[2];
+    const t = Math.max(0, Math.min(1, ((0 - p[0]) * dx + (2 - p[2]) * dz) / (dx * dx + dz * dz)));
+    assert.ok(Math.hypot(p[0] + dx * t, p[2] + dz * t - 2) > 0.45);
+    const before = cam.goal.yaw;
+    assert.equal(F.avoid(cam, [5, 5], 0.45), true, "nothing in the way: unchanged");
+    assert.equal(cam.goal.yaw, before);
+  });
+
   test("ready-made views and the goal view to save", () => {
     const room = T.templateRoom("lounge", { now: 1 });
     for (const v of [F.wholeRoom(room), F.fromAbove(room), F.eyeLevel([0, 0, 0.15], 0)]) {

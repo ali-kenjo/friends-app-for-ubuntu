@@ -98,12 +98,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 - [x] 6.2 Wired on the page (`voice/quick.js`): Studio/Instant before asking the AI, Live after a 650 ms pause in its
       input transcription, typed text too (D23); the "quiet note" (D24: static prompt line + 8 s "already done" for a
       repeated robot tool call, tested on the helper); Settings → Voice → Quick voice commands + "What you can say".
-- [~] 6.3 Camera commands (C.2), gaze commands (D.2 "look at me" turns to the camera and brings a far camera to eye
-      level), robot commands (come here, go to, sit, charger, home, turn around, stop) all done locally and verified
-      in the browser (typed path; `test/e2e/freecam.test.js`). Left: the AI fallback for the camera (`room_camera` view
-      ops: zoom/orbit/show/whole/above/eye/follow/reset/shot, gated by "The robot may move the camera" Off/Allowed in
-      Settings → Robot → Scene and camera, user requests always) and the gaze fallback in Live (robot_look_at stays
-      left out in Live unless it can be shown not to trigger the repeat; record the decision).
+- [x] 6.3 Camera commands (C.2), gaze commands (D.2 "look at me" turns to the camera and brings a far camera to eye
+      level), robot commands (come here, go to, sit, charger, home, turn around, stop) done locally, verified in the
+      browser. AI fallback for the camera: `room_camera` view ops → page actions (D26), "The robot may move the camera"
+      (Off/Allowed) in Settings → Robot → Scene and camera; showing a thing keeps the robot out of the way (`avoid`).
+      Gaze fallback in Live: decided against (D27). Browser: test/e2e/hands-on.test.js "AI can move the camera".
 
 ## 7. D.3 pointer parts + drive mode
 
@@ -165,14 +164,14 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 6.3 the AI fallbacks for camera and gaze
+**Current step:** 7 D.3 pointer parts + drive mode
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 6.3: extend `room_camera` (server/room-tools.js) with view ops that become page actions
-(`roomAction` kind "view": zoom, orbit, robot, show, whole, above, eye, follow, reset, shot), executed in
-robot/index.js through `engine.freeCam` (reuse voice/quick.js carryOut by exporting it); setting
-`robot.camera.robotMoves` ("allowed" default? decide: Off/Allowed, the robot's own idea only when Allowed; the user's
-request always); decide and test robot_look_at in Live against the repeat scenario of test/live.test.js.
+**Next action:** 7.1: in voice mode, a click on the floor (not a thing, not the robot, free camera not dragging)
+→ the robot walks there (`behaviour.command({ kind: "point", pos })`, exists) with a target marker (engine overlay);
+right-click on a thing → a small context menu (Go to / Look at / Use / Sit / Lean from the catalog's actions;
+Edit-in-place items come in step 8). 7.2: drive mode `G` (voice/freecam.js keys; WASD drive the robot through the
+behaviour engine, camera follows behind it; Esc/G back).
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);

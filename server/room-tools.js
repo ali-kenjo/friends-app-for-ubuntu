@@ -135,10 +135,12 @@ const TOOLS = {
   ),
   room_camera: fn(
     "room_camera",
-    "Camera shots of the room: save the current view as a shot, rename or delete a shot, or choose the shot voice mode starts with ('auto' frames the robot by itself).",
+    "The camera: move the view (zoom in/out, orbit, show the robot or a thing, the whole room, from above, eye level, follow the robot, reset, go to a shot), or manage shots (save the current view, rename, delete, the shot voice mode starts with; 'auto' frames the robot by itself). Short camera commands the user says are usually done by the app already.",
     {
-      op: { type: "STRING", enum: ["save_view", "rename", "delete", "set_default"] },
+      op: { type: "STRING", enum: ["zoom_in", "zoom_out", "orbit_left", "orbit_right", "orbit_up", "orbit_down", "show_robot", "show_thing", "whole_room", "from_above", "eye_level", "follow_robot", "stop_following", "reset_view", "go_to_shot", "save_view", "rename", "delete", "set_default"] },
       shot: str("The shot (name or number)"),
+      thing: str("show_thing: the thing (name or id)"),
+      amount: str("zoom/orbit: 'little', 'normal' or 'lot'"),
       name: str("save_view/rename: the name"),
       by_user: BY_USER,
     },
@@ -263,6 +265,10 @@ async function run(name, args = {}, ctx = {}) {
   if (name === "catalog_search") return { ok: true, things: commands.searchCatalog(args.query, { category: args.category || null, slot: args.goes || null }) };
   if (!CHANGE_TOOLS.has(name) && !ALIASES.has(name)) return { error: `Unknown tool ${name}.` };
 
+  // Moving the view (not a change to the room): the user's request always; the robot's own idea only when
+  // Settings → Robot → Scene and camera → "The robot may move the camera" allows it, never while filming
+  if (name === "room_camera" && VIEW_OPS.has(args.op)) return moveView(args, ctx, settings);
+
   const tool = ALIASES.has(name) ? "room_things" : name;
   const category = CATEGORY_OF_TOOL[tool];
   const cmds = toCommands(name, args);
@@ -327,6 +333,24 @@ async function run(name, args = {}, ctx = {}) {
   ctx.onActivity?.(`Room: ${result.text}`);
   if (refused.length) return { ok: true, done: result.text, declined: `The user said no to: ${refused.map((i) => first.results[i].text).join("; ")}. Don't try those again.` };
   return { ok: true, done: result.text };
+}
+
+// ---------- Moving the camera's view (a page action) ----------
+const VIEW_OPS = new Set(["zoom_in", "zoom_out", "orbit_left", "orbit_right", "orbit_up", "orbit_down", "show_robot", "show_thing", "whole_room", "from_above", "eye_level", "follow_robot", "stop_following", "reset_view", "go_to_shot"]);
+function moveView(args, ctx, settings) {
+  const claimed = args.by_user === true || args.by_user === "true";
+  const byUser = claimed && permissions.looksLikeRequest(ctx.userText);
+  if (!byUser && settings.robot?.camera?.robotMoves === "off") return { error: "On your own you may not move the camera: the user switched that off. Only when they ask." };
+  const filming = ctx.filming ?? require("./core/ai/room-context").get()?.filming === true;
+  if (!byUser && filming) return { error: "Not while filming: the camera stays as the user set it." };
+  if (ctx.onScreen === false) return { error: "The room isn't on screen, so there's no camera to move." };
+  if (ctx.source && ctx.source !== "voice") return { error: "The camera only moves in voice mode." };
+  const amount = ["little", "normal", "lot"].includes(args.amount) ? args.amount : "normal";
+  const view = { kind: "view", op: args.op, amount, thing: typeof args.thing === "string" ? args.thing.slice(0, 60) : "", shot: typeof args.shot === "string" || typeof args.shot === "number" ? String(args.shot).slice(0, 60) : "" };
+  if (view.op === "show_thing" && !view.thing) return { error: "Which thing should the camera show?" };
+  if (view.op === "go_to_shot" && !view.shot) return { error: "Which shot? Give its name or number." };
+  ctx.onRobot?.({ roomAction: view });
+  return { ok: true, done: `camera: ${view.op.replace(/_/g, " ")}` };
 }
 
 // The page's answer to "may it change the room?": yes, no, or some of the changes ({ approved: [indices] })

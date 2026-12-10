@@ -166,7 +166,7 @@ const DEFAULTS = {
     permissions: { ...roomPermissions.DEFAULT_PERMISSIONS },
     confirmOwn: false,
     // 1.3: the free camera in the live and voice view (Settings → Robot → Camera; src/js/room/freecam.mjs)
-    camera: { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false },
+    camera: { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false, robotMoves: "allowed" },
     gaze: "you", // 1.3: where it looks: you (the camera) | face (webcam) | natural (src/js/robot/gaze.mjs); followFace follows it
     interactive: true, // tap, hold and drag the robot, and tap things in its room
     nameTag: false, // the character's name under the robot
@@ -569,7 +569,7 @@ function sanitize(input) {
   // "Where it looks" (1.3): a 1.2 file's "Follow my face" becomes "face"; followFace is kept in step with it
   r.gaze = robotGaze.sanitizeGaze(raw.gaze, raw.followFace);
   r.followFace = r.gaze === "face";
-  r.camera = { free: cam.free !== false, sensitivity: factor(cam.sensitivity), flySpeed: factor(cam.flySpeed), invertY: cam.invertY === true, invertZoom: cam.invertZoom === true };
+  r.camera = { free: cam.free !== false, sensitivity: factor(cam.sensitivity), flySpeed: factor(cam.flySpeed), invertY: cam.invertY === true, invertZoom: cam.invertZoom === true, robotMoves: cam.robotMoves === "off" ? "off" : "allowed" };
   r.interactive = r.interactive !== false;
   r.nameTag = Boolean(r.nameTag);
   r.quality = oneOf(r.quality, ROBOT.qualities, DEFAULTS.robot.quality);

@@ -164,6 +164,19 @@ Things that could not be verified here are listed under "Not verifiable here" at
   robot while it's going somewhere (otherwise it probably means "stop talking", which the interrupt handles);
   "stop moving", "bleib stehen", "خليك مكانك" always do.
 
+- **D26 The AI moves the camera through `room_camera`.** Its view ops (zoom, orbit, show the robot or a thing, the
+  whole room, from above, eye level, follow, reset, go to a shot) become a page action the quick-command code carries
+  out, so a camera request the matcher doesn't recognise ("could you show me the fireplace up close…") still works.
+  Settings → Robot → Scene and camera → "The robot may move the camera": Allowed by default (it can show you what it
+  talks about); the user's own request is always done; the robot's own idea never while filming, and only in voice
+  mode (the free camera only exists there; in chat the AI is told so). Saving/renaming/deleting shots stays under the
+  Camera shots row of D8.
+- **D27 No gaze tool in Live.** `robot_look_at` stays in `LIVE_LEFT_OUT`: looking happens often, and any tool call
+  mid-sentence brings the repeat back (46ad701); test/live.test.js's repeat scenario shows exactly that for blocking
+  and non-blocking calls alike. "Look at me / at the window / up" are quick commands (local), "At you" makes eye
+  contact the default, and the robot's own looks come from the behaviour engine. Chat and the other voice services
+  keep `robot_look_at` as before.
+
 ---
 
 ## Not verifiable here
