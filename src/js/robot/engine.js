@@ -813,12 +813,16 @@ export class RobotEngine {
     this.stage.follow(pose.hoverY + b.y, pose.worldX, pose.worldZ);
     this.updateWorld(dt, pose);
     this.rooms.update(dt, pose, { friendly: look.cameraFriendly, reduced: this.reducedMotion.matches }, this.camera);
-    // What it carries: in front of it, at the height of its hands, turning with it
-    const carried = this.behaving() ? this.behaviour.out.carrying : null;
+    // What it carries or pushes: in front of it, turning with it (behaviour tidy carry or 1.3 A.6 change-show)
+    const showCarry = this.behaving() ? this.showCarry : null;
+    const carried = showCarry?.id || (this.behaving() ? this.behaviour.out.carrying : null);
     if (carried || this.rooms.held) {
       const ry = (b.yaw * Math.PI) / 180;
-      this.rooms.hold?.(carried, carried ? { x: pose.worldX + Math.sin(ry) * 0.3, y: 0.36 + b.y + Math.max(0, pose.hoverY || 0), z: pose.worldZ + Math.cos(ry) * 0.3, yaw: b.yaw } : null);
+      const dist = showCarry ? showCarry.hold : 0.3;
+      const slide = showCarry?.kind === "push";
+      this.rooms.hold?.(carried, carried ? { x: pose.worldX + Math.sin(ry) * dist, y: 0.36 + b.y + Math.max(0, pose.hoverY || 0), z: pose.worldZ + Math.cos(ry) * dist, yaw: b.yaw } : null, { slide });
     }
+    this.rooms.fadeHighlights?.(dt);
     this.face.render(pose, { face: look.design.face, largerFace: look.largerFace, color: look.faceColor || look.accent });
 
     this.frameCamera(dt, pose);
@@ -1163,7 +1167,8 @@ export class RobotEngine {
     const seat = out.posture.kind === "sit" && out.posture.point;
     this.base = { x: seat ? out.posture.point[0] : out.x, z: seat ? out.posture.point[2] : out.z, yaw: out.yaw, y: seat ? Math.max(0, out.posture.point[1] - 0.3) : 0 };
     const turnRate = dt > 0 ? ((((out.yaw - prevYaw + 540) % 360) - 180) / dt) : 0;
-    a.setRoomPose({ ...out, turnRate });
+    const sc = this.showCarry;
+    a.setRoomPose({ ...out, turnRate, carrying: out.carrying || sc?.id || null, pushing: sc?.kind === "push" });
     a.options.roam = out.moving || !out.roam ? 0 : Math.min(0.35, a.options.roam);
     // A point to look at (what it's doing, a chosen thing, a marker): turned into the animator's look
     const head = (this.gazeHead ||= { x: 0, z: 0, yaw: 0, headY: 1, angles: { yaw: 0, pitch: 0 }, look: { x: 0, y: 0 } });
@@ -1185,6 +1190,13 @@ export class RobotEngine {
 
   behaving() {
     return Boolean(this.look.roomDoc && this.rooms.mode === "doc" && this.behaviour.room && this.active?.options.behave === true);
+  }
+
+  // Highlight one or more assets with a fading floor ring (1.3 A.6)
+  highlightAssets(ids, seconds = 1.2) {
+    if (!ids?.length || this.rooms.mode !== "doc") return;
+    if (this.roomDirty) this.syncRoom();
+    this.rooms.highlight?.(ids, seconds, this.look.accent || "#f5a524");
   }
 
   // You sent it somewhere on the floor: it walks there, and a ring shows where (it fades)

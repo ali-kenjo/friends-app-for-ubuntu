@@ -165,6 +165,7 @@ const DEFAULTS = {
     // ai.rearrange becomes the row for things. confirmOwn: "Ask first" holds for your own requests too
     permissions: { ...roomPermissions.DEFAULT_PERMISSIONS },
     confirmOwn: false,
+    changeStyle: "show", // 1.3 (A.6): show (robot walks/carries/points) | instant
     // 1.3: the free camera in the live and voice view (Settings → Robot → Camera; src/js/room/freecam.mjs)
     camera: { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false, robotMoves: "allowed" },
     gaze: "you", // 1.3: where it looks: you (the camera) | face (webcam) | natural (src/js/robot/gaze.mjs); followFace follows it
@@ -565,6 +566,7 @@ function sanitize(input) {
   };
   r.permissions = roomPermissions.sanitizePermissions(raw.permissions, raw.ai);
   r.confirmOwn = raw.confirmOwn === true;
+  r.changeStyle = raw.changeStyle === "instant" ? "instant" : "show";
   const cam = raw.camera && typeof raw.camera === "object" ? raw.camera : {};
   const factor = (v) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.min(3, Math.max(0.25, Math.round(Number(v) * 100) / 100)) : 1);
   // "Where it looks" (1.3): a 1.2 file's "Follow my face" becomes "face"; followFace is kept in step with it

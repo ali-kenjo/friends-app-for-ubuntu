@@ -130,17 +130,85 @@ describe("Hands on: the AI changes the room", { skip: !CHROME && "no Chrome foun
     await page.waitForFunction((id) => fetch("/api/settings").then((x) => x.json()).then((s) => s.robot.room.layoutId === id), { timeout: 15000, polling: 300 }, roomId);
     await page.evaluate(() => localStorage.setItem("friends.voiceTheme", "robot"));
     await page.goto(page.url().replace(/\?.*$/, "") + "?robot-debug&voice=1", { waitUntil: "domcontentloaded" });
-    await page.waitForFunction((id) => window.friendsRobot?.engine?.running && window.friendsRobot.room?.id === id, { timeout: 60000 }, roomId);
+    await page.waitForFunction((id) => !document.getElementById("voice-mode")?.hidden && window.friendsRobot?.engine?.behaving() && window.friendsRobot.room?.id === id, { timeout: 60000 }, roomId);
     script("room_camera", { op: "show_thing", thing: "fireplace", by_user: true }, "There it is.");
-    await page.evaluate(() => document.getElementById("voice-keyboard-btn").click());
-    await page.waitForSelector("#voice-type-input", { visible: true });
-    await page.type("#voice-type-input", "could you show me the fireplace up close so I can see the stones");
-    await page.keyboard.press("Enter");
+    await page.mouse.move(400, 400);
+    await page.evaluate(() => {
+      document.getElementById("voice-mode")?.classList.remove("ui-hidden", "calm");
+      const form = document.getElementById("voice-type-form");
+      if (form) form.hidden = false;
+      const input = document.getElementById("voice-type-input");
+      if (input) {
+        input.focus();
+        input.value = "could you show me the fireplace up close so I can see the stones";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      form?.requestSubmit();
+    });
     await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on && /Camera: the/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 20000 });
     const target = await page.evaluate(() => window.friendsRobot.engine.freeCam.cam.goal.target);
     const fire = (await roomNow()).assets.find((a) => a.id === "fireplace").pos;
     assert.ok(Math.hypot(target[0] - fire[0], target[2] - fire[2]) < 0.8, `the camera looks at the fireplace (${target} vs ${fire})`);
     await page.screenshot({ path: path.join(SHOTS, "ai-camera-show.png") });
+  });
+
+  test("Show it doing it (A.6): the robot walks over to move a thing in voice mode, Escape skips, Instant applies at once", async () => {
+    // Medium quality (with light effects for software rendering) so walking plays out
+    await page.evaluate(async () => {
+      const { updateSettings } = await import("/js/store.js");
+      await updateSettings((st) => void ((st.robot.quality = "medium"), (st.robot.changeStyle = "show"), Object.assign(st.robot.graphics, { renderScale: 50, aa: "off", shadows: "off", ao: "off", bloom: 0, particles: 0, reflections: false, contactShadows: false, sway: false })));
+      window.friendsRobot.engine.freeCam.stop();
+    });
+    await page.waitForFunction(() => window.friendsRobot.engine.level === "medium", { timeout: 45000 });
+    // Trigger an AI room change moving the armchair to the right
+    const submitVoice = async (text) => {
+      await page.evaluate((v) => {
+        document.getElementById("voice-mode")?.classList.remove("ui-hidden", "calm");
+        const form = document.getElementById("voice-type-form");
+        const input = document.getElementById("voice-type-input");
+        if (form) form.hidden = false;
+        if (input) {
+          input.value = v;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        form?.requestSubmit();
+      }, text);
+    };
+    const beforePos = (await roomNow()).assets.find((a) => a.id === "armchair").pos;
+    script("room_things", { changes: [{ op: "move", asset: "armchair", dx: 0.4, dz: 0 }], by_user: true }, "Moved it.");
+    await submitVoice("move the armchair slightly right");
+    // The show starts (the displayed room still shows the old position while the robot walks over)
+    await page.waitForFunction(async () => (await import("/js/voice/change-show.js")).isShowingChanges(), { timeout: 20000, polling: 40 });
+    await page.screenshot({ path: path.join(SHOTS, "show-it-doing-it.png") });
+    // Place the robot across the room so the next walk takes several seconds, then press Escape mid-show:
+    // skips straight to the final room without closing voice mode
+    await page.waitForFunction(async () => !(await import("/js/voice/change-show.js")).isShowingChanges(), { timeout: 25000 });
+    await page.evaluate(() => window.friendsRobot.engine.behaviour.place(1.8, 1.2));
+    script("room_things", { changes: [{ op: "move", asset: "armchair", dx: -0.3, dz: 0 }, { op: "recolor", asset: "armchair", color: "#556677" }], by_user: true }, "Moved back.");
+    await submitVoice("move the armchair slightly left and paint it slate");
+    await page.waitForFunction(async () => (await import("/js/voice/change-show.js")).isShowingChanges(), { timeout: 20000, polling: 40 });
+    const escState = await page.evaluate(async () => {
+      const mod = await import("/js/voice/change-show.js");
+      const before = mod.isShowingChanges();
+      document.getElementById("voice-type-input")?.blur();
+      const target = document.getElementById("voice-robot");
+      target?.focus();
+      target?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+      return { before, after: mod.isShowingChanges(), voiceHidden: document.getElementById("voice-mode")?.hidden, modal: Boolean(document.querySelector(".room-menu, .ws-modal-backdrop:not([hidden])")) };
+    });
+    assert.strictEqual(escState.after, false, `Escape skipped the show (${JSON.stringify(escState)})`);
+    assert.strictEqual(escState.voiceHidden, false, "voice mode stays open");
+    const afterPos = (await roomNow()).assets.find((a) => a.id === "armchair").pos;
+    assert.ok(Math.hypot(afterPos[0] - beforePos[0], afterPos[2] - beforePos[2]) > 0.05, "the room saved the move");
+    // Instant mode: applies straight away without starting the walk show
+    await page.evaluate(async () => {
+      const { updateSettings } = await import("/js/store.js");
+      updateSettings((st) => void (st.robot.changeStyle = "instant"));
+    });
+    script("room_things", { changes: [{ op: "recolor", asset: "armchair", color: "#335577" }], by_user: true }, "Blue now.");
+    await submitVoice("paint the armchair blue");
+    await page.waitForFunction(() => window.friendsRobot.engine.look.roomDoc?.assets.find((a) => a.id === "armchair")?.colors.c1 === "#335577", { timeout: 20000 });
+    assert.strictEqual(await page.evaluate(async () => (await import("/js/voice/change-show.js")).isShowingChanges()), false, "instant mode didn't queue a show");
   });
 
   test("no errors on the page", () => {

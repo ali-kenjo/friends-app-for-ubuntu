@@ -47,6 +47,7 @@ import { quickCommand } from "./quick.js";
 import "./room-menu.js";
 import "./board-room.js";
 import "./board-performer.js";
+import "./change-show.js";
 
 export { setVoiceTheme };
 

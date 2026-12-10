@@ -1976,7 +1976,7 @@
           <div class="subhead"><div>
             <div class="subhead-title">The AI moves it</div>
             <p class="hint">Without these, the robot still reads the mood from the words.</p>
-          </div><button type="button" class="btn small" data-reset-settings="robot.aiGestures robot.smartMoods robot.ai robot.permissions robot.confirmOwn robot.seat robot.gaze robot.followFace robot.eyesFollowCursor robot.interactive" data-group="Behaviour" aria-label="Reset Behaviour">Reset</button></div>
+          </div><button type="button" class="btn small" data-reset-settings="robot.aiGestures robot.smartMoods robot.ai robot.permissions robot.confirmOwn robot.changeStyle robot.seat robot.gaze robot.followFace robot.eyesFollowCursor robot.interactive" data-group="Behaviour" aria-label="Reset Behaviour">Reset</button></div>
           <label class="row">
             <div><div class="row-label">In voice mode</div><div class="row-desc">The AI can choose moods and gestures itself</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.aiGestures.voice">
@@ -2085,6 +2085,13 @@
             <div><div class="row-label">Confirm my own changes too</div><div class="row-desc">Where a row says "Ask first", your own requests are shown for a yes as well</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.confirmOwn">
           </label>
+          <div class="row">
+            <div><div class="row-label" id="robot-change-style-label">How it changes the room</div><div class="row-desc">The robot walks over to move things and points at other changes, or changes appear at once</div></div>
+            <select class="field" data-setting="robot.changeStyle" aria-labelledby="robot-change-style-label">
+              <option value="show">Show it doing it</option>
+              <option value="instant">Instant</option>
+            </select>
+          </div>
           <div class="subhead"><div>
             <div class="subhead-title">The AI and the room</div>
           </div></div>

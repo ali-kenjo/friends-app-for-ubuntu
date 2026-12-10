@@ -5044,4 +5044,8 @@ export default {
   "In voice mode the camera shows the board and the robot, then goes back. Not when you're moving the camera yourself": "Im Sprachmodus zeigt die Kamera die Tafel und den Roboter und geht dann zurück. Nicht, wenn du die Kamera gerade selbst bewegst",
   "Look at the board while the robot writes": "Beim Schreiben des Roboters auf die Tafel schauen",
   "The rest is on the board.": "Der Rest steht jetzt auf der Tafel.",
+  "How it changes the room": "Wie er den Raum verändert",
+  "The robot walks over to move things and points at other changes, or changes appear at once": "Der Roboter geht hin, um Dinge zu bewegen, und zeigt auf andere Änderungen — oder alles erscheint sofort",
+  "Show it doing it": "Zeigen, wie er es tut",
+  "All changes shown.": "Alle Änderungen sind sichtbar.",
 };

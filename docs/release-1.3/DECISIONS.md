@@ -253,6 +253,15 @@ Things that could not be verified here are listed under "Not verifiable here" at
   pixel; things left out of the AO pass (unlit materials) got the shading of whatever is behind them. Pre-1.3 this
   was barely visible (small screens); the white room board next to a wall showed the wall's AO like a grey photo
   (seen at Medium). Personal displays are flat solid surfaces, so they now render into the AO depth/normals.
+- **D40 "Show it doing it" plays out saved AI room changes on the display (`room/change-show.mjs`, `voice/change-show.js`).**
+  The room is still saved and pushed to undo immediately (`robot.room` always holds the final room, so AI, Room Editor,
+  and undo never see half-applied state). In voice mode with the robot shown (`robot.changeStyle === "show"`, default),
+  a floor thing moved is carried (`≤ 0.75 m`, scaled to fit its hands) or pushed (`> 0.75 m`, full size sliding along
+  the floor with a forward-leaning push pose) via `RoomRenderer.hold(..., { slide })`; other asset edits get a point
+  gesture and a fading accent floor ring (`RoomRenderer.highlight`); room-level changes (walls, atmosphere, lights) get
+  a wave. Multiple changes queue cleanly, speech is never blocked, and Escape / "just do it" / "skip" / interrupting
+  voice / user edits skip straight to the final room. Instant mode, Low graphics, reduced motion, or > 8 changes apply
+  at once with a brief highlight ring on what changed.
 
 ---
 

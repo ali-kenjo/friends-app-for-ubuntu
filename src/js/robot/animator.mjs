@@ -904,14 +904,15 @@ export class Animator {
         o.ringGlow += 0.3 * k;
       } else o.hoverY += Math.sin(t * 3) * 0.012 * k;
     }
-    // Carrying something: both arms up in front, holding it
+    // Carrying or pushing something: both arms out in front (pushing leans forward slightly, 1.3 A.6)
     if (r.carrying) {
-      o.armLFwd += 0.95;
-      o.armRFwd += 0.95;
-      o.armLIn += 0.45;
-      o.armRIn += 0.45;
-      o.armLRaise -= 0.15;
-      o.armRRaise -= 0.15;
+      o.armLFwd += r.pushing ? 1.15 : 0.95;
+      o.armRFwd += r.pushing ? 1.15 : 0.95;
+      o.armLIn += r.pushing ? 0.2 : 0.45;
+      o.armRIn += r.pushing ? 0.2 : 0.45;
+      o.armLRaise += r.pushing ? 0.1 : -0.15;
+      o.armRRaise += r.pushing ? 0.1 : -0.15;
+      if (r.pushing) o.bodyPitch += 0.14;
     }
     // Banking into a turn
     if (r.turnRate && !rm) o.bodyRoll -= clamp(r.turnRate * (r.banking ?? 0.4) * 0.0025, -0.25, 0.25);

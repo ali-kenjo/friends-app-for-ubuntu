@@ -92,12 +92,21 @@ function goToBoard() {
   b.command({ kind: "asset", id: board.id, action: "look", actor: "ai" });
 }
 
-// The AI changed the room (the room_* tools, server/room-tools.js): it's loaded again, and you can take it back
+// The AI changed the room (the room_* tools, server/room-tools.js): it's loaded again, and you can take it back.
+// When voice mode's "Show it doing it" player (voice/change-show.js) is registered and active, it plays the change
+// out step by step instead of popping it into place; roomDoc and undo still hold the final saved room at once.
+let changePlayer = null;
 async function roomChangedByAI({ id, done = [], category = "", byUser = false } = {}) {
   const before = roomDoc && roomDoc.id === id ? JSON.parse(JSON.stringify(roomDoc)) : null;
-  await loadRoom(id);
-  // (one step of the room's history too: Ctrl+Z in Edit in place or the Room Editor takes it back)
-  if (before && roomDoc?.id === id) roomHistory(id).push(done.map((d) => (typeof d === "string" ? d : d.key)).join(", ") || "AI", before, roomDoc);
+  await loadRoom(id, { show: !before || !changePlayer });
+  const after = roomDoc && roomDoc.id === id ? roomDoc : null;
+  if (before && after) {
+    roomHistory(id).push(done.map((d) => (typeof d === "string" ? d : d.key)).join(", ") || "AI", before, after);
+    if (changePlayer) {
+      const handled = changePlayer(before, after);
+      if (!handled) engine?.setLook({ roomDoc: after });
+    }
+  }
   document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id, done, category, byUser, undo: before ? () => setRoom(before) : null } }));
 }
 
@@ -149,7 +158,7 @@ let modelInfo = { custom: false };
 // handed to the engine. The Room Editor and the AI's room tools change it through setRoom().
 let roomDoc = null;
 let roomWanted = "";
-async function loadRoom(id) {
+async function loadRoom(id, { show = true } = {}) {
   roomWanted = id;
   try {
     // Your own models first, so a room with them draws them at once
@@ -159,7 +168,10 @@ async function loadRoom(id) {
     const doc = await res.json();
     if (roomWanted !== id) return;
     roomDoc = doc;
-    engine?.setLook({ roomDoc });
+    if (show) {
+      notify("room-cancel-show", {});
+      engine?.setLook({ roomDoc });
+    }
     notify("room", { room: roomDoc });
   } catch (err) {
     console.warn("The room couldn't be loaded:", err.message);
@@ -172,6 +184,7 @@ document.addEventListener("friends:room-custom", () => roomDoc && engine?.setLoo
 // A changed room: shown at once, saved a moment later (one write for a burst of changes)
 let roomSaveTimer = 0;
 export function setRoom(doc, { save = true } = {}) {
+  notify("room-cancel-show", {});
   roomDoc = doc;
   engine?.setLook({ roomDoc });
   notify("room", { room: roomDoc });
@@ -467,6 +480,9 @@ export const robot = {
     return roomDoc;
   },
   setRoom,
+  setChangePlayer(fn) {
+    changePlayer = fn;
+  },
   history: roomHistory,
   ready: () => loadEngine(),
   get engine() {

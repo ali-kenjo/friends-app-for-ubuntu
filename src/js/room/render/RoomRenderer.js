@@ -341,12 +341,12 @@ export class RoomRenderer {
     this.group.add(this.decals);
   }
 
-  // ---- A thing the robot carries: its own model, held in front of the robot (at: { x, y, z, yaw } in the room),
-  // back where it belongs when it's put down (id null). Its saved place never changes. ----
-  hold(id, at) {
+  // ---- A thing the robot carries or pushes: its own model, held in front of the robot (at: { x, y, z, yaw } in the room),
+  // back where it belongs when it's put down (id null). slide: big things slide along the floor at full size (1.3 A.6). ----
+  hold(id, at, { slide = false } = {}) {
     const held = this.held;
     const inst = id ? this.instances.get(id) : null;
-    if (held && (held.id !== id || held.group !== inst?.built.group)) {
+    if (held && (held.id !== id || held.group !== inst?.built.group || held.slide !== slide)) {
       // Put back: the model returns to its parent and its own place
       if (held.group.parent) held.parent.add(held.group);
       held.group.position.copy(held.pos);
@@ -357,16 +357,62 @@ export class RoomRenderer {
     if (!inst || !at) return;
     const g = inst.built.group;
     if (!this.held) {
-      this.held = { id, group: g, parent: g.parent, pos: g.position.clone(), quat: g.quaternion.clone(), scale: g.scale.clone() };
-      // Carried things are small; a big one is held smaller so it reads as carried
+      this.held = { id, slide, group: g, parent: g.parent, pos: g.position.clone(), quat: g.quaternion.clone(), scale: g.scale.clone() };
+      // Carried things are small (scaled to fit its hands); pushed things stay full size on the floor
       const size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
-      const k = Math.min(1, 0.32 / Math.max(0.01, size.x, size.y, size.z));
-      this.held.fit = k;
+      this.held.fit = slide ? 1 : Math.min(1, 0.32 / Math.max(0.01, size.x, size.y, size.z));
       this.group.add(g);
     }
-    g.position.set(at.x, at.y, at.z);
-    g.rotation.set(0, (at.yaw * Math.PI) / 180, 0);
+    g.position.set(at.x, slide ? this.held.pos.y : at.y, at.z);
+    if (slide) g.quaternion.copy(this.held.quat);
+    else g.rotation.set(0, (at.yaw * Math.PI) / 180, 0);
     g.scale.copy(this.held.scale).multiplyScalar(this.held.fit);
+  }
+
+  // ---- Brief highlight rings under things that just changed (1.3 A.6, reduced motion / instant / settle) ----
+  highlight(ids = [], seconds = 1.2, accent = "#f5a524") {
+    if (!ids.length || this.mode !== "doc") return;
+    this.highlights ||= [];
+    const box = (this._hlBox ||= new THREE.Box3());
+    const size = (this._hlSize ||= new THREE.Vector3());
+    const center = (this._hlCenter ||= new THREE.Vector3());
+    for (const id of ids.slice(0, 8)) {
+      const inst = this.instances.get(id);
+      if (!inst) continue;
+      box.setFromObject(inst.built.group);
+      if (box.isEmpty()) continue;
+      box.getSize(size);
+      box.getCenter(center);
+      const r = Math.max(0.22, Math.hypot(size.x, size.z) * 0.55);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(r * 0.88, r, 40),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(accent), transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(center.x, 0.016, center.z);
+      ring.renderOrder = 2;
+      ring.userData.life = seconds;
+      ring.userData.max = seconds;
+      this.group.add(ring);
+      this.highlights.push(ring);
+    }
+  }
+
+  fadeHighlights(dt) {
+    const list = this.highlights;
+    if (!list?.length) return;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i];
+      m.userData.life -= dt;
+      if (m.userData.life <= 0) {
+        m.removeFromParent();
+        m.geometry.dispose();
+        m.material.dispose();
+        list.splice(i, 1);
+      } else {
+        m.material.opacity = Math.min(0.85, (m.userData.life / m.userData.max) * 0.85);
+      }
+    }
   }
 
   // ---- Things that show your own things (room/personal.js draws them): on their display while switched on,
@@ -480,6 +526,14 @@ export class RoomRenderer {
 
   clearDoc() {
     this.held = null;
+    if (this.highlights?.length) {
+      for (const m of this.highlights) {
+        m.removeFromParent();
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+      this.highlights.length = 0;
+    }
     for (const id of [...this.instances.keys()]) this.dropInstance(id);
     this.clearArchitecture();
     if (this.decals) {

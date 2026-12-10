@@ -5044,4 +5044,8 @@ export default {
   "In voice mode the camera shows the board and the robot, then goes back. Not when you're moving the camera yourself": "في وضع الصوت تعرض الكاميرا اللوح والروبوت ثم تعود. ليس عندما تحرّك الكاميرا بنفسك",
   "Look at the board while the robot writes": "انظر إلى اللوح بينما يكتب الروبوت",
   "The rest is on the board.": "الباقي على اللوح الآن.",
+  "How it changes the room": "كيف يغيّر الغرفة",
+  "The robot walks over to move things and points at other changes, or changes appear at once": "يمشي الروبوت لنقل الأشياء ويشير إلى التغييرات الأخرى، أو تظهر التغييرات فوراً",
+  "Show it doing it": "أرني وهو يفعل ذلك",
+  "All changes shown.": "ظهرت جميع التغييرات.",
 };

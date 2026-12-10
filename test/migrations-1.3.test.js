@@ -90,8 +90,10 @@ describe("1.3 settings from older files", () => {
     assert.deepEqual(s.robot.permissions, { ...ALL_ASK, lights: "allowed" });
     assert.equal(s.robot.confirmOwn, false);
     settings.set(settings.sanitize({}));
-    const patched = settings.patch({ robot: { permissions: { rooms: "off" }, confirmOwn: true } });
+    const patched = settings.patch({ robot: { permissions: { rooms: "off" }, confirmOwn: true, changeStyle: "instant" } });
     assert.deepEqual(patched.robot.permissions, { ...ALL_ASK, rooms: "off" });
     assert.equal(patched.robot.confirmOwn, true);
+    assert.equal(patched.robot.changeStyle, "instant");
+    assert.equal(settings.sanitize({ robot: { changeStyle: "invalid" } }).robot.changeStyle, "show");
   });
 });

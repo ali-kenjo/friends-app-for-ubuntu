@@ -157,8 +157,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 12. A.6 "Show it doing it"
 
-- [ ] 12.1 Robot walks to a floor thing and carries/pushes it to the target; points/waves + fade for
-      recolor/architecture/atmosphere; queue, skip (Esc / "just do it"), reduced motion → highlight.
+- [x] 12.1 Pure planner `src/js/room/change-show.mjs` + `test/room-change-show.test.js`; playback `src/js/voice/change-show.js`
+      + `RoomRenderer.hold(..., { slide })` / `highlight()` + `animator.mjs` pushing pose (D40); setting `robot.changeStyle`
+      (`show` | `instant`, default `show`) in `server/settings.js` + Settings → Robot → Behaviour + migration test; queue,
+      skip on Esc / "just do it" / interrupt, reduced motion / Low / Instant → instant with highlight; browser test in
+      `test/e2e/hands-on.test.js` + screenshot `show-it-doing-it.png`.
 
 ## 13. B.5 Whiteboard folder
 
@@ -180,10 +183,10 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 12 A.6 "Show it doing it"
-**Last good commit:** see `git log -1` (844 unit tests, check, lint, i18n 5044/5044; targeted freecam e2e 6/6)
-**In progress:** 12.1 pure planner (`src/js/room/change-show.mjs`, `test/room-change-show.test.js`) ready; next: setting (`robot.changeStyle`), playback (`src/js/voice/change-show.js` / engine hooks), skip (Esc / "just do it"), e2e + screenshot.
-**Next action:** Wire A.6 "Show it doing it" (step 12.1): add `robot.changeStyle` (`show` | `instant`, default `show`) in `server/settings.js` + Settings → Robot → Behaviour, build playback over `change-show.mjs` (walk to floor thing, carry/push pose, point/wave + highlight/fade, queue, skip on Esc / "just do it", reduced motion → instant with highlight), test in browser + screenshot.
+**Current step:** 13 B.5 Whiteboard folder
+**Last good commit:** see `git log -1` (844+ unit tests, check, lint, i18n 5048/5048; hands-on voice/Show-it-doing-it e2e 3/3)
+**In progress:** Starting 13.1–13.4: whiteboard folder setting (XDG documents dir, Change/Open folder), server file writer (`server/whiteboard-files.js` + pure vector PDF writer), formats (`.friends-board`, `.md` with YAML frontmatter, `.pdf`, PNG per page, optional SVG), auto-save + history with cap, re-open, `whiteboard_save_files` AI tool, Electron policy tests + deb/AppImage `.friends-board` file association.
+**Next action:** Build `server/whiteboard-files.js` + `src/js/whiteboard/pdf.mjs` (or `server/whiteboard-pdf.js`), settings & endpoints, Electron folder picker/opener & policy tests, Settings → Robot → Whiteboard → Folder UI, page auto-save + PNG render uploader, AI tool `whiteboard_save_files`, file association in deb/AppImage/Electron.
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
