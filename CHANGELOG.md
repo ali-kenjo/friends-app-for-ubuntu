@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased]
+
+### 1.3.0 "Hands On"
+
+#### Changing everything in the room
+- **One command layer (`src/js/room/commands.mjs`)**: furniture (add, remove, duplicate, exact/relative/relational move, rotate, scale, variant, recolor, rename, hide/show, state, group, lock with collision/reachability checks), architecture (size, walls, cutaway, materials, per-wall `wallLooks`), outside & atmosphere, lights, saved camera shots, robot home/gaze/routes, and switching/creating/renaming rooms.
+- **Complete AI room tools & fixed gating (`server/room-tools.js`)**: `room_things`, `room_architecture`, `room_atmosphere`, `room_lights`, `room_camera`, `room_robot`, `room_switch`, `room_describe`, and `catalog_search` (with `room_edit` kept as an alias). Room tools are offered in chat and voice across every Live model, independent of `aiGestures` and `liveAsyncTools`.
+- **Per-category permissions & Undo (`Settings → Robot → Behaviour`)**: Off / Ask first / Allowed per category (migrated from 1.2's `robot.ai.rearrange`), **Confirm my own changes too**, tickable per-change approval modal with session decline memory, and an Undo toast sharing one per-room history with Edit in place and the Room Editor.
+- **Edit in place in voice mode (`E`)**: click to select, drag floor/surface/wall things, turn ring, compact floating inspector, catalog **Add thing** popover, right-click context menus, full keyboard editing (`Tab`, arrows, `Shift+arrows`, `+/-`, `Delete`, `Ctrl+D`, `Ctrl+Z` / `Ctrl+Shift+Z`), and drag-the-robot + "Set as home".
+- **"Show it doing it" (`Settings → Robot → Behaviour → How it changes the room`)**: the robot walks over to carry small moved floor things or push big ones full-size along the floor, points with highlight rings at other asset edits, and waves for room/mood changes. Queues multiple changes, never blocks speech, skips on `Escape` / `"just do it"`, and falls back to instant + highlight on Low graphics, reduced motion, or Instant mode.
+
+#### Free camera, quick voice commands, gaze & driving
+- **Free camera in voice mode**: left-drag orbit, right/middle/Shift-drag pan, wheel/pinch zoom, double-click focus, `W A S D` + `Q`/`E`/`PgDn`/`PgUp` fly, arrows turn, `T` focus robot, `B` board, `Home` reset, `1–9` / `Ctrl+1–9` (`Shift+1–9`) shots, `C` cycle, `V` follow, "Back to auto" chip, per-room `freeView` persistence (room schema 2), and Settings → Robot → Scene and camera controls.
+- **Instant local voice commands (English, German, Arabic)**: `src/js/voice/intents.mjs` executes short camera, gaze, and robot-movement commands locally on the page without calling Gemini Live tools (avoiding the Live repeat bug), with Settings → Voice → Quick voice commands and a translated help list.
+- **Eye contact by default (`Settings → Robot → Where it looks`)**: *At you* (default; tracks active camera with natural saccades and body turns), *Follow my face*, and *Natural* (migrated from 1.2's `followFace`).
+- **Pointer control & Drive mode (`G`)**: click the floor to walk the robot there (fading target ring), right-click things for actions, or toggle `G` to steer the robot directly with `W A S D` in third person.
+
+#### The whiteboard in the room & whiteboard folder
+- **No floating whiteboard in voice mode with the robot**: the board lives on the room's main board (`whiteboard`, `chalkboard`, `easel`, or `pinboard`; per-asset `room.boards` mapping and "This is my whiteboard" toggle; auto-added against the back wall when the robot writes in a room without one; neutral "Board hidden while filming" privacy face).
+- **Board focus (`B` / click the board / "show me the board")**: frontal close-up with the full whiteboard editor and toolbar docked directly over the 3D surface; `Escape` / Back returns to the previous camera.
+- **Board performer**: the robot walks to the board's stand point while the reveal holds, holds a marker in its right hand, follows strokes/wipes/sweeps/reaches as the 3D texture updates progressively, optionally frames the board (`Look at the board while the robot writes`), and skips on `Escape` / interrupt / `"skip"`. Personal screens now participate in AO so wall shading no longer bleeds over the board.
+- **Whiteboard folder (`Settings → Robot → Whiteboard → Whiteboard folder`)**: auto-saves (debounced 5 s + on voice close) or saves on demand into `<XDG Documents>/Friends/Whiteboards/<title>/` as `.friends-board` (re-openable), `.md` (YAML frontmatter + connectors as lists), pure-JS multi-page vector `.pdf`, per-page `.png`, optional `.svg`, and size-capped `history/` snapshots. Includes `whiteboard_save_files` AI tool (works in Private mode), Electron native folder picker + `shell.openPath` guarded by `electron/policy.js`, and `.friends-board` MIME association in `.deb` and AppImage builds.
+
 ## [1.2.2] - 2026-12-02
 
 A calmer, clearer voice mode: the robot no longer says everything twice, and it stays quiet when you do.

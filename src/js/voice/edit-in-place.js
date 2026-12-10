@@ -277,19 +277,17 @@ function closeAdd() {
 addBtn.addEventListener("click", () => {
   if (addPop) return closeAdd();
   const input = h("input", { type: "search", class: "field", placeholder: t("Search: lamp, plant, sofa…"), "aria-label": t("Search the catalog") });
-  const list = h("div", { class: "voice-edit-results", role: "list" });
+  const list = h("div", { class: "voice-edit-results" });
   const show = () => {
     list.replaceChildren(
-      ...searchCatalog(input.value, { limit: 10 }).map((x) => {
-        const b = button(t(x.name), () => {
+      ...searchCatalog(input.value, { limit: 10 }).map((x) =>
+        button(t(x.name), () => {
           const view = engine()?.currentView();
           const res = apply({ op: "add", type: x.id, near: "here" }, { ctx: { view } });
           if (res?.id) engine()?.edit.select(res.id);
           closeAdd();
-        });
-        b.setAttribute("role", "listitem");
-        return b;
-      })
+        })
+      )
     );
   };
   input.addEventListener("input", show);

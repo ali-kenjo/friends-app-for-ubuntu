@@ -123,3 +123,11 @@ every template.
   pictures). `npm run test:a11y` runs axe on the page and, with WebGL, on the editor.
 - `npm run design:assets` (contact sheets) and `npm run design:rooms` (every template in voice mode) write to
   `docs/design/screenshots/1.1/`. Software WebGL is slow: turn `robot.chatDock` off, as the harness does.
+
+## 1.3 "Hands On" additions
+
+- **Unified command layer (`src/js/room/commands.mjs`)**: pure `run(room, cmd, ctx)` over `editor/ops.mjs` and `editor/robot-ops.mjs` covering things, architecture (including per-wall `architecture.wallLooks`), atmosphere/outside, lights, cameras, robot home/gaze/routes, and room actions. Every mutation yields translated `words` and pushes onto one shared per-room `History` (`robot.history(id)`).
+- **AI room tools & permissions (`server/room-tools.js`, `src/js/room/permissions.mjs`)**: nine focused tools (`room_things`, `room_architecture`, `room_atmosphere`, `room_lights`, `room_camera`, `room_robot`, `room_switch`, `room_describe`, `catalog_search`; `room_edit` kept as an alias) offered across chat and every Live model independent of `aiGestures`/`liveAsyncTools`. Eight per-category Off / Ask first / Allowed rows (`robot.permissions`), `robot.confirmOwn`, tickable per-change approval, session decline memory, and user-request vs robot-idea classification (`looksLikeRequest`).
+- **Free camera & room schema 2 (`src/js/room/freecam.mjs`, `src/js/robot/freecam-host.js`, `src/js/voice/freecam.js`)**: zero-allocation damped orbit/pan/dolly/fly controller with room/open-air bounds, `room.freeView` persistence, shot slots `1–9`, and `Back to auto`.
+- **Eye contact, quick voice commands, pointer & drive mode**: `src/js/robot/gaze.mjs` (`robot.gaze`: `you` / `face` / `natural`), `src/js/voice/intents.mjs` + `voice/quick.js` (instant en/de/ar local commands avoiding Gemini Live mid-sentence tool repeats), click-to-walk target ring, right-click `voice/room-menu.js`, and `G` third-person drive mode.
+- **Edit in place & "Show it doing it"**: `src/js/robot/edit-host.js` + `src/js/voice/edit-in-place.js` for live voice-mode editing without opening the full Room Editor; `src/js/room/change-show.mjs` + `src/js/voice/change-show.js` (`robot.changeStyle`) so the robot walks to carry/push moved floor things and points/waves at other AI edits, with queueing, Escape/"just do it" skip, and highlight rings.

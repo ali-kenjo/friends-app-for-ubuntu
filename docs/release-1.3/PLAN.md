@@ -183,21 +183,36 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 14. Polish
 
-- [ ] 14.1 i18n complete (de/ar), RTL screenshots.
-- [ ] 14.2 a11y: axe extended to Edit in place, board focus, new settings.
-- [ ] 14.3 Performance pass per tier (before/after numbers), board texture throttling.
-- [ ] 14.4 Screenshots `docs/design/screenshots/1.3/` (en/de/ar, Low/High).
-- [ ] 14.5 README sections, CHANGELOG "Unreleased", `docs/design/room.md`, `whiteboard.md`.
-- [ ] 14.6 Version 1.3.0 in `package.json` (no tag, no push); final report in Status.
+- [x] 14.1 i18n complete (de/ar, 5088/5088 each), RTL screenshots (`whiteboard-folder-{en,de,ar}.png`, permissions RTL).
+- [x] 14.2 a11y: `scripts/a11y.js` extended to Edit in place, Add thing popover, Board focus, and all Settings → Robot subtabs; fixed ARIA role & light-theme popover contrast; 0 serious/critical violations in en/ar dark/light.
+- [x] 14.3 Performance pass per tier (A1 in `DECISIONS.md`: 0 delta on 5/6 rooms, +3 calls / +1k tris on Living room from D39 AO on personal displays); ~12 Hz board texture throttling verified (D37).
+- [x] 14.4 Screenshots in `docs/design/screenshots/1.3/` (en/de/ar e2e shots + `after/rooms/` Low/High lounge shots).
+- [x] 14.5 README (`v1.3` + `FRIENDS_WHITEBOARD_DIR`), CHANGELOG (`## [Unreleased]` 1.3.0 "Hands On"), `docs/design/room.md`, `docs/design/whiteboard.md`.
+- [x] 14.6 Version `1.3.0` in `package.json` (no tag, no push); final report in Status.
 
 ---
 
 ## Status
-**Current step:** 14 Polish, docs, version 1.3.0, and final gates
-**Last good commit:** see `git log -1` (check, lint, i18n 5088/5088; whiteboard-folder e2e en/de/ar green)
-**In progress:** Step 14 polish pass: extend `scripts/a11y.js` to cover Edit in place, board focus, and new Settings; run per-tier perf comparison against B2; update README, CHANGELOG ("Unreleased"), `docs/design/room.md`, `docs/design/whiteboard.md`; bump `package.json` to `1.3.0`; run full `npm test` + a11y + e2e gates in a worktree snapshot; write final report.
-**Next action:** Complete Step 14.1–14.6 cleanly and run final verification gates.
+**Current step:** Complete — Friends 1.3 "Hands On" ready for review on `release/1.3-hands-on` (unpushed, untagged).
+**Last good commit:** Step 14 final commit (see `git log -1`).
+**In progress:** none.
+**Next action:** Owner review, optional full hardware/live-API verification (see `DECISIONS.md` → "Not verifiable here"), then tag/merge/release when ready.
 **Known red / blocked:** none.
+
+### Final Report (Friends 1.3 "Hands On")
+- **What was built:**
+  - **A. Hands on the room (A.1–A.6):** Unified pure command layer (`src/js/room/commands.mjs`) with shared per-room undo (`editor/history.mjs`), 9 blocking AI room tools (`server/room-tools.js`, `room_edit` alias kept) offered consistently across chat/voice/Live, 8-category room permissions + per-change tick-list approval + declined-memory + undo toast (`src/js/room/permissions.mjs`), Edit in place (`src/js/robot/edit-host.js`, `src/js/voice/edit-in-place.js`), and "Show it doing it" carry/push/point/wave animations (`src/js/room/change-show.mjs`, `src/js/voice/change-show.js`, `robot.changeStyle`).
+  - **B. The whiteboard, in the room and in your files (B.1–B.5):** Removed floating voice-mode whiteboard when 3D robot is shown (`voice/board-room.js`), multi-board room mapping (`room.mainBoard`, `room.boards`, auto-add under Whiteboard permission, privacy masking), Board performer walking/writing/wiping/marker prop with ~12 Hz texture updates (`room/board-performer.mjs`, `voice/board-performer.js`), Board focus full overlay editor (`B`/click/Escape), and Whiteboard folder auto-save/manual export (`.friends-board`, YAML+Markdown, zero-dep multi-page vector PDF 1.4, page PNGs, SVGs, `history/` snapshots, XDG Documents default, Electron folder picker/Open folder/`.friends-board` MIME association, `whiteboard_save_files` AI tool).
+  - **C. Free camera & voice camera commands (C.1–C.4):** Pure damped free camera (`src/js/room/freecam.mjs`, `robot/freecam-host.js`, `voice/freecam.js`) with WASD/arrows/mouse/touch, saved shots `1–9`, `Ctrl/Shift+1–9`, `T`, `Home`, `V`, `Back to auto`, remembered `room.freeView` (schema 2), en/de/ar quick voice commands (`src/js/voice/intents.mjs`, `voice/quick.js`) with Live dedupe, and AI `room_camera` view fallback.
+  - **D. Eye contact & robot direction (D.1–D.3):** `robot.gaze` (`you` | `face` | `natural`) tracking active camera with head/eyes + body turn (`src/js/robot/gaze.mjs`), click-to-walk + right-click context menu (`voice/room-menu.js`), and third-person Drive mode (`G`).
+  - **Polish (Step 14):** 100% en/de/ar translations (`5088/5088`), extended axe checks (0 serious/critical violations), per-tier draw-call/triangle comparison vs B2, updated `README.md`, `CHANGELOG.md`, `docs/design/room.md`, `docs/design/whiteboard.md`, and `package.json` `1.3.0`.
+- **How it was verified:**
+  - `npm run check`, `npm run i18n` (`de` 5088/5088, `ar` 5088/5088), `npm run lint`, and `npm test` (853/853 unit/HTTP/policy/migration tests) all green.
+  - Browser e2e suites verified with screenshots inspected visually: `test/e2e/hands-on.test.js`, `test/e2e/freecam.test.js`, `test/e2e/whiteboard-folder.test.js` (en/de/ar RTL).
+  - Accessibility: extended `scripts/a11y.js` passed with 0 serious/critical violations on WebGL voice/editor surfaces (incl. Edit in place, Add thing popover, Board focus) and all pages/settings subtabs in en/ar dark/light (`cozy`).
+  - Performance: `scripts/room-shots.js after --release 1.3` matches B2 on 5/6 benchmark rooms and adds +3 draw calls / +1k tris on Living room from D39 AO on personal displays (`DECISIONS.md` A1).
+- **Not verifiable here:** See `docs/release-1.3/DECISIONS.md` → `## Not verifiable here` (real GTX 1660 Ti Max-Q fps, live Gemini Live API round-trip, native Electron folder dialog/OS `.friends-board` double-click, physical touch pinch, and optional full multi-pack `test:e2e`/`test:a11y` sweep).
+
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
   the owner wants **no** `Co-Authored-By` / "Generated with" lines in this repo's history (D1).

@@ -212,6 +212,48 @@ async function main() {
     await page.setViewport({ width: 420, height: 860, deviceScaleFactor: 1 });
     await sleep(800);
     await scan("room-editor-narrow", lang, theme);
+    await page.setViewport({ width: WIDTH, height: 860, deviceScaleFactor: 1 });
+    // Close Room Editor and scan 1.3 voice-mode WebGL surfaces: Edit in place (inspector + Add thing) and Board focus
+    await page.evaluate(() => document.querySelector("#room-editor .re-close, #room-editor [aria-label='Close']")?.click());
+    await sleep(400);
+    await page.evaluate(() => localStorage.setItem("friends.voiceTheme", "robot"));
+    await click("#voice-open");
+    await page.waitForFunction(() => !document.getElementById("voice-mode")?.hidden && window.__robot?.engine?.behaving(), { timeout: 60000 }).catch(() => {});
+    await sleep(1200);
+    // Edit in place: toggle on, pick a floor thing (inspector shows), open Add thing popover
+    await page.evaluate(() => document.querySelector(".voice-edit-toggle")?.click());
+    await sleep(500);
+    await page.evaluate(() => {
+      const a = window.__robot?.room?.assets?.find((x) => x.slot === "floor" && !x.hidden);
+      if (a) window.__robot.engine?.edit?.select(a.id);
+    });
+    await sleep(500);
+    await scan("voice-edit-in-place", lang, theme);
+    await page.evaluate(() => document.querySelector(".voice-edit-add")?.click());
+    await sleep(400);
+    await scan("voice-edit-add-popover", lang, theme);
+    await page.keyboard.press("Escape");
+    await sleep(200);
+    await page.evaluate(() => document.querySelector(".voice-edit-toggle")?.click());
+    await sleep(300);
+    // Board focus: ensure a whiteboard exists in the room, then open board focus and scan its toolbar + surface
+    await page.evaluate(async () => {
+      const { mainBoard } = await import("/js/room/boards.mjs");
+      if (!mainBoard(window.__robot?.room)) {
+        const { run } = await import("/js/room/commands.mjs");
+        const res = run(window.__robot.room, { op: "add", type: "whiteboard", near: "back", relation: "against_wall", wallSide: "back" });
+        if (res.ok) window.__robot.setRoom(res.room);
+      }
+    });
+    await sleep(600);
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent("friends:board-show")));
+    await page.waitForSelector(".board-focus-tools", { visible: true, timeout: 15000 }).catch(() => {});
+    await sleep(600);
+    await scan("voice-board-focus", lang, theme);
+    await page.keyboard.press("Escape");
+    await sleep(300);
+    await click("#voice-end");
+    await sleep(400);
   };
 
   if (EDITOR) {

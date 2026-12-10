@@ -1,8 +1,20 @@
 <p align="center"><img src="build/icon.svg" width="88" alt="Friends: the robot's face"></p>
 
-# Friends (`friends-app-for-ubuntu` v1.2)
+# Friends (`friends-app-for-ubuntu` v1.3)
 
 An open-source desktop AI companion for Ubuntu with a 3D robot body. Talk in real time by voice (Gemini Live or OpenAI Realtime) or by typing, give the robot a room you furnish yourself, direct how it lives in it, and keep your chats, settings and memories on your own computer. The answers come from a cloud AI of your choice (Gemini, ChatGPT, Claude and many more).
+
+## What's new in 1.3: Hands On
+
+- **Change everything in the room — by voice, by chat, or by hand**: one command layer (`src/js/room/commands.mjs`) powers furniture, per-wall finishes and room architecture, outside views, atmosphere, lights, saved camera shots, robot home/spots/routes, and switching or creating rooms. Room tools work in both chat and voice on every Live model (no longer tied to body gestures).
+- **Fine-grained permissions & "Show it doing it"**: Settings → Robot → Behaviour → **What the robot may change** gives one Off / Ask first / Allowed row per category (Things, Architecture, Outside & atmosphere, Lights, Cameras, Whiteboard, Rooms, Home/spots/routes) plus **Confirm my own changes too**. "Ask first" previews a tickable list of changes; declined ideas are remembered for the session; every applied change gets an **Undo** toast shared with the Room Editor. When **Show it doing it** is on, the robot walks over to carry small things or push big ones across the floor and points/waves at other edits (Escape or "just do it" skips).
+- **Edit in place (voice mode)**: tap `E` (or the Edit button) to pick, drag, turn, recolor, duplicate (`Ctrl+D`), delete, add from the catalog, and undo/redo (`Ctrl+Z` / `Ctrl+Shift+Z`) directly inside voice mode, with full keyboard controls (`Tab`, arrow keys, `Shift+arrows`, `+/-`) and right-click context menus.
+- **Free camera & quick voice commands**: orbit (left-drag), pan (right/middle/Shift-drag), dolly (wheel / pinch), fly (`W A S D`, `Q`/`E` or `PgDn`/`PgUp`, `Shift` faster, `Alt` slower, arrows turn, `T` focus robot, `B` board, `Home` reset, `1–9` saved shots, `Ctrl/Shift+1–9` save shot, `C` cycle, `V` follow). Instant local voice commands in **English, German and Arabic** (`zoom in`, `show me the sofa`, `look at me`, `come here`, `go to the desk`, `sit down`, `turn around`, `stop`…) run on the page without a round trip to Gemini Live.
+- **Eye contact & driving the robot**: **Where it looks** defaults to *At you* (tracks the active camera with natural saccades and body turns; *Follow my face* and *Natural* remain available). Click the floor to walk the robot there, right-click things for actions, or press `G` for third-person **Drive mode** (`W A S D` steer the robot, `G`/`Esc` stops).
+- **The whiteboard lives in the room**: in voice mode with the robot shown, the floating whiteboard window is gone. Your board renders onto the room's main board (whiteboard, chalkboard, easel, or pinboard — auto-added if the room has none). The robot walks over with a marker and visibly writes every item (`Esc` / `"skip"` finishes). Click the board or press `B` for **Board focus** up close with the full toolbar laid directly over the surface.
+- **Whiteboard folder on disk**: Settings → Robot → Whiteboard → **Whiteboard folder** auto-saves each board into its own subfolder (`~/Documents/Friends/Whiteboards` or your localized XDG Documents folder, e.g. `~/Dokumente/Friends/Whiteboards`) as `.friends-board` (re-openable, with desktop MIME association in `.deb`/AppImage), `.md` with YAML frontmatter and connections, real multi-page vector `.pdf`, per-page `.png`, optional `.svg`, and size-capped `history/` snapshots. Ask the robot to save, list, or re-open boards (`whiteboard_save_files`, works in Private mode).
+
+Decisions and measured numbers: [docs/release-1.3/DECISIONS.md](docs/release-1.3/DECISIONS.md). See [the changelog](CHANGELOG.md).
 
 ## What's new in 1.2
 
@@ -116,6 +128,7 @@ Friends follows the 12-Factor App methodology and is fully configurable via envi
 | `HOST` | Network interface to bind (`127.0.0.1` for local safety, `0.0.0.0` for servers) | `127.0.0.1` |
 | `ALLOWED_HOSTS` | Comma-separated list of accepted `Host` headers, or `*` to allow all (useful behind proxies) | `localhost:3000, 127.0.0.1:3000` |
 | `FRIENDS_DATA_DIR` | Custom directory path for persistent files (chats, settings, memory, attachments) | `~/.config/friends` |
+| `FRIENDS_WHITEBOARD_DIR` | Override default folder for exported whiteboard files | `<XDG Documents>/Friends/Whiteboards` |
 | `LOG_LEVEL` | Log verbosity level (`debug`, `info`, `warn`, `error`) | `info` |
 | `KEYRING_BACKEND` | Storage backend for API keys (`auto`, `system`, `file`) | `auto` |
 | `GEMINI_API_KEY` | Optional default API key fallback for automated/headless environments | _None_ |
