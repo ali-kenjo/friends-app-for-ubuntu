@@ -302,6 +302,8 @@ const ROBOT_TOOLS = {
 const ALIAS_TOOLS = new Set(Object.keys(roomAI.ALIASES));
 
 const LIFE_NAMES = new Set(Object.keys(LIFE_TOOLS));
+// Whiteboard tools that put something on the board (they need a board in the room to be seen; B.2)
+const BOARD_ADDS = /^whiteboard_(write_text|add_\w+|draw_\w+|connect|template|highlight)$/;
 
 const isRobotTool = (name) => Object.hasOwn(ROBOT_TOOLS, name) || ALIAS_TOOLS.has(name);
 const isChoreographyTool = () => false; // (1.0's choreography tools are aliases of the robot tools now)
@@ -590,7 +592,7 @@ async function run(name, args, ctx) {
       if (!whiteboardTools.permitted(ctx.settings, { source: ctx.source || "chat" })) throw new Error("The whiteboard is switched off for this in Settings → Robot → Whiteboard.");
       // Writing in voice mode with the robot shown: its room gets a board to write on, if it has none (B.2)
       // (alongside: asking first never holds up the writing; the board appears when it's added)
-      if (!whiteboardTools.READ_ONLY.has(name)) roomTools.ensureBoard(ctx).catch(() => null);
+      if (BOARD_ADDS.test(name)) roomTools.ensureBoard(ctx).catch(() => null);
       return await whiteboardTools.run(name, args, ctx);
     }
 
