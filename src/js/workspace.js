@@ -43,6 +43,7 @@ export function promptConfirmation(summary, details = {}) {
     const confirmBtn = modal.querySelector("#ws-modal-confirm");
 
     desc.textContent = summary;
+    let roomBoxes = [];
     cancelBtn.textContent = t("Cancel");
     confirmBtn.textContent = t("Confirm and go ahead");
     modal.querySelector("#ws-modal-title").textContent = t("Confirm this action");
@@ -71,6 +72,35 @@ export function promptConfirmation(summary, details = {}) {
       if (details.summary) row(t("Event:"), details.summary, true);
       if (details.start || details.end) row(t("Time:"), `${details.start || ""} → ${details.end || ""}`);
       if (details.location) row(t("Location:"), details.location);
+    } else if (details.type === "room" && Array.isArray(details.changes) && details.changes.length) {
+      // Changes to the room (server/room-tools.js), each in the UI language; more than one can be ticked one by one
+      modal.querySelector("#ws-modal-title").textContent = details.byUser ? t("Change the room?") : t("The robot has an idea for the room");
+      desc.textContent = details.changes.length > 1 ? t("Untick what you don't want; the rest is changed.") : "";
+      const words = (list) =>
+        (Array.isArray(list) ? list : [])
+          .map((w) => t(String(w?.key || ""), Object.fromEntries(Object.entries(w?.vars || {}).map(([k, v]) => [k, typeof v === "string" ? t(v) : v]))))
+          .join(", ");
+      roomBoxes = details.changes.map((list, i) => {
+        const line = document.createElement(details.changes.length > 1 ? "label" : "div");
+        line.className = "ws-room-change";
+        const text = document.createElement("span");
+        text.textContent = words(list);
+        if (details.changes.length === 1) {
+          line.append(text);
+          detailsEl.append(line);
+          return null;
+        }
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = true;
+        box.value = String(i);
+        box.addEventListener("change", () => (confirmBtn.disabled = !roomBoxes.some((b) => b.checked)));
+        line.append(box, text);
+        detailsEl.append(line);
+        return box;
+      }).filter(Boolean);
+      confirmBtn.textContent = details.changes.length > 1 ? t("Make the ticked changes") : t("Change it");
+      cancelBtn.textContent = t("Not now");
     } else if (details.type === "app") {
       // A connected app (Settings → Connected Apps), with what the AI wants to send it
       row(t("App:"), details.app, true);
@@ -86,6 +116,7 @@ export function promptConfirmation(summary, details = {}) {
     const cleanUp = (allowed) => {
       release?.();
       modal.hidden = true;
+      confirmBtn.disabled = false;
       cancelBtn.onclick = null;
       confirmBtn.onclick = null;
       document.removeEventListener("keydown", onKey, true);
@@ -100,7 +131,11 @@ export function promptConfirmation(summary, details = {}) {
     document.addEventListener("keydown", onKey, true);
 
     cancelBtn.onclick = () => cleanUp(false);
-    confirmBtn.onclick = () => cleanUp(true);
+    // Some of a list of room changes: { approved: [indices] }
+    confirmBtn.onclick = () => {
+      const picked = roomBoxes.filter((b) => b.checked).map((b) => Number(b.value));
+      cleanUp(!roomBoxes.length || picked.length === roomBoxes.length ? true : picked.length ? { approved: picked } : false);
+    };
     modal.hidden = false;
     // The question has the focus, on the safe answer; the page behind it waits
     release = trapModal(modal, { initial: "#ws-modal-cancel" });

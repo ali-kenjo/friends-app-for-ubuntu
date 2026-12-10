@@ -49,6 +49,39 @@ Things that could not be verified here are listed under "Not verifiable here" at
   the robot's home, gaze, spots and routes is neither "things" nor "rooms". A separate row gives the user more
   control (rule: when ambiguous, more control).
 
+- **D9 How a user's request is told from the robot's own idea.** Every room tool has `by_user` ("true only when
+  the user asked for exactly this change in their own words just now"). The helper only believes it when what the
+  user last said or typed (`ctx.userText`: Live's input transcription of this turn or the turn before, the chat's
+  last user message) reads like a request to change something: a verb of changing in English, German or Arabic
+  (`permissions.looksLikeRequest`). Otherwise it's the robot's idea. Alternatives: trusting the model's flag alone
+  (it can be talked into anything by text on a page or the board), or a second AI call to classify (slow, costs,
+  and sends the words again). A wrong "robot's idea" only means an extra question; a wrong "user's request" can't
+  happen without the user having said something change-like.
+- **D10 The tools are offered even when a row is "Off".** A.3 says "offered according to their own permission",
+  A.5 says the user's own requests are never gated by those rows. Both hold only if the tools stay offered: "Off"
+  means the robot may not do it *on its own* (the helper refuses a call that isn't the user's request, with a
+  sentence telling the AI so), the room block tells the AI each row. Only "What the AI knows of the room: nothing"
+  removes `room_describe`.
+- **D11 Prompt cost.** The nine room tool declarations are 10.4k characters, about 2.6k tokens (1.2's `room_edit`
+  was about 250), on every request. The detail of the room is *not* in the prompt: `room_describe` returns it
+  (lounge 3.6k characters) and `catalog_search` the catalog (194 entries never go into the prompt). The material,
+  mood, outside and season ids stay in the tool descriptions (≈2k characters) because a miss costs a round trip,
+  which in voice is a pause; the commands also accept the labels and say the valid ids when one is wrong.
+- **D12 Room tools are normal (blocking) tools everywhere.** Also on Live models that keep talking while tools
+  run: a change can wait for the user's yes, and the answer ("done", "the user said no to…") matters to what the
+  AI says next. They're rare, so the repeat bug (46ad701) is acceptable, as the prompt says; `transcript.js` still
+  drops repeats.
+- **D13 "Ask first" can be answered change by change.** The confirmation for room changes lists each change
+  (translated on the page), each with a tick box when there are several. The page answers `true`, `false` or
+  `{ approved: [indices] }` (chat: `POST /api/confirm/:id { allow, approved }`, voice: the `confirm` message); the
+  helper makes only the ticked ones, remembers the others as declined, and tells the AI what was turned down.
+  A change the user turned down (whole or single) is refused at once for the rest of that conversation
+  (chat: in memory per chat id; voice: per session).
+- **D14 "Save this view" needs the room on screen.** The camera's view only exists on the page, so saving it is
+  an action the page completes (`roomAction`, the engine's `currentView()`). When the room isn't drawn (chat
+  without the robot next to it), the helper refuses with a sentence instead of the AI promising something the
+  page can't do (`ctx.onScreen`: the chat's `robot` flag, the Live session's robot).
+
 ---
 
 ## Not verifiable here

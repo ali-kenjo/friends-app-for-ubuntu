@@ -11,6 +11,7 @@ const connectors = require("./connectors");
 const whiteboardTools = require("./whiteboard-tools");
 const rooms = require("./rooms");
 const roomAI = require("../src/js/room/ai.mjs");
+const roomTools = require("./room-tools");
 
 const str = (description) => ({ type: "STRING", description });
 const num = (description) => ({ type: "NUMBER", description });
@@ -300,33 +301,6 @@ const ROBOT_TOOLS = {
 // The 1.0 tools, still accepted for one release (src/js/room/ai.mjs maps them to the ones above)
 const ALIAS_TOOLS = new Set(Object.keys(roomAI.ALIASES));
 
-// Rearranging the room: a normal tool (it changes your room), gated by Settings → Robot → "AI may rearrange"
-const ROOM_EDIT_TOOL = fn(
-  "room_edit",
-  "Rearrange your room: move, add, remove or recolor things. With 'Ask first' the user sees the changes and approves them.",
-  {
-    changes: {
-      type: "ARRAY",
-      description: "The changes, in order",
-      items: {
-        type: "OBJECT",
-        properties: {
-          op: { type: "STRING", enum: ["move", "add", "remove", "recolor"] },
-          asset: str("The thing (name or id) to move, remove or recolor"),
-          type: str("For add: a catalog id or name, e.g. 'pouf', 'lamp_floor'"),
-          to: str("For move: a thing's name, a spot, or 'left', 'right', 'front', 'back', 'center'"),
-          near: str("For add: next to which thing or spot"),
-          c1: str("For recolor: the first color as #rrggbb"),
-          c2: str("For recolor: the second color"),
-          c3: str("For recolor: the third color"),
-        },
-        required: ["op"],
-      },
-    },
-  },
-  ["changes"]
-);
-
 const LIFE_NAMES = new Set(Object.keys(LIFE_TOOLS));
 
 const isRobotTool = (name) => Object.hasOwn(ROBOT_TOOLS, name) || ALIAS_TOOLS.has(name);
@@ -432,8 +406,10 @@ function declarations(settings, { voice = false, robot: onScreen = false, nonBlo
   if (!hidden) list.push(...whiteboardTools.declarations(settings, { source: voice ? "voice" : source, withhold }));
   if (robotToolsOn(settings, { voice, robot: onScreen })) {
     for (const tool of Object.values(ROBOT_TOOLS)) if (robotAllowed(settings, tool.name)) list.push(nonBlocking ? { ...tool, behavior: "NON_BLOCKING" } : tool);
-    if ((settings.robot?.ai?.rearrange || "ask") !== "off" && !hidden) list.push(ROOM_EDIT_TOOL);
   }
+  // Changing the room is not a body tool (1.3, A.3): offered in every mode, robot on screen or not, on every Live
+  // model (as a normal tool between sentences), gated by its own permissions (server/room-tools.js)
+  list.push(...roomTools.declarations(settings));
   const seen = new Set();
   return list.filter((d) => d && !seen.has(d.name) && (seen.add(d.name), true));
 }
@@ -560,35 +536,9 @@ async function runLife(name, args, ctx) {
   throw new Error(`Unknown tool ${name}.`);
 }
 
-// room_edit: "AI may rearrange" off → refused; "ask" → the user sees the changes and approves them; "allowed" →
-// applied. The page is told the room changed (and can undo it).
-async function roomEdit(args, ctx) {
-  const mode = ctx.settings.robot?.ai?.rearrange || "ask";
-  if (mode === "off") return { error: "The user doesn't let you rearrange the room." };
-  const room = liveRoom(ctx.settings);
-  if (!room) return { error: "Your room isn't loaded yet." };
-  const changes = (Array.isArray(args?.changes) ? args.changes : []).map((c) => ({ ...c, colors: c?.colors || (c?.c1 || c?.c2 || c?.c3 ? { c1: c.c1, c2: c.c2, c3: c.c3 } : undefined) }));
-  const result = roomAI.applyEdit(room, changes, { strict: true });
-  if (result.errors.length) return { error: result.errors.join(" ") };
-  if (mode === "ask") {
-    // The proposed room is shown on screen while the user decides (nothing is saved until they apply it)
-    ctx.onRobot?.({ roomPreview: { room: result.room } });
-    let ok = false;
-    try {
-      ok = await ctx.confirm?.(`Rearrange the room: ${result.done.join(", ")}?`, result.done.join("\n"));
-    } finally {
-      ctx.onRobot?.({ roomPreview: { end: true } });
-    }
-    if (!ok) return { error: "The user said no to these changes." };
-  }
-  const saved = rooms.save(room.id, result.room);
-  ctx.onRobot?.({ roomChanged: { id: saved.id, done: result.words } });
-  ctx.onActivity?.(`Room: ${result.done.join(", ")}`);
-  return { ok: true, done: result.done };
-}
-
 // Runs one tool call. ctx: { settings, googleAccessToken, confirm(summary, details) → Promise<boolean>,
-// onActivity(text), onDraft(draft), onRobot({ mood } | { gesture }) }.
+// onActivity(text), onDraft(draft), onRobot({ mood } | { gesture }), userText (what the user last said or typed),
+// declined (a Set per conversation: room changes the user said no to) }.
 // Always returns an object for the model; errors are reported, not thrown.
 async function run(name, args, ctx) {
   // The robot moves at once and quietly: no confirmation, no activity line
@@ -601,7 +551,7 @@ async function run(name, args, ctx) {
       return { error: err.message };
     }
   }
-  if (name === "room_edit") return roomEdit(args, ctx);
+  if (roomTools.isRoomTool(name)) return roomTools.run(name, args, ctx);
   // Gmail and Calendar changes follow "Confirm workspace actions"
   const confirmWorkspace = ctx.settings.aiControl?.confirmTools !== false;
   const hiddenOnAir = ctx.onAir === true && ctx.settings.onAir?.hidePrivate !== false;
@@ -816,4 +766,4 @@ async function run(name, args, ctx) {
   }
 }
 
-module.exports = { declarations, run, isRobotTool, isChoreographyTool, robotEvent, robotAllowed, briefing, liveRoom, ROBOT_TOOLS };
+module.exports = { declarations, run, isRobotTool, isRoomTool: roomTools.isRoomTool, isChoreographyTool, robotEvent, robotAllowed, briefing, liveRoom, ROBOT_TOOLS };

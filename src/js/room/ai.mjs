@@ -13,6 +13,7 @@ import { canDo, explain, DEFAULT_AI, personalOn } from "./rules.mjs";
 import { effectiveRoom } from "./schedule.mjs";
 import { isThirsty } from "./care.mjs";
 import * as ops from "./editor/ops.mjs";
+import { sanitizePermissions, PERMISSION_CATEGORIES } from "./permissions.mjs";
 
 export const DIRECTIONS = ["left", "right", "front", "back", "center", "centre"];
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -213,7 +214,12 @@ export function roomBlock(room, opts = {}) {
   if (now.length) lines.push(`Right now ${now.join("; ")}.`);
   const off = Object.entries(ai).filter(([k, v]) => v === false && ["mood", "gestures", "move", "look", "use"].includes(k)).map(([k]) => k);
   if (off.length) lines.push(`The user has switched off: ${off.join(", ")}. Don't use those.`);
-  lines.push(ai.rearrange === "off" ? "You may not rearrange the room." : ai.rearrange === "ask" ? "You may suggest rearranging the room with room_edit; the user approves it first." : "You may rearrange the room with room_edit.");
+  // Changing the room (the room_* tools, 1.3): what the user asks for is done; the robot's own ideas follow
+  // Settings → Robot → "What the robot may change"
+  const perms = sanitizePermissions(opts.permissions, ai);
+  const by = (level) => PERMISSION_CATEGORIES.filter((c) => perms[c.id] === level).map((c) => c.label.toLowerCase());
+  const parts = [by("allowed").length && `you may change ${by("allowed").join(", ")}`, by("ask").length && `you may suggest changes to ${by("ask").join(", ")} (the user approves them first)`, by("off").length && `leave ${by("off").join(", ")} alone unless the user asks`].filter(Boolean);
+  lines.push(`Changing the room (room_* tools): when the user asks for a change, make it (by_user true). On your own ${parts.join("; ")}.`);
   let text = lines.join("\n");
   if (text.length > maxChars) {
     // Too long: the things trimmed from the end, said so

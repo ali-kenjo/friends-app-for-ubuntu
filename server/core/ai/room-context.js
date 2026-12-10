@@ -61,13 +61,14 @@ class RoomContextRegistry extends EventEmitter {
     const block = roomAI.roomBlock(room, {
       state: ctx?.state || {},
       ai: settings.robot?.ai,
+      permissions: settings.robot?.permissions,
       privateMode: false,
       filming: ctx?.filming === true,
       personalInFilming: settings.robot?.privacy?.personalInFilming === true,
       maxChars,
     });
     // "Names only": the things and where they are, without the rules and the robot's state
-    if (mode === "names") return block.split("\n").filter((l) => !/^(Right now|The user has switched off|You may)/.test(l)).map((l) => l.replace(/: (you may|never|look only)[^.]*\.$/, ".")).join("\n");
+    if (mode === "names") return block.split("\n").filter((l) => !/^(Right now|The user has switched off|You may|Changing the room)/.test(l)).map((l) => l.replace(/: (you may|never|look only)[^.]*\.$/, ".")).join("\n");
     return block;
   }
 }

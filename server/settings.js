@@ -7,6 +7,7 @@ const look = require("./robot-look");
 const roleData = require("../src/js/robot/roles.mjs");
 const graphics = require("../src/js/robot/graphics.mjs");
 const editorPrefs = require("../src/js/room/editor/prefs.mjs");
+const roomPermissions = require("../src/js/room/permissions.mjs");
 const dockModel = require("../src/js/voice/dock-model.mjs");
 const geometry = require("../src/js/whiteboard/geometry.mjs");
 const keys = require("./keys");
@@ -158,6 +159,10 @@ const DEFAULTS = {
     aiAllowed: { mood: true, gesture: true, prop: true, move: true, look: true }, // which of its body's moves the AI may use
     // 1.1: one permission model (src/js/room/rules.mjs); aiAllowed above is read for one more release
     ai: { mood: true, gestures: true, move: true, look: true, use: true, rearrange: "ask", describe: true, context: "all" },
+    // 1.3: what the robot may change on its own, one row per kind (src/js/room/permissions.mjs); a 1.2 file's
+    // ai.rearrange becomes the row for things. confirmOwn: "Ask first" holds for your own requests too
+    permissions: { ...roomPermissions.DEFAULT_PERMISSIONS },
+    confirmOwn: false,
     interactive: true, // tap, hold and drag the robot, and tap things in its room
     nameTag: false, // the character's name under the robot
     smartMoods: false, // one small extra Gemini request per turn to read the mood
@@ -551,6 +556,8 @@ function sanitize(input) {
     rearrange: oneOf(ai.rearrange, ["off", "ask", "allowed"], "ask"),
     context: oneOf(ai.context, ["all", "names", "none"], "all"),
   };
+  r.permissions = roomPermissions.sanitizePermissions(raw.permissions, raw.ai);
+  r.confirmOwn = raw.confirmOwn === true;
   r.interactive = r.interactive !== false;
   r.nameTag = Boolean(r.nameTag);
   r.quality = oneOf(r.quality, ROBOT.qualities, DEFAULTS.robot.quality);

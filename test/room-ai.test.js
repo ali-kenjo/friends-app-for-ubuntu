@@ -84,7 +84,9 @@ describe("The AI in the room", () => {
     assert.match(text, /"Flower vase".*look only/);
     assert.match(text, /"Monstera".*never touch/);
     assert.match(text, /switched off: look/);
-    assert.match(text, /may not rearrange/);
+    // (1.3: "AI may rearrange: off" is now the row for things; the rest stay "ask first")
+    assert.match(text, /leave things in the room alone unless the user asks/);
+    assert.match(text, /you may suggest changes to walls, floor and ceiling/);
     assert.match(text, /Spots you can go to: "By the window"/);
     // A personal-data thing that is off says nothing of the user's things
     let p = ops.addAsset(r, "photo_frame", { pos: [0, 1.4, -2.5], slot: "wall" });

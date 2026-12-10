@@ -306,6 +306,7 @@ export class LiveVoice {
             room: event.room,
             roomChanged: event.roomChanged,
             roomPreview: event.roomPreview,
+            roomAction: event.roomAction,
             choreography: event.choreography,
           })
         );
@@ -318,7 +319,8 @@ export class LiveVoice {
         this.later("whiteboard", () => this.on.onWhiteboard?.(event));
         break;
       case "confirm":
-        Promise.resolve(this.on.onConfirm?.(event)).then((allow) => this.send({ type: "confirm", id: event.id, allow: allow === true }));
+        // (allow: true, false, or { approved: [indices] } for some of a list of room changes)
+        Promise.resolve(this.on.onConfirm?.(event)).then((allow) => this.send({ type: "confirm", id: event.id, allow: allow === true || Array.isArray(allow?.approved), approved: Array.isArray(allow?.approved) ? allow.approved : undefined }));
         break;
       case "reconnecting":
         this.endTurn(); // the answer in progress won't be finished on the new connection

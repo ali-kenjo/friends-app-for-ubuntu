@@ -1540,6 +1540,18 @@ export class RobotEngine {
   }
 
   // Captures a PNG data URL (optionally with transparent background)
+  // The view the camera has now, as a room shot: where it is, what it looks at (as far ahead as the robot), its lens
+  currentView() {
+    const cam = this.camera;
+    if (!cam) return null;
+    const dir = new THREE.Vector3();
+    cam.getWorldDirection(dir);
+    const robotAt = this.robot?.root ? this.robot.root.getWorldPosition(new THREE.Vector3()) : null;
+    const dist = robotAt ? Math.max(1, Math.min(8, cam.position.distanceTo(robotAt))) : 3;
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    return { pos: cam.position.toArray().map(r3), target: cam.position.clone().addScaledVector(dir, dist).toArray().map(r3), fov: Math.round(cam.fov * 2) / 2 };
+  }
+
   capturePhoto({ transparent = false } = {}) {
     if (!this.active || this.lost) return "";
     if (this.designDirty) this.syncDesign();

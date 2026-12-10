@@ -12,6 +12,7 @@ const settings = require("./settings");
 const notes = require("./notes");
 const attachments = require("./attachments");
 const tools = require("./tools");
+const roomTools = require("./room-tools");
 const prompt = require("./prompt");
 const summary = require("./summary");
 const live = require("./live");
@@ -274,6 +275,16 @@ function toContents(messages, start = 0, others = {}) {
 // With from: <message id>, that message and everything after it are removed
 // first (editing your message, or asking for another answer).
 // robot: true says the robot body is on screen (it may then be offered its tools).
+// Room changes the user said no to, per chat (in memory: a new start may suggest them again)
+const declinedByChat = new Map();
+function declinedIn(chatId) {
+  if (!declinedByChat.has(chatId)) {
+    if (declinedByChat.size > 200) declinedByChat.delete(declinedByChat.keys().next().value);
+    declinedByChat.set(chatId, new Set());
+  }
+  return declinedByChat.get(chatId);
+}
+
 async function chat(req, res) {
   const authHeader = req.headers.authorization || "";
   const rawHeaderToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
@@ -401,6 +412,11 @@ async function chat(req, res) {
         if (!started()) throw lost();
         return tools.run(name, args, {
           settings: current,
+          // What the user last wrote (room changes check that they asked for them), and the room changes they
+          // turned down in this chat (not suggested again)
+          userText: [...conversation.messages].reverse().find((m) => m.role === "user")?.text || "",
+          declined: declinedIn(conversation.id),
+          onScreen: robotOnScreen === true,
           source,
           batch: replyId,
           withhold,
@@ -897,10 +913,11 @@ const routes = [
   ["POST", /^\/api\/whiteboards\/([\w-]+)\/export$/, async (req, id) => whiteboard.exportData(id, await readJson(req))],
 
   ["POST", /^\/api\/confirm\/([\w-]+)$/, async (req, id) => {
-    const { allow } = await readJson(req);
+    const { allow, approved } = await readJson(req);
     const answer = pendingConfirmations.get(id);
     if (!answer) throw new Error("This confirmation request has already expired or ended.");
-    answer(allow === true);
+    // (room changes can be approved one by one: approved lists the ones ticked)
+    answer(roomTools.confirmAnswer(allow, approved));
     return { ok: true };
   }],
 

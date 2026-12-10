@@ -53,6 +53,9 @@ describe("Robot settings are kept, checked and repaired", () => {
         graphics: { ...require("../src/js/robot/graphics.mjs").GRAPHICS_DEFAULTS, renderScale: 75, fps: "60", lights: "2", shadows: "very_soft", overlay: true, batterySaver: false },
         editor: { ...require("../src/js/room/editor/prefs.mjs").DEFAULT_PREFS, units: "in", grid: 0.25, angle: 45, showNav: true, autosave: false },
         privacy: { personalInFilming: true },
+        // 1.3: Settings → Robot → What the robot may change
+        permissions: { things: "allowed", architecture: "off", atmosphere: "ask", lights: "allowed", cameras: "off", whiteboard: "ask", rooms: "off", robot: "allowed" },
+        confirmOwn: true,
       },
     };
     const saved = settings.set(input).robot;
@@ -160,9 +163,11 @@ describe("Robot settings are kept, checked and repaired", () => {
     // The 1.0 names still run, under the switch their new tool needs
     assert.strictEqual(tools.robotAllowed(some, "robot_use_prop"), false);
     assert.strictEqual(tools.robotAllowed(some, "return_home"), true);
-    // room_edit is offered unless rearranging is off
-    const all = (s) => tools.declarations(s, { voice: true, robot: true }).map((t) => t.name);
-    assert.ok(all(on).includes("room_edit"));
-    assert.ok(!all({ ...on, robot: { ...on.robot, ai: { ...on.robot.ai, rearrange: "off" } } }).includes("room_edit"));
+    // 1.3: changing the room isn't a body tool: its tools are offered whatever the body switches say, robot on
+    // screen or not; room_edit (1.1) is only accepted, not offered (test/room-tools-offered.test.js has the whole matrix)
+    const all = (s, robot = true) => tools.declarations(s, { voice: true, robot }).map((t) => t.name);
+    const off = { ...base, robot: { ...base.robot, aiGestures: { voice: false, chat: false }, ai: { ...base.robot.ai, rearrange: "off" } } };
+    for (const s of [on, off]) for (const robot of [true, false]) assert.ok(["room_things", "room_architecture", "room_atmosphere", "room_lights", "room_camera", "room_robot", "room_switch", "room_describe", "catalog_search"].every((n) => all(s, robot).includes(n)));
+    assert.ok(!all(on).includes("room_edit"));
   });
 });

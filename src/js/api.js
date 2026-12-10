@@ -28,8 +28,8 @@ async function call(method, url, body) {
 
 // What the AI did with its robot body: a mood, a gesture, or a move/look/prop (they all reach the robot)
 export function robotEvent(event) {
-  const { mood, gesture, useProp, goTo, lookAt, room, roomChanged, roomPreview } = event;
-  return { mood, gesture, useProp, goTo, lookAt, room, roomChanged, roomPreview };
+  const { mood, gesture, useProp, goTo, lookAt, room, roomChanged, roomPreview, roomAction } = event;
+  return { mood, gesture, useProp, goTo, lookAt, room, roomChanged, roomPreview, roomAction };
 }
 
 // Read the helper's newline-separated JSON events as they arrive
@@ -217,7 +217,8 @@ export const api = {
       return data;
     },
   },
-  confirm: (id, allow) => call("POST", `/api/confirm/${id}`, { allow }),
+  // allow: true, false, or { approved: [indices] } (some of a list of room changes)
+  confirm: (id, allow) => call("POST", `/api/confirm/${id}`, allow && typeof allow === "object" ? { allow: true, approved: allow.approved } : { allow: allow === true }),
   news: (q) => call("GET", `/api/news?q=${encodeURIComponent(q || "")}`),
   attachments: {
     async upload(file) {

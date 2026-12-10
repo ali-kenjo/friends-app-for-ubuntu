@@ -230,7 +230,8 @@ document.addEventListener("friends:robot-room-edited", (e) => {
     editNotice?.remove();
     editNotice = null;
   };
-  const what = done.map((d) => (typeof d === "string" ? d : t(d.key, { name: t(d.vars?.name || "") }))).join(", ");
+  // (every part of a change is translated: the names of things, materials, moods, "left"…)
+  const what = done.map((d) => (typeof d === "string" ? d : t(d.key, Object.fromEntries(Object.entries(d.vars || {}).map(([k, v]) => [k, typeof v === "string" ? t(v) : v]))))).join(", ");
   const kids = [h("span", { text: t("The room changed: {what}", { what }) })];
   if (undo) {
     const back = h("button", { type: "button", class: "btn small", text: t("Undo") });

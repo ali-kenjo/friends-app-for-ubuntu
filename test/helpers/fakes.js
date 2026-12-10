@@ -1,12 +1,14 @@
 // A fake Ollama (local AI) and a fake Gemini (cloud AI) for tests that need both.
 // behave.local / behave.cloud: { status, delay, text }
+// behave.cloud.parts(body, round) → the parts of one streamed answer (e.g. a functionCall), round counting the
+// function responses already in the conversation; hits.bodies keeps what the cloud AI was sent
 const http = require("node:http");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function create() {
   const behave = { local: {}, cloud: {} };
-  const hits = { local: 0, cloud: 0 };
+  const hits = { local: 0, cloud: 0, bodies: [] };
 
   const local = http.createServer(async (req, res) => {
     const chunks = [];
@@ -35,7 +37,11 @@ function create() {
       if (behave.cloud.status) return res.writeHead(behave.cloud.status).end(JSON.stringify({ error: { message: "broken" } }));
       await sleep(behave.cloud.delay || 0);
       res.writeHead(200, { "Content-Type": "text/event-stream" });
-      return res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: behave.cloud.text ?? "answer from the cloud AI" }] } }] })}\n\n`);
+      const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : {};
+      hits.bodies.push(body);
+      const round = (body.contents || []).filter((c) => c.parts?.some((p) => p.functionResponse)).length;
+      const parts = behave.cloud.parts?.(body, round) || [{ text: behave.cloud.text ?? "answer from the cloud AI" }];
+      return res.end(`data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts } }] })}\n\n`);
     }
     res.writeHead(404).end("{}");
   });

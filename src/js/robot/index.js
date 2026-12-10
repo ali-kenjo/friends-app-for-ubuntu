@@ -14,6 +14,7 @@ import { personalTexture } from "../room/personal.js";
 import { water as waterPlant } from "../room/care.mjs";
 import { loadCustomModels } from "../room/custom.js";
 import { canDo } from "../room/rules.mjs";
+import { run as runCommand } from "../room/commands.mjs";
 import { standPoint } from "../room/nav.mjs";
 
 export const animator = new Animator();
@@ -46,6 +47,7 @@ export const director = new Director(animator, {
     if (ev.emotion || ev.mood) tintFor(ev.emotion || ev.mood);
     if (ev.room) roomCommand(ev.room);
     if (ev.roomChanged) roomChangedByAI(ev.roomChanged);
+    if (ev.roomAction) roomActionByAI(ev.roomAction);
     // A rearrangement waiting for your yes: shown (not saved) until you decide
     if (ev.roomPreview?.room) engine?.setLook({ roomDoc: ev.roomPreview.room });
     else if (ev.roomPreview?.end && roomDoc) engine?.setLook({ roomDoc });
@@ -87,11 +89,31 @@ function goToBoard() {
   b.command({ kind: "asset", id: board.id, action: "look", actor: "ai" });
 }
 
-// The AI rearranged the room (room_edit): it's loaded again, and you can take it back
-async function roomChangedByAI({ id, done = [] } = {}) {
+// The AI changed the room (the room_* tools, server/room-tools.js): it's loaded again, and you can take it back
+async function roomChangedByAI({ id, done = [], category = "", byUser = false } = {}) {
   const before = roomDoc && roomDoc.id === id ? JSON.parse(JSON.stringify(roomDoc)) : null;
   await loadRoom(id);
-  document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id, done, undo: before ? () => setRoom(before) : null } }));
+  document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id, done, category, byUser, undo: before ? () => setRoom(before) : null } }));
+}
+
+// What only the page can do for the AI's room tools: go to another room, save the camera's view as a shot
+function roomActionByAI(action = {}) {
+  const done = Array.isArray(action.words) ? action.words : [];
+  if (action.kind === "room" && action.op === "switch" && typeof action.id === "string") {
+    const from = getSettings()?.robot?.room?.layoutId || "";
+    if (from === action.id) return;
+    const go = (id) => updateSettings((s) => void (s.robot.room = { layoutId: id }));
+    go(action.id);
+    document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id: action.id, done, category: "rooms", undo: from ? () => go(from) : null } }));
+  } else if (action.kind === "camera" && action.op === "save" && roomDoc) {
+    const view = engine?.currentView();
+    if (!view) return;
+    const res = runCommand(roomDoc, { category: "cameras", op: "save", name: action.name, slot: action.slot }, { view });
+    if (!res.ok) return;
+    const before = JSON.parse(JSON.stringify(roomDoc));
+    setRoom(res.room);
+    document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id: roomDoc.id, done: res.words, category: "cameras", undo: () => setRoom(before) } }));
+  }
 }
 
 let engine = null;

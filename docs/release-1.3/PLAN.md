@@ -25,8 +25,8 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 2. A.1–A.3 Command layer, AI tools, gating (foundation)
 
-- [~] 2.1 `src/js/room/commands.mjs`: one pure command layer. Built and unit-tested (D3–D8); left: seeing it
-      work on screen through the AI tools (2.5), incl. a wall's own finish (`wallLooks`, drawn by architecture.js). `run(room, cmd, ctx)` → `{ ok, room | action,
+- [x] 2.1 `src/js/room/commands.mjs`: one pure command layer (D3–D8). Seen on screen: AI recolor/undo, tick list,
+      camera save, room switch (test/e2e/hands-on.test.js screenshots) and a wall's own finish in voice mode. `run(room, cmd, ctx)` → `{ ok, room | action,
       words: [{ key, vars }], text, error, reason, category }`; `labels()` for i18n. Extends `editor/ops.mjs`
       (no duplicates). Categories and ops:
       - things: add (catalog id/name, custom model), remove, duplicate, move (exact `[x,y,z]`, relative
@@ -41,27 +41,30 @@ worktree snapshot (see Gotchas) so editing can go on.
       - robot: home, gaze default, routes (wrap `editor/robot-ops.mjs`).
       - rooms: switch, new from template/empty, duplicate, rename (never delete by AI) → actions.
 - [x] 2.2 Unit tests for every op (`test/room-commands.test.js`, 23 tests), incl. undo through `editor/history.mjs`.
-- [ ] 2.3 AI tools in `server/room-tools.js`: `room_things`, `room_architecture`, `room_atmosphere`,
+- [x] 2.3 AI tools in `server/room-tools.js`: `room_things`, `room_architecture`, `room_atmosphere`,
       `room_lights`, `room_camera`, `room_robot`, `room_switch`, `room_describe`, `catalog_search`;
-      `room_edit` kept as an alias (accepted, not offered) for one release. Token cost measured (D-entry).
-- [ ] 2.4 Gating fixed (A.3): room tools offered in chat and voice, any Live model, robot on screen or not,
+      `room_edit` kept as an alias (accepted, not offered) for one release. Token cost measured (D11).
+- [x] 2.4 Gating fixed (A.3, D10, D12): room tools offered in chat and voice, any Live model, robot on screen or not,
       independent of `aiGestures`/`liveAsyncTools`; blocking normal tools. Tool-offering matrix tests
-      (chat/voice × Live model kinds × robot shown/hidden × each permission).
-- [ ] 2.5 Page: AI room changes arrive through the command layer's result (`roomChanged`), undo toast lists
-      the changes; actions (switch room, camera) carried out. Verified on screen with the fake Gemini.
+      (chat/voice × Live model kinds × robot shown/hidden × each permission) in `test/room-tools.test.js`.
+- [x] 2.5 Page: AI room changes arrive through the command layer's result (`roomChanged`), undo toast lists
+      the changes (every part translated); actions (switch room, save the view) carried out by the page (D14).
+      Verified with the fake Gemini in `test/e2e/hands-on.test.js` (screenshots in docs/design/screenshots/1.3/e2e/).
 
 ## 3. A.4 Permissions
 
-- [ ] 3.1 Settings `robot.permissions` = { things, architecture, atmosphere, lights, cameras, whiteboard,
-      rooms, robot: off|ask|allowed }, `robot.changeStyle` show|instant, `robot.confirmOwn` (default off);
-      validation, defaults, migration from `robot.ai.rearrange`; fixture `test/fixtures/settings-1.2.json`;
-      migration tests 0.6/0.7/0.8/1.0/1.2.
+- [~] 3.1 Settings `robot.permissions` = { things, architecture, atmosphere, lights, cameras, whiteboard,
+      rooms, robot: off|ask|allowed } and `robot.confirmOwn` (default off): defaults, validation and the migration
+      from `robot.ai.rearrange` are done (`src/js/room/permissions.mjs`, server/settings.js, tested). Left: fixture
+      `test/fixtures/settings-1.2.json` and migration tests from 0.6/0.7/0.8/1.0/1.2. (`robot.changeStyle`
+      show|instant comes with its feature in step 12, so no dead control ships.)
 - [ ] 3.2 Settings → Robot → "What the robot may change" UI (one row per category, Off/Ask first/Allowed,
       Show it doing it vs Instant, Confirm my own voice changes too), translated, a11y.
-- [ ] 3.3 "Ask first": preview + approve with a tickable list of changes; the robot is told what was
-      declined and doesn't retry (declined-memory per session).
-- [ ] 3.4 Toast after any AI change: what changed + Undo (extends `voice/robot-place.js`). User request vs
-      robot's own idea (D-entry) enforced server-side. Browser test.
+- [x] 3.3 "Ask first": preview + approve with a tickable list of changes; the robot is told what was
+      declined and doesn't retry (declined memory per chat/session, D13). Browser test + screenshot.
+- [x] 3.4 Toast after any AI change: what changed + Undo (extends `voice/robot-place.js`). User request vs
+      robot's own idea (D9) enforced server-side. Browser test. (Polish: on the chat page the toast sits over the
+      top of the chat; consider placing it above the composer there → 14.)
 
 ## 4. C.1 + C.3 Free camera
 
@@ -149,18 +152,25 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 1.4 baseline (browser suites and per-tier numbers running in a worktree snapshot)
-**Last good commit:** cb75873 (main; 738 unit tests, check, i18n 4822/4822, lint all green)
-**In progress:** 1.4 baseline. Next: 2.1 command layer (`src/js/room/commands.mjs`).
-**Next action:** write the e2e/a11y/per-tier results into DECISIONS B1/B2, then start 2.1.
-**Known red / blocked:** none so far.
+**Current step:** 3 A.4 permissions (3.1 fixture + migration tests, then 3.2 the settings UI)
+**Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
+**In progress:** nothing half-done in the tree.
+**Next action:** 3.1: add `test/fixtures/settings-1.2.json` (a 1.2.2 settings file with `robot.ai.rearrange: "allowed"`)
+and migration tests from every fixture (0.6, 0.7, 0.8, 1.0, 1.2) asserting `robot.permissions` / `confirmOwn`;
+then 3.2: Settings → Robot → "What the robot may change" (src/js/robot/settings-pane.js or room/settings-room.js).
+**Known red / blocked:** baseline e2e/a11y/per-tier run (worktree `<scratch>/wt-baseline`) still running at the time
+of this commit; results go into DECISIONS B1/B2.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
-  the owner wants **no** `Co-Authored-By` / "Generated with" lines in this repo's history (overrides the
-  tool's default attribution).
+  the owner wants **no** `Co-Authored-By` / "Generated with" lines in this repo's history (D1).
 - Long gates (e2e ~20 min, a11y ~15–20 min): run them in a worktree snapshot
   (`git worktree add <scratch>/wt HEAD`, symlink `node_modules`), never edit files a running suite serves.
 - Harness scripts: set the UI language through `/api/settings` (`ui.language`), open voice mode with
   `?voice=1`, and set `localStorage["friends.voiceTheme"]="robot"` to see the robot.
 - `server/config.js` reads `FRIENDS_DATA_DIR` when first required: set it before requiring any server module.
+- New translations: put `{ "English": { "de": …, "ar": … } }` in a JSON file and run
+  `node scripts/lib/add-translations.js <file>`; register new `labels()` modules in `scripts/lib/i18n-scan.js`.
+- The fake Gemini for browser tests (`test/helpers/fakes.js`) can call tools: `fakes.behave.cloud.parts = (body, round) => [...]`.
+- In browser tests pick chat messages with `.msg.model.msg-new` (the settings pane has a hidden sample `.msg.model`).
+- The robot next to the chat needs a wide window (≥ ~1500 px with the sidebar) to show.
 **Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873.

@@ -64,16 +64,16 @@ describe("The AI's robot tools on the helper", () => {
     assert.equal(r.events[0].mood, "happy");
   });
 
-  test("room_edit: never, ask first (no and yes), without asking", async () => {
-    const set = (rearrange) => {
+  test("room_edit (kept for one release): its row is now Things; off, ask first (no and yes), allowed", async () => {
+    const set = (things) => {
       const s = settings.get();
-      settings.set({ ...s, robot: { ...s.robot, ai: { ...s.robot.ai, rearrange } } });
+      settings.set({ ...s, robot: { ...s.robot, permissions: { ...s.robot.permissions, things } } });
     };
     const lamp = () => rooms.get(roomId).assets.find((a) => a.type === "lamp_floor");
     const before = lamp().pos;
     set("off");
     let r = await run("room_edit", { changes: [{ op: "move", asset: "floor lamp", to: "left" }] });
-    assert.match(r.result.error, /doesn't let you rearrange/);
+    assert.match(r.result.error, /may not change things in the room/);
     set("ask");
     r = await run("room_edit", { changes: [{ op: "move", asset: "floor lamp", to: "left" }] }, { confirm: async () => false });
     assert.match(r.result.error, /said no/);
@@ -81,7 +81,7 @@ describe("The AI's robot tools on the helper", () => {
     let asked = "";
     r = await run("room_edit", { changes: [{ op: "move", asset: "floor lamp", to: "left" }] }, { confirm: async (summary) => ((asked = summary), true) });
     assert.match(asked, /moved the Floor lamp/);
-    assert.deepEqual(r.result.done, ["moved the Floor lamp"]);
+    assert.equal(r.result.done, "moved the Floor lamp");
     assert.ok(lamp().pos[0] < before[0]);
     // The proposed room was shown while it asked, then the preview ended, then the room changed
     assert.ok(r.events[0].roomPreview.room.assets.find((a) => a.type === "lamp_floor").pos[0] < before[0]);
@@ -89,9 +89,10 @@ describe("The AI's robot tools on the helper", () => {
     assert.deepEqual(r.events[2].roomChanged.done, [{ key: "moved the {name}", vars: { name: "Floor lamp" } }]);
     set("allowed");
     r = await run("room_edit", { changes: [{ op: "remove", asset: "spaceship" }] });
-    assert.match(r.result.error, /No "spaceship"/);
+    assert.match(r.result.error, /nothing called "spaceship"/);
     r = await run("room_edit", { changes: [{ op: "recolor", asset: "floor lamp", c1: "#112233" }] });
     assert.equal(r.result.ok, true);
+    assert.equal(lamp().colors.c1, "#112233");
   });
 
   test("Describe a room: the AI for small jobs is asked with catalog ids only; its layout comes back placed", async () => {

@@ -27,6 +27,7 @@ const brains = require("./brains");
 const chats = require("./chats");
 const settings = require("./settings");
 const tools = require("./tools");
+const roomTools = require("./room-tools");
 const prompt = require("./prompt");
 const redact = require("./redact");
 const gemini = require("./gemini");
@@ -156,7 +157,7 @@ class LiveSession {
     else if (msg.type === "room_context" && msg.context) this.updateRoomContext(msg.context);
     else if (msg.type === "mute") this.muted = msg.on === true;
     else if (msg.type === "style") this.setStyle(msg.style);
-    else if (msg.type === "confirm") this.confirmations.get(msg.id)?.(msg.allow === true);
+    else if (msg.type === "confirm") this.confirmations.get(msg.id)?.(roomTools.confirmAnswer(msg.allow, msg.approved));
     else if (msg.type === "robot") this.setRobot(msg.on === true);
     else if (msg.type === "on-air") this.setOnAir(msg.on === true);
     else if (msg.type === "role") this.sendRoleNote();
@@ -400,6 +401,9 @@ class LiveSession {
     const isCloudAdapter = this.providerId && this.providerId !== "text-sandbox";
     const result = await tools.run(call.name, call.args || {}, {
       settings: this.settings || settings.get(),
+      userText: this.userText(),
+      declined: (this.declined ||= new Set()),
+      onScreen: this.robot === true,
       source: "voice",
       onAir: this.onAir,
       withhold: this.withhold === true,
@@ -713,6 +717,7 @@ class LiveSession {
     this.turn = newTurn();
     // An echo of its own voice: neither that nor its answer to it is part of the conversation
     const user = turn.echo ? "" : turn.user.replace(/\s+/g, " ").trim();
+    if (user) this.lastUserText = user; // a tool call that comes after the turn still knows what you asked for
     const model = turn.echo ? "" : turn.model.replace(/\s+/g, " ").trim();
     if (!user && !model && !turn.activity.length && !turn.drafts.length) return;
 
@@ -799,9 +804,18 @@ class LiveSession {
     if (functionResponses.length) this.toGemini({ toolResponse: { functionResponses } });
   }
 
+  // What you said last (this turn's words, or the turn before when it has ended): room changes check that
+  // you asked for them yourself (server/room-tools.js)
+  userText() {
+    return (this.turn.echo ? "" : this.turn.user.trim()) || this.lastUserText || "";
+  }
+
   toolContext() {
     return {
       settings: this.settings || settings.get(),
+      userText: this.userText(),
+      declined: (this.declined ||= new Set()),
+      onScreen: this.robot === true,
       source: "voice",
       batch: `live-${this.turns}`,
       withhold: this.withhold === true,
@@ -984,4 +998,4 @@ function handleUpgrade(req, socket, head) {
   wss.handleUpgrade(req, socket, head, (client) => new LiveSession(client));
 }
 
-module.exports = { handleUpgrade, liveError };
+module.exports = { handleUpgrade, liveError, LiveSession };
