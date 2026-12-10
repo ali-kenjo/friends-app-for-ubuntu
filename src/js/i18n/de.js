@@ -4996,4 +4996,9 @@ export default {
   "What you can say": "Was du sagen kannst",
   "The robot may move the camera": "Der Roboter darf die Kamera bewegen",
   "To show you something it talks about. What you ask for is always done; never while filming": "Um dir etwas zu zeigen, worüber er spricht. Was du verlangst, wird immer gemacht; nie beim Filmen",
+  "Come here": "Komm her",
+  "Going there": "Geht dorthin",
+  "Show it": "Zeigen",
+  "Turn around": "Umdrehen",
+  "Walk here": "Hierhin gehen",
 };

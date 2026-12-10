@@ -106,7 +106,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 7. D.3 pointer parts + drive mode
 
-- [ ] 7.1 Click floor → walk there (target marker); right-click a thing → Go to / Look at / Use / Sit / Lean.
+- [x] 7.1 Click the floor → it walks there (a fading ring marks the spot; `engine.walkTo`, behaviour `point`); a click on
+      a thing that doesn't switch walks to it (a rug: to that spot); lamps still switch; while it talks a tap only cuts
+      it off. Right-click (no drag) → `voice/room-menu.js`: on a thing Go to / Look at / its own actions / Show it, on the
+      floor Walk here, on the robot Come here / Go home / Turn around; arrows, Enter, Escape (doesn't end voice mode).
+      Browser test + screenshot (room-menu.png).
 - [ ] 7.2 Drive mode (`G`): WASD drives the robot, third-person follow camera; Esc/G back.
 
 ## 8. A.5 Edit in place
@@ -164,7 +168,7 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 7 D.3 pointer parts + drive mode
+**Current step:** 7.2 drive mode
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
 **Next action:** 7.1: in voice mode, a click on the floor (not a thing, not the robot, free camera not dragging)

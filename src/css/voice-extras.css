@@ -625,3 +625,46 @@ body.voice-transparent-stage .voice-mode {
 .voice-quick-done[hidden] {
   display: none;
 }
+
+/* ---------- Right-click in the room (1.3): a small menu at the pointer ---------- */
+.room-menu {
+  position: fixed;
+  z-index: calc(var(--z-voice) + 2);
+  min-width: 12rem;
+  max-width: min(20rem, 92vw);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+}
+.room-menu-title {
+  padding: var(--space-1h) var(--space-2h);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-menu-item {
+  min-height: 44px;
+  padding: 0 var(--space-2h);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.room-menu-item:hover,
+.room-menu-item:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+.room-menu-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}

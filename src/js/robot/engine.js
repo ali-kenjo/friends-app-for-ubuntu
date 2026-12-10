@@ -1124,6 +1124,7 @@ export class RobotEngine {
   // In voice mode (a host with behave: true) the behaviour engine moves and turns it, and says how it stands
   // and looks; the Room Editor shows it at home as set; everywhere else it stands at home facing you.
   stepBehaviour(dt) {
+    this.fadeTarget(dt);
     const b = this.behaviour;
     const doc = this.look.roomDoc;
     const inRoom = doc && this.rooms.mode === "doc" && b.room;
@@ -1173,6 +1174,42 @@ export class RobotEngine {
 
   behaving() {
     return Boolean(this.look.roomDoc && this.rooms.mode === "doc" && this.behaviour.room && this.active?.options.behave === true);
+  }
+
+  // You sent it somewhere on the floor: it walks there, and a ring shows where (it fades)
+  walkTo(point) {
+    if (!point || !this.behaving()) return false;
+    const { w, d } = this.look.roomDoc.size;
+    if (Math.abs(point.x) > w / 2 || Math.abs(point.z) > d / 2) return false;
+    const res = this.behaviour.command({ kind: "point", pos: [point.x, point.z] });
+    if (!res.ok) return false;
+    this.showTarget(point.x, point.z);
+    this.emit("walk", { x: point.x, z: point.z });
+    return true;
+  }
+
+  showTarget(x, z) {
+    if (!this.targetMarker) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(this.look.accent || "#f5a524"), transparent: true, opacity: 0, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.renderOrder = 2;
+      ring.name = "walk-target";
+      this.targetMarker = ring;
+    }
+    const m = this.targetMarker;
+    if (!m.parent) this.stage.scene.add(m);
+    m.position.set(x, 0.012, z);
+    m.material.color.set(this.look.accent || "#f5a524");
+    m.material.opacity = 0.9;
+    m.userData.life = 2.4;
+  }
+
+  fadeTarget(dt) {
+    const m = this.targetMarker;
+    if (!m?.parent) return;
+    m.userData.life -= dt;
+    m.material.opacity = Math.max(0, Math.min(0.9, m.userData.life / 1.2));
+    if (m.userData.life <= 0) m.removeFromParent();
   }
 
   // The point of the floor under the pointer
@@ -1534,6 +1571,15 @@ export class RobotEngine {
   onPointerUp(e) {
     const p = this.pointer;
     const freeDragged = this.freeCam.up(e);
+    // A right-click (no drag) in the room: what's under it, for the page's menu (voice/room-menu.js)
+    if (e.pointerType === "mouse" && e.button === 2 && !freeDragged && this.behaving()) {
+      this.listening?.el.releasePointerCapture?.(e.pointerId);
+      const { hit } = this.trackPointer(e);
+      const thing = hit ? null : this.freeCam.assetUnder(e);
+      const floor = this.floorUnder(e);
+      this.emit("context", { x: e.clientX, y: e.clientY, robot: hit, asset: thing?.userData.assetId || null, floor: floor ? [floor.x, floor.z] : null });
+      return;
+    }
     if (!p.down) return;
     if (freeDragged) {
       p.down = false;
@@ -1557,9 +1603,17 @@ export class RobotEngine {
       this.hooks.onTouch?.(zone, { x: p.rel });
     } else if (!p.onRobot && p.moved < 10) {
       const propId = this.hitInteractiveProp();
-      if (propId) this.triggerProp(propId, "toggle");
+      const def = propId && this.rooms.mode === "doc" ? this.rooms.instances?.get(propId)?.def : null;
+      // (1.3) In its room: a thing that switches (a lamp) is switched; a rug is floor (it walks there); anything
+      // else, it walks to it
+      if (propId && def && this.behaving() && this.animator.state !== "speaking" && !(def.states && "on" in def.states)) {
+        if (def.overlap) this.walkTo(this.floorUnder(e));
+        else if (this.behaviour.command({ kind: "asset", id: propId, action: "go", actor: "user" }).ok) this.emit("walk", { asset: propId });
+      } else if (propId) this.triggerProp(propId, "toggle");
       else {
         this.drag.until = performance.now() + 1800;
+        // A tap on the floor sends it there (1.3, D.3); while it talks, a tap only cuts it off (as before)
+        if (this.animator.state !== "speaking" && this.behaving()) this.walkTo(this.floorUnder(e));
         document.dispatchEvent(new CustomEvent("friends:robot-stage-tap"));
       }
     } else if (!p.onRobot) {

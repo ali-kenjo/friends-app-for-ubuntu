@@ -231,6 +231,53 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.evaluate(() => document.getElementById("voice-type-input")?.blur());
   });
 
+  test("a click on the floor sends the robot there (with a ring), a right-click on a thing opens its menu", async () => {
+    await page.evaluate(() => window.friendsRobot.engine.freeCam.stop());
+    await page.evaluate(() => window.friendsRobot.engine.animator.setState("idle"));
+    // A free floor point, on screen
+    const at = await page.evaluate(async () => {
+      const e = window.friendsRobot.engine;
+      const { freeSpots } = await import("/js/room/commands.mjs");
+      const r = document.getElementById("voice-robot").getBoundingClientRect();
+      // A free spot that's on screen, away from the robot and the toolbar at the bottom
+      for (const spot of freeSpots(window.friendsRobot.room, 8)) {
+        if (Math.hypot(spot[0] - e.behaviour.pos[0], spot[1] - e.behaviour.pos[1]) < 0.8) continue;
+        const v = e.camera.position.clone().set(spot[0], 0, spot[1]).project(e.camera);
+        const x = r.left + ((v.x + 1) / 2) * r.width;
+        const y = r.top + ((1 - v.y) / 2) * r.height;
+        if (x > r.left + 60 && x < r.right - 60 && y > r.top + 80 && y < r.bottom - 160) return { x, y, spot };
+      }
+      return null;
+    });
+    assert.ok(at, "a free spot on screen");
+    await page.mouse.click(at.x, at.y);
+    await page.waitForFunction(() => window.friendsRobot.engine.targetMarker?.parent && window.friendsRobot.engine.behaviour.why === "command", { timeout: 10000 });
+    // A right-click on the fireplace: its menu at the pointer
+    const fire = await page.evaluate(() => {
+      const e = window.friendsRobot.engine;
+      const a = window.friendsRobot.room.assets.find((x) => x.id === "fireplace");
+      const v = e.camera.position.clone().set(a.pos[0], 0.6, a.pos[2]).project(e.camera);
+      const r = document.getElementById("voice-robot").getBoundingClientRect();
+      return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+    });
+    await page.mouse.click(fire.x, fire.y, { button: "right" });
+    await page.waitForSelector(".room-menu", { visible: true, timeout: 10000 });
+    const items = await page.$$eval(".room-menu [role=menuitem]", (els) => els.map((el) => el.textContent));
+    assert.ok(items.includes("Go to") && items.includes("Look at") && items.includes("Show it"), items.join(", "));
+    await page.screenshot({ path: path.join(SHOTS, "room-menu.png") });
+    // Escape closes the menu (not voice mode)
+    await page.keyboard.press("Escape");
+    assert.strictEqual(await page.$(".room-menu"), null);
+    assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false);
+    // (the robot may stand in front of it by now: the menu is opened for the fireplace the way the engine does)
+    await page.evaluate((p) => document.dispatchEvent(new CustomEvent("friends:robot-context", { detail: { x: p.x, y: p.y, asset: "fireplace" } })), fire);
+    await page.waitForSelector(".room-menu", { visible: true });
+    // Keyboard: the first item has the focus; Enter picks "Go to"
+    assert.strictEqual(await page.evaluate(() => document.activeElement?.textContent), "Go to");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.asset === "fireplace" || window.friendsRobot.engine.behaviour.why === "command", { timeout: 10000 });
+  });
+
   test("no errors on the page", () => {
     assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
   });

@@ -44,6 +44,7 @@ import { status } from "./status.js";
 import { voiceDock } from "./dock.js";
 import { initFreecam } from "./freecam.js";
 import { quickCommand } from "./quick.js";
+import "./room-menu.js";
 
 export { setVoiceTheme };
 

@@ -4996,4 +4996,9 @@ export default {
   "What you can say": "ما يمكنك قوله",
   "The robot may move the camera": "يمكن للروبوت تحريك الكاميرا",
   "To show you something it talks about. What you ask for is always done; never while filming": "ليريك شيئًا يتحدث عنه. ما تطلبه يُنفَّذ دائمًا؛ ولا يحدث أبدًا أثناء التصوير",
+  "Come here": "تعال هنا",
+  "Going there": "ذاهب إلى هناك",
+  "Show it": "اعرضه",
+  "Turn around": "استدر",
+  "Walk here": "امشِ إلى هنا",
 };

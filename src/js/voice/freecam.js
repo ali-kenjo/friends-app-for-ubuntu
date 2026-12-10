@@ -25,7 +25,7 @@ function ours(e) {
   if (voiceMode.hidden || !voiceMode.classList.contains("robot-style") || isFilming() || e.metaKey) return false;
   if (!fc()?.enabled()) return false;
   if (e.target.closest?.("input, textarea, select, [contenteditable]")) return false;
-  if (document.querySelector(".modal-backdrop:not([hidden]), .ws-modal-backdrop:not([hidden]), #voice-more-pop:not([hidden]), .voice-dock-menu:not([hidden])")) return false;
+  if (document.querySelector(".modal-backdrop:not([hidden]), .ws-modal-backdrop:not([hidden]), #voice-more-pop:not([hidden]), .voice-dock-menu:not([hidden]), .room-menu")) return false;
   const a = document.activeElement;
   return !a || a === document.body || a === voiceMode || a === stage || stage.contains(a);
 }
