@@ -1,0 +1,165 @@
+# Friends 1.3 "Hands On": plan and progress
+
+Source: `docs/release-1.3/PROMPT.md` (verbatim copy of the handoff prompt). Binding rules:
+`docs/release-0.7/RULES.md` ("0.7" paths there mean "1.3"). Decisions: `DECISIONS.md` (D1, D2…).
+Branch `release/1.3-hands-on` from `cb75873` (main after 1.2.2).
+
+Markers: `[ ]` not started, `[~]` started (what's left is written next to it), `[x]` built + tested +
+verified on screen. After **each** finished sub-item: tick it, update the Status block at the bottom, commit
+(code and this file in the same commit). Before anything big or risky: write it into Status → "In progress"
+and commit that first. Never push, tag, rebase or amend.
+
+Checks before a commit (RULES 9): `npm run check`, `npm test`, `npm run i18n`, `npm run lint`; e2e + a11y
+(`npm run test:e2e`, `npm run test:a11y`) where Chrome is available. They take long: run them in a git
+worktree snapshot (see Gotchas) so editing can go on.
+
+---
+
+## 1. Setup
+
+- [x] 1.1 Branch `release/1.3-hands-on` from `cb75873`.
+- [x] 1.2 Pointer files `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` in the repo root and in the parent folder (6 identical copies).
+- [x] 1.3 `docs/release-1.3/` with `PROMPT.md` (copy), `PLAN.md`, `DECISIONS.md`.
+- [~] 1.4 Baseline in DECISIONS.md (B1): `npm test` count, i18n, lint done; e2e and a11y results and draw
+      calls/triangles per tier (`scripts/room-shots.js --release 1.3 --no-shots`) still to be written in.
+
+## 2. A.1–A.3 Command layer, AI tools, gating (foundation)
+
+- [ ] 2.1 `src/js/room/commands.mjs`: one pure command layer. `run(room, cmd, ctx)` → `{ ok, room | action,
+      words: [{ key, vars }], text, error, reason, category }`; `labels()` for i18n. Extends `editor/ops.mjs`
+      (no duplicates). Categories and ops:
+      - things: add (catalog id/name, custom model), remove, duplicate, move (exact `[x,y,z]`, relative
+        "50 cm left", onto a surface, against a wall, next to/in front of/behind, to a spot, center/corner),
+        rotate (absolute, relative, "face <thing>"), scale, variant, recolor (each slot), rename, hide/show,
+        state (lamp on, door open, screen…), group/ungroup, lock/unlock. Collision + reachability via `nav.mjs`
+        (never block the robot's path or home).
+      - architecture: size, wall layout, cutaway, wall/floor/ceiling material + color, per-wall (accent) color.
+      - atmosphere: outside, mood, time mode/hour, season, air (+ amount), backdrop layer, brightness.
+      - lights: add a lamp, lamp on/off, color, intensity, auto at dusk; the room's light (brightness).
+      - cameras: save view as shot, rename, delete, set default shot.
+      - robot: home, gaze default, routes (wrap `editor/robot-ops.mjs`).
+      - rooms: switch, new from template/empty, duplicate, rename (never delete by AI) → actions.
+- [ ] 2.2 Unit tests for every op (`test/room-commands.test.js`), incl. undo through `editor/history.mjs`.
+- [ ] 2.3 AI tools in `server/room-tools.js`: `room_things`, `room_architecture`, `room_atmosphere`,
+      `room_lights`, `room_camera`, `room_robot`, `room_switch`, `room_describe`, `catalog_search`;
+      `room_edit` kept as an alias (accepted, not offered) for one release. Token cost measured (D-entry).
+- [ ] 2.4 Gating fixed (A.3): room tools offered in chat and voice, any Live model, robot on screen or not,
+      independent of `aiGestures`/`liveAsyncTools`; blocking normal tools. Tool-offering matrix tests
+      (chat/voice × Live model kinds × robot shown/hidden × each permission).
+- [ ] 2.5 Page: AI room changes arrive through the command layer's result (`roomChanged`), undo toast lists
+      the changes; actions (switch room, camera) carried out. Verified on screen with the fake Gemini.
+
+## 3. A.4 Permissions
+
+- [ ] 3.1 Settings `robot.permissions` = { things, architecture, atmosphere, lights, cameras, whiteboard,
+      rooms, robot: off|ask|allowed }, `robot.changeStyle` show|instant, `robot.confirmOwn` (default off);
+      validation, defaults, migration from `robot.ai.rearrange`; fixture `test/fixtures/settings-1.2.json`;
+      migration tests 0.6/0.7/0.8/1.0/1.2.
+- [ ] 3.2 Settings → Robot → "What the robot may change" UI (one row per category, Off/Ask first/Allowed,
+      Show it doing it vs Instant, Confirm my own voice changes too), translated, a11y.
+- [ ] 3.3 "Ask first": preview + approve with a tickable list of changes; the robot is told what was
+      declined and doesn't retry (declined-memory per session).
+- [ ] 3.4 Toast after any AI change: what changed + Undo (extends `voice/robot-place.js`). User request vs
+      robot's own idea (D-entry) enforced server-side. Browser test.
+
+## 4. C.1 + C.3 Free camera
+
+- [ ] 4.1 Key handler audit (all `keydown` listeners) → conflict list in DECISIONS.
+- [ ] 4.2 Pure camera controller `src/js/room/freecam.mjs` (orbit/pan/dolly/fly math, damping, bounds:
+      floor, walls, open-air radius; near/far; no per-frame allocations) + unit tests.
+- [ ] 4.3 Live/voice view wiring: mouse, keys (WASD/QE/Shift/Alt/arrows/F/B/R/Home/1–9/Ctrl+1–9/C/V),
+      touch; manual overrides auto/follow, "Back to auto" chip; remembered per room; reduced motion; first-time
+      hint; `?` sheet entries; low tier/no-WebGL → shot buttons.
+- [ ] 4.4 Settings → Robot → Camera (free camera on/off, sensitivity, fly speed, invert Y, invert zoom,
+      the robot may move the camera, follow during writing) + validation + tests.
+
+## 5. D.1 Eye contact
+
+- [ ] 5.1 Setting "Where it looks": At you (default) / Follow my face / Natural; validation + migration.
+- [ ] 5.2 Gaze at the active camera position (saccades, glances away, idle looks around; head limits then
+      body turn; speech gestures kept). Pure gaze planner in `.mjs` + tests. Face follow mapped to camera.
+
+## 6. C.4 + C.2 + D.2 + D.3 voice parts
+
+- [ ] 6.1 `src/js/voice/intents.mjs`: local intent matcher en/de/ar (fillers, robot name, please,
+      mis-transcriptions), confidence; many unit tests per language.
+- [ ] 6.2 Wire to Live input transcription and the classic engine; quiet note to the model (46ad701 mechanism);
+      settings "Quick voice commands" + translated help list.
+- [ ] 6.3 Camera commands (C.2), gaze commands (D.2 "look at me" with eye-level framing), robot commands
+      (come here, go to, sit, charger, turn around, stop). Gaze AI fallback tested against the repeat scenario.
+
+## 7. D.3 pointer parts + drive mode
+
+- [ ] 7.1 Click floor → walk there (target marker); right-click a thing → Go to / Look at / Use / Sit / Lean.
+- [ ] 7.2 Drive mode (`G`): WASD drives the robot, third-person follow camera; Esc/G back.
+
+## 8. A.5 Edit in place
+
+- [ ] 8.1 Toggle button + `E`; select by click, gizmo (reuse `editor/viewport.js` pieces), Delete, Ctrl+D,
+      Ctrl+Z / Ctrl+Shift+Z sharing history with the Room Editor.
+- [ ] 8.2 Floating inspector (colors, state, name), "Add thing" catalog popover, context menu.
+- [ ] 8.3 Keyboard path (Tab through things, arrows move, Shift+arrows rotate), announcements; drag the
+      robot → it walks there, "Set as home".
+
+## 9. B.1–B.2 Board in the room
+
+- [ ] 9.1 Voice mode never shows the floating board (`float.js`) or its toggle; other pages unchanged.
+- [ ] 9.2 Room document: asset id → board id mapping (schema bump + `room/migrate.mjs`), "This is my
+      whiteboard" in the asset's settings, mirroring on by default in voice mode, privacy face.
+- [ ] 9.3 Auto-add a board when whiteboard tools are used and the room has none (Whiteboard permission;
+      ask once per room, remembered).
+
+## 10. B.4 Board focus
+
+- [ ] 10.1 Click the board / `B` / "show me the board": camera flies to a frontal close-up; Esc/back returns.
+- [ ] 10.2 Drawing on the 3D surface (raycast → UV → board coords), docked compact toolbar (reuse
+      `whiteboard/editor.js`, `tools.mjs`, `controls.js`), pages, zoom/pan, keyboard + screen reader.
+
+## 11. B.3 Board performer
+
+- [ ] 11.1 Pure planner (`src/js/room/board-performer.mjs`): queue of board ops → walk/face/write/wipe steps,
+      timing (Slow/Natural/Fast, caps), skip.
+- [ ] 11.2 Playback: walk to stand point, marker prop, hand follows strokes, progressive reveal (text, strokes,
+      stickies, images), erase/move/clear gestures; data updated at once; camera framing setting.
+- [ ] 11.3 Hand-drawn option (jitter, handwriting font decision), low tier / no WebGL 2D fallback.
+
+## 12. A.6 "Show it doing it"
+
+- [ ] 12.1 Robot walks to a floor thing and carries/pushes it to the target; points/waves + fade for
+      recolor/architecture/atmosphere; queue, skip (Esc / "just do it"), reduced motion → highlight.
+
+## 13. B.5 Whiteboard folder
+
+- [ ] 13.1 Setting Folder (XDG documents), Change… (Electron dialog / validated path field), Open folder;
+      server path checks (no traversal, no symlinks, atomic, size limits); electron policy tests.
+- [ ] 13.2 Files per board: `.friends-board`, `.md` (frontmatter), `.pdf` (real PDF), PNG per page, optional SVG.
+- [ ] 13.3 Formats, Auto-save (debounced ~5 s + on voice close) vs Only when I ask, Keep history (cap).
+- [ ] 13.4 Re-open (Settings, voice command), `whiteboard_save_files` tool, file association (deb/AppImage).
+
+## 14. Polish
+
+- [ ] 14.1 i18n complete (de/ar), RTL screenshots.
+- [ ] 14.2 a11y: axe extended to Edit in place, board focus, new settings.
+- [ ] 14.3 Performance pass per tier (before/after numbers), board texture throttling.
+- [ ] 14.4 Screenshots `docs/design/screenshots/1.3/` (en/de/ar, Low/High).
+- [ ] 14.5 README sections, CHANGELOG "Unreleased", `docs/design/room.md`, `whiteboard.md`.
+- [ ] 14.6 Version 1.3.0 in `package.json` (no tag, no push); final report in Status.
+
+---
+
+## Status
+**Current step:** 1.4 baseline (browser suites and per-tier numbers running in a worktree snapshot)
+**Last good commit:** cb75873 (main; 738 unit tests, check, i18n 4822/4822, lint all green)
+**In progress:** 1.4 baseline. Next: 2.1 command layer (`src/js/room/commands.mjs`).
+**Next action:** write the e2e/a11y/per-tier results into DECISIONS B1/B2, then start 2.1.
+**Known red / blocked:** none so far.
+**Gotchas for the next session:**
+- Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
+  the owner wants **no** `Co-Authored-By` / "Generated with" lines in this repo's history (overrides the
+  tool's default attribution).
+- Long gates (e2e ~20 min, a11y ~15–20 min): run them in a worktree snapshot
+  (`git worktree add <scratch>/wt HEAD`, symlink `node_modules`), never edit files a running suite serves.
+- Harness scripts: set the UI language through `/api/settings` (`ui.language`), open voice mode with
+  `?voice=1`, and set `localStorage["friends.voiceTheme"]="robot"` to see the robot.
+- `server/config.js` reads `FRIENDS_DATA_DIR` when first required: set it before requiring any server module.
+**Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873.

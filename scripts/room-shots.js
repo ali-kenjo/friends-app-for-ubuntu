@@ -1,7 +1,9 @@
 // Screenshots of every room template in voice mode, for the README's before/after pairs and the visual review.
 //   node scripts/room-shots.js <label> [--quality low,high] [--aspects 16x9,9x16] [--themes dark,light] [--only lounge,desk]
+//                                      [--release 1.3] [--no-shots]
 //   npm run design:rooms            (label "after")
-// Writes docs/design/screenshots/1.1/<label>/rooms/<room>-<quality>-<aspect>-<theme>.jpg and stats.json
+// Writes docs/design/screenshots/<release, 1.1>/<label>/rooms/<room>-<quality>-<aspect>-<theme>.jpg and stats.json
+// (--no-shots: only stats.json)
 // (draw calls and triangles summed over every render pass of one frame, frame time on this machine).
 // Starts the real helper on a scratch data folder with software WebGL (see scripts/lib/harness.js).
 const fs = require("node:fs");
@@ -19,8 +21,10 @@ const ASPECTS = flag("aspects", "16x9,9x16").split(",");
 const THEMES = flag("themes", "dark").split(",");
 const ONLY = flag("only", "").split(",").filter(Boolean);
 const SIZES = { "16x9": [1280, 720], "9x16": [540, 960] };
+const RELEASE = /^\d+\.\d+$/.test(flag("release", "")) ? flag("release") : "1.1";
+const SHOTS = !args.includes("--no-shots");
 
-const outDir = path.join(root, "docs", "design", "screenshots", "1.1", label, "rooms");
+const outDir = path.join(root, "docs", "design", "screenshots", RELEASE, label, "rooms");
 
 async function main() {
   const { roomList } = await import(path.join(root, "scripts", "lib", "room-list.mjs"));
@@ -79,7 +83,7 @@ async function main() {
               return out;
             });
             const name = `${r.id}-${quality}-${aspect}-${theme}.jpg`;
-            await page.screenshot({ path: path.join(outDir, name), type: "jpeg", quality: 90 });
+            if (SHOTS) await page.screenshot({ path: path.join(outDir, name), type: "jpeg", quality: 90 });
             stats[`${r.id}|${quality}|${aspect}|${theme}`] = frame;
             console.log(`  ${name}  calls ${frame.calls}  tris ${frame.triangles}  meshes ${frame.meshes}  ${frame.ms} ms`);
           }
