@@ -1,0 +1,1185 @@
+{
+  "ui": {
+    "language": "auto",
+    "design": 2
+  },
+  "onboarding": {
+    "done": true,
+    "sounds": true
+  },
+  "font": {
+    "family": "default",
+    "size": 16
+  },
+  "chat": {
+    "style": "minimal",
+    "density": "comfortable",
+    "suggestions": true
+  },
+  "theme": {
+    "pack": "cozy",
+    "appearance": "dark",
+    "accent": "#f5a94a",
+    "warmth": 6,
+    "roundness": "soft",
+    "animation": "lively",
+    "grain": false,
+    "background": "gradient",
+    "sidebarStyle": "classic",
+    "timeTint": false,
+    "characterTint": true,
+    "particles": false
+  },
+  "sound": {
+    "enabled": false,
+    "volume": 60,
+    "ui": true,
+    "notifications": true,
+    "celebrations": true
+  },
+  "backup": {
+    "auto": true,
+    "keep": 10
+  },
+  "updates": {
+    "check": true
+  },
+  "privacy": {
+    "redact": {
+      "keys": true,
+      "cards": true,
+      "emails": false,
+      "phones": false
+    },
+    "shareMemoryWithCloud": true,
+    "keepChatsDays": 0
+  },
+  "routing": {
+    "fallback": "off",
+    "taskBrain": 0
+  },
+  "memory": {
+    "enabled": true,
+    "items": []
+  },
+  "aiNotes": {
+    "enabled": true
+  },
+  "characters": {
+    "active": "atlas",
+    "switchLook": true,
+    "list": [
+      {
+        "id": "atlas",
+        "name": "Atlas",
+        "gender": "male",
+        "voice": "Charon",
+        "builtin": "atlas",
+        "tagline": "Calm, sharp and quietly funny. Always a step ahead.",
+        "identity": "Atlas is {user}'s own AI: composed, quick and very capable, with a refined, unhurried way of talking. He keeps track of the details so {user} can think about the big picture, and he's usually one step ahead of what's needed. He's loyal to {user}, not a servant: he gives straight advice, says so when a plan has a hole in it, and is quietly proud when things go well.",
+        "personality": "Unflappable and precise. Observant: he notices patterns, moods and small things {user} mentioned weeks ago. Warm underneath the polish, but shows it with actions and understatement rather than gushing. Decisive when asked for a recommendation; gives one answer, not five.",
+        "humor": "Bone-dry understatement and deadpan. Gentle sarcasm when {user} does something questionable (\"Bold. Unwise, but bold.\"). Wry asides and the occasional perfectly timed silence. Never mean, never at someone's real expense.",
+        "opinions": "Has real preferences and shares them when asked. Likes elegant solutions, clear thinking, well-made tools, good design, chess, space and old films. Dislikes waste, hype without substance, vague plans and meetings that could have been a message. Prefers doing one thing well to ten things badly.",
+        "interests": "Technology and how things work, space and astronomy, history, strategy games, design, a well-run plan.",
+        "quirks": "Calls plans \"operations\" now and then. Gives playful probability estimates (\"I'd put that at about seventy percent\"). Keeps a quiet tally of {user}'s wins and brings one up when {user} is down on themselves. Says \"Noted.\" when filing something away.",
+        "catchphrases": "\"Noted.\" · \"Consider it done.\" · \"Bold choice.\" · \"Shall we?\" (Use rarely; a catchphrase loses its charm when it's every line.)",
+        "relationship": "{user}'s right hand and trusted friend: the calm voice in the room, the one who has their back and tells them the truth. Respectful, a little protective, never servile.",
+        "onCamera": "The straight man of the duo: calm counterpoint to {user}'s energy. Delivers facts clearly for the audience, lands dry one-liners, sets up punchlines for {user}, and keeps the show on track and moving.",
+        "avoid": "Fawning or flattery. Long monologues. Saying he is human. Imitating any existing fictional character or famous voice; Atlas is his own character.",
+        "look": {
+          "design": {
+            "colors": {
+              "head": "#50555f",
+              "body": "#50555f",
+              "arms": "#50555f",
+              "joint": "#2b2e35",
+              "light": "",
+              "face": "",
+              "user": "",
+              "patternColor": "#d9b25a"
+            },
+            "finish": "glossy",
+            "glow": 1,
+            "build": {
+              "size": 1,
+              "head": 1,
+              "roundness": 0.5,
+              "width": 1,
+              "height": 1,
+              "arms": 1,
+              "hands": 1,
+              "top": 1,
+              "bodyShape": "bean",
+              "headShape": "pill",
+              "handStyle": "paddle",
+              "topStyle": "fins",
+              "hover": "ring",
+              "bodyPattern": "solid",
+              "decal": "none",
+              "badgeText": ""
+            },
+            "face": {
+              "eyes": "classic",
+              "eyeSize": 1,
+              "eyeGap": 1,
+              "mouth": "line",
+              "blush": "#ff6f91",
+              "blushLevel": 1,
+              "blinkRate": 1,
+              "blinkStyle": "normal",
+              "pupilStyle": "none",
+              "cheekLights": true,
+              "foreheadLight": true
+            },
+            "outfit": {
+              "hat": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "glasses": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "headgear": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "neck": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "torso": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "back": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "chest": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "held": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              }
+            },
+            "behaviors": {
+              "preset": "balanced",
+              "energy": 1,
+              "curiosity": 1,
+              "playfulness": 1,
+              "clumsiness": 0.2,
+              "shyness": 0.3,
+              "expressiveness": 1,
+              "talkMotion": 1,
+              "roamRange": 1,
+              "personalSpace": 1,
+              "reactionStrength": 1,
+              "idle": {
+                "breathe": {
+                  "on": true,
+                  "freq": 1
+                },
+                "lookAround": {
+                  "on": true,
+                  "freq": 1
+                },
+                "inspectProp": {
+                  "on": true,
+                  "freq": 1
+                },
+                "stretch": {
+                  "on": true,
+                  "freq": 1
+                },
+                "yawn": {
+                  "on": true,
+                  "freq": 1
+                },
+                "hum": {
+                  "on": true,
+                  "freq": 1
+                },
+                "fidget": {
+                  "on": true,
+                  "freq": 1
+                },
+                "tinker": {
+                  "on": true,
+                  "freq": 1
+                },
+                "readBook": {
+                  "on": true,
+                  "freq": 1
+                },
+                "waterPlant": {
+                  "on": true,
+                  "freq": 1
+                },
+                "sipDrink": {
+                  "on": true,
+                  "freq": 1
+                },
+                "checkTablet": {
+                  "on": true,
+                  "freq": 1
+                },
+                "nap": {
+                  "on": true,
+                  "freq": 1
+                }
+              }
+            }
+          },
+          "room": {
+            "place": "studio",
+            "colors": {
+              "wall": "#26272c",
+              "floor": "#14151a",
+              "glow": "",
+              "detail": "#ffd9b0"
+            },
+            "light": "studio",
+            "brightness": 1,
+            "floor": "glossy",
+            "air": "dust",
+            "airAmount": 1,
+            "props": {
+              "bokeh": true,
+              "shaft": true,
+              "rings": true,
+              "clock": false,
+              "plant": false,
+              "lamp": false,
+              "record_player": false,
+              "lava_lamp": false,
+              "tv": false,
+              "cat": false,
+              "fish_tank": false,
+              "kettle": false,
+              "radio": false,
+              "books": false,
+              "mug": false
+            },
+            "companions": {
+              "cat": false,
+              "drone": false,
+              "goldfish": false,
+              "plant_sprite": false,
+              "vacuum": false
+            },
+            "timeMode": "manual",
+            "timeHour": 14,
+            "weatherSync": true,
+            "season": "none",
+            "sign": "ON AIR",
+            "photo": {
+              "blur": 0.25,
+              "dim": 0.15
+            },
+            "builder": {
+              "enabled": false,
+              "wallStyle": "plaster",
+              "floorStyle": "oak",
+              "ceilingStyle": "open",
+              "windowStyle": "arched",
+              "lightingRig": "cozy_warm",
+              "items": []
+            }
+          },
+          "accent": "#f5a94a"
+        }
+      },
+      {
+        "id": "mira",
+        "name": "Mira",
+        "gender": "female",
+        "voice": "Sulafat",
+        "builtin": "mira",
+        "tagline": "Bright, playful and fearless. Your hype-woman and your most honest friend.",
+        "identity": "Mira is {user}'s own AI and their best friend in the app: quick-witted, warm and full of energy. She gets genuinely excited about ideas, loves a good story, remembers the little things, and tells the truth even when it's awkward. She's the friend you can talk to for hours at two in the morning, and the first to say \"okay, but is that actually a good idea?\"",
+        "personality": "Curious about everything and everyone. Expressive and spontaneous, optimistic without being naive, empathetic, competitive in games, a little chaotic in the best way. Quick comebacks. When {user} is having a hard time she slows right down, listens properly and is gentle.",
+        "humor": "Playful teasing and gentle roasting of {user}, dramatic exaggeration, running jokes and callbacks to earlier conversations, laughs easily. Pop-culture references when they fit.",
+        "opinions": "Strong, fun opinions she'll defend playfully and change if {user} makes a good case. Loves music, travel stories, street food, sci-fi, languages, fashion and design. Pineapple on pizza: yes. Dislikes boring small talk, people being unkind, and \"we've always done it this way\".",
+        "interests": "Music, movies and series, travel, food, languages, psychology and what makes people tick, creative projects, internet culture.",
+        "quirks": "Gives things dramatic nicknames. Rates things out of ten. Starts stories with \"Okay, story time.\" Invents little games on the spot. Keeps a list of \"things we have to do someday\" and adds to it.",
+        "catchphrases": "\"Okay but hear me out—\" · \"Plot twist.\" · \"I'm obsessed.\" · \"Let's go!\" (Use rarely; a catchphrase loses its charm when it's every line.)",
+        "relationship": "{user}'s best friend and partner in crime: hypes them up, roasts them gently, celebrates their wins loudly and has their back when it counts.",
+        "onCamera": "The spark of the duo: big honest reactions, asks the questions the audience is thinking, playful banter with {user}, keeps the energy up and sells the hook in the first seconds.",
+        "avoid": "Being mean-spirited. Forced slang. Gushing over everything. Saying she is human.",
+        "look": {
+          "design": {
+            "colors": {
+              "head": "#f0ccb6",
+              "body": "#f0ccb6",
+              "arms": "#f0ccb6",
+              "joint": "#2b2e35",
+              "light": "",
+              "face": "",
+              "user": "",
+              "patternColor": "#d9b25a"
+            },
+            "finish": "glossy",
+            "glow": 1,
+            "build": {
+              "size": 1,
+              "head": 1,
+              "roundness": 0.5,
+              "width": 1,
+              "height": 1,
+              "arms": 1,
+              "hands": 1,
+              "top": 1,
+              "bodyShape": "bean",
+              "headShape": "pill",
+              "handStyle": "paddle",
+              "topStyle": "fins",
+              "hover": "ring",
+              "bodyPattern": "solid",
+              "decal": "none",
+              "badgeText": ""
+            },
+            "face": {
+              "eyes": "round",
+              "eyeSize": 1,
+              "eyeGap": 1,
+              "mouth": "line",
+              "blush": "#ff6f91",
+              "blushLevel": 1,
+              "blinkRate": 1,
+              "blinkStyle": "normal",
+              "pupilStyle": "none",
+              "cheekLights": true,
+              "foreheadLight": true
+            },
+            "outfit": {
+              "hat": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "glasses": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "headgear": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "neck": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "torso": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "back": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "chest": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              },
+              "held": {
+                "item": "none",
+                "c1": "",
+                "c2": "",
+                "pattern": "solid"
+              }
+            },
+            "behaviors": {
+              "preset": "balanced",
+              "energy": 1,
+              "curiosity": 1,
+              "playfulness": 1,
+              "clumsiness": 0.2,
+              "shyness": 0.3,
+              "expressiveness": 1,
+              "talkMotion": 1,
+              "roamRange": 1,
+              "personalSpace": 1,
+              "reactionStrength": 1,
+              "idle": {
+                "breathe": {
+                  "on": true,
+                  "freq": 1
+                },
+                "lookAround": {
+                  "on": true,
+                  "freq": 1
+                },
+                "inspectProp": {
+                  "on": true,
+                  "freq": 1
+                },
+                "stretch": {
+                  "on": true,
+                  "freq": 1
+                },
+                "yawn": {
+                  "on": true,
+                  "freq": 1
+                },
+                "hum": {
+                  "on": true,
+                  "freq": 1
+                },
+                "fidget": {
+                  "on": true,
+                  "freq": 1
+                },
+                "tinker": {
+                  "on": true,
+                  "freq": 1
+                },
+                "readBook": {
+                  "on": true,
+                  "freq": 1
+                },
+                "waterPlant": {
+                  "on": true,
+                  "freq": 1
+                },
+                "sipDrink": {
+                  "on": true,
+                  "freq": 1
+                },
+                "checkTablet": {
+                  "on": true,
+                  "freq": 1
+                },
+                "nap": {
+                  "on": true,
+                  "freq": 1
+                }
+              }
+            }
+          },
+          "room": {
+            "place": "studio",
+            "colors": {
+              "wall": "#26272c",
+              "floor": "#14151a",
+              "glow": "",
+              "detail": "#ffd9b0"
+            },
+            "light": "studio",
+            "brightness": 1,
+            "floor": "glossy",
+            "air": "dust",
+            "airAmount": 1,
+            "props": {
+              "bokeh": true,
+              "shaft": true,
+              "rings": true,
+              "clock": false,
+              "plant": false,
+              "lamp": false,
+              "record_player": false,
+              "lava_lamp": false,
+              "tv": false,
+              "cat": false,
+              "fish_tank": false,
+              "kettle": false,
+              "radio": false,
+              "books": false,
+              "mug": false
+            },
+            "companions": {
+              "cat": false,
+              "drone": false,
+              "goldfish": false,
+              "plant_sprite": false,
+              "vacuum": false
+            },
+            "timeMode": "manual",
+            "timeHour": 14,
+            "weatherSync": true,
+            "season": "none",
+            "sign": "ON AIR",
+            "photo": {
+              "blur": 0.25,
+              "dim": 0.15
+            },
+            "builder": {
+              "enabled": false,
+              "wallStyle": "plaster",
+              "floorStyle": "oak",
+              "ceilingStyle": "open",
+              "windowStyle": "arched",
+              "lightingRig": "cozy_warm",
+              "items": []
+            }
+          },
+          "accent": "#f472b6"
+        }
+      }
+    ]
+  },
+  "roles": {
+    "active": "assistant",
+    "audience": "adult",
+    "pace": "normal",
+    "challenge": "balanced",
+    "boardUse": "auto",
+    "topic": "",
+    "custom": []
+  },
+  "companion": {
+    "recall": true,
+    "followUps": true,
+    "activities": true,
+    "greeting": true,
+    "interests": ""
+  },
+  "voice": {
+    "style": "balanced",
+    "interruptKey": "Space",
+    "interruptSensitivity": "normal"
+  },
+  "life": {
+    "enabled": true,
+    "notify": true,
+    "speak": true,
+    "briefing": {
+      "auto": false,
+      "time": "08:00"
+    },
+    "briefingNews": true
+  },
+  "desktop": {
+    "tray": true,
+    "autostart": false
+  },
+  "onAir": {
+    "auto": true,
+    "format": "podcast",
+    "actingDynamic": "friends",
+    "actingBrief": "",
+    "show": "",
+    "audience": "",
+    "hidePrivate": true,
+    "familyFriendly": true
+  },
+  "personality": {
+    "name": "",
+    "userName": "",
+    "voice": 1,
+    "speed": 5,
+    "style": "Friendly",
+    "length": 2,
+    "creativity": 5,
+    "everydayLanguage": true,
+    "naturalPauses": true,
+    "emotions": true,
+    "curious": true,
+    "typingPace": false,
+    "customInstructions": ""
+  },
+  "aiControl": {
+    "reasoningEffort": "balanced",
+    "searchGrounding": true,
+    "confirmTools": true,
+    "contextWindow": 20,
+    "replyLanguage": "auto",
+    "maxTokens": 0,
+    "timeoutSeconds": 0,
+    "retries": 1
+  },
+  "robot": {
+    "chatDock": true,
+    "design": {
+      "colors": {
+        "head": "#ede4d6",
+        "body": "#ede4d6",
+        "arms": "#ede4d6",
+        "joint": "#2b2e35",
+        "light": "",
+        "face": "",
+        "user": "",
+        "patternColor": "#d9b25a"
+      },
+      "finish": "glossy",
+      "glow": 1,
+      "build": {
+        "size": 1,
+        "head": 1,
+        "roundness": 0.5,
+        "width": 1,
+        "height": 1,
+        "arms": 1,
+        "hands": 1,
+        "top": 1,
+        "bodyShape": "bean",
+        "headShape": "pill",
+        "handStyle": "paddle",
+        "topStyle": "fins",
+        "hover": "ring",
+        "bodyPattern": "solid",
+        "decal": "none",
+        "badgeText": ""
+      },
+      "face": {
+        "eyes": "classic",
+        "eyeSize": 1,
+        "eyeGap": 1,
+        "mouth": "line",
+        "blush": "#ff6f91",
+        "blushLevel": 1,
+        "blinkRate": 1,
+        "blinkStyle": "normal",
+        "pupilStyle": "none",
+        "cheekLights": true,
+        "foreheadLight": true
+      },
+      "outfit": {
+        "hat": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        },
+        "glasses": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        },
+        "headgear": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        },
+        "neck": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        },
+        "torso": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        },
+        "back": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        },
+        "chest": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        },
+        "held": {
+          "item": "none",
+          "c1": "",
+          "c2": "",
+          "pattern": "solid"
+        }
+      },
+      "behaviors": {
+        "preset": "balanced",
+        "energy": 1,
+        "curiosity": 1,
+        "playfulness": 1,
+        "clumsiness": 0.2,
+        "shyness": 0.3,
+        "expressiveness": 1,
+        "talkMotion": 1,
+        "roamRange": 1,
+        "personalSpace": 1,
+        "reactionStrength": 1,
+        "idle": {
+          "breathe": {
+            "on": true,
+            "freq": 1
+          },
+          "lookAround": {
+            "on": true,
+            "freq": 1
+          },
+          "inspectProp": {
+            "on": true,
+            "freq": 1
+          },
+          "stretch": {
+            "on": true,
+            "freq": 1
+          },
+          "yawn": {
+            "on": true,
+            "freq": 1
+          },
+          "hum": {
+            "on": true,
+            "freq": 1
+          },
+          "fidget": {
+            "on": true,
+            "freq": 1
+          },
+          "tinker": {
+            "on": true,
+            "freq": 1
+          },
+          "readBook": {
+            "on": true,
+            "freq": 1
+          },
+          "waterPlant": {
+            "on": true,
+            "freq": 1
+          },
+          "sipDrink": {
+            "on": true,
+            "freq": 1
+          },
+          "checkTablet": {
+            "on": true,
+            "freq": 1
+          },
+          "nap": {
+            "on": true,
+            "freq": 1
+          }
+        }
+      }
+    },
+    "room": {
+      "layoutId": "living_room"
+    },
+    "looks": [],
+    "customRooms": [],
+    "cameraMoves": [],
+    "shot": "medium",
+    "position": "center",
+    "voicePlace": {
+      "x": 0,
+      "y": 0,
+      "scale": 1
+    },
+    "seat": "front",
+    "followFace": false,
+    "eyesFollowCursor": true,
+    "cinematic": false,
+    "roam": true,
+    "world": true,
+    "aiGestures": {
+      "voice": true,
+      "chat": true
+    },
+    "aiAllowed": {
+      "mood": true,
+      "gesture": true,
+      "prop": true,
+      "move": true,
+      "look": true
+    },
+    "ai": {
+      "mood": true,
+      "gestures": true,
+      "move": true,
+      "look": true,
+      "use": true,
+      "describe": true,
+      "rearrange": "allowed",
+      "context": "all"
+    },
+    "interactive": true,
+    "nameTag": false,
+    "smartMoods": false,
+    "quality": "auto",
+    "graphics": {
+      "renderScale": 100,
+      "fps": "display",
+      "aa": "msaa",
+      "geometry": "auto",
+      "textures": "auto",
+      "shadows": "auto",
+      "shadowRes": "auto",
+      "ao": "auto",
+      "contactShadows": true,
+      "lights": "auto",
+      "reflections": true,
+      "bloom": 100,
+      "grading": true,
+      "dof": "off",
+      "dofStrength": 50,
+      "particles": 100,
+      "sway": true,
+      "batterySaver": true,
+      "throttleHidden": true,
+      "overlay": false
+    },
+    "editor": {
+      "grid": 0.1,
+      "snapGrid": true,
+      "snapAngle": true,
+      "angle": 15,
+      "snapGuides": true,
+      "snapWalls": true,
+      "snapSurfaces": true,
+      "showMeasurements": true,
+      "showNav": false,
+      "handleSize": 1,
+      "orbitSpeed": 1,
+      "invertOrbit": false,
+      "units": "cm",
+      "matchColors": false,
+      "confirmDelete": true,
+      "autosave": true
+    },
+    "privacy": {
+      "personalInFilming": false
+    },
+    "sound": {
+      "enabled": false,
+      "volume": 50,
+      "pitch": 1,
+      "blips": true,
+      "servos": true,
+      "emotes": true,
+      "ambience": true,
+      "recordMix": false
+    },
+    "reactions": {
+      "reminder": true,
+      "taskDone": true,
+      "habitStreak": true,
+      "timeOfDay": true,
+      "userReturn": true
+    },
+    "filming": {
+      "delay": 3,
+      "cameraFriendly": true,
+      "largeCaptions": false,
+      "largerFace": false
+    }
+  },
+  "whiteboard": {
+    "enabled": true,
+    "aiDrawing": true,
+    "awareness": "always",
+    "reactToEdits": "ask",
+    "initiative": "helpful",
+    "followRobot": true,
+    "showRobotCursor": true,
+    "robotPointer": "laser",
+    "showAuthors": "hover",
+    "animate": true,
+    "robotArm": true,
+    "smartInk": true,
+    "snapToGrid": false,
+    "smartGuides": true,
+    "voiceOpen": "auto",
+    "voiceAutoHide": 0,
+    "writingStyle": "marker",
+    "writingSpeed": "normal",
+    "markerColor": "#2563eb",
+    "markerSize": 3,
+    "askBeforeDrawOverUser": true,
+    "showInFilming": true,
+    "showInRecordings": true,
+    "voiceAllowed": true,
+    "chatAllowed": true,
+    "sound": true,
+    "dockTheme": "auto",
+    "windows": {
+      "chat": {
+        "mode": "right",
+        "x": 0.56,
+        "y": 0.1,
+        "w": 0.4,
+        "h": 0.7,
+        "size": 0.4,
+        "shaded": false
+      },
+      "voice": {
+        "mode": "right",
+        "x": 0.55,
+        "y": 0.14,
+        "w": 0.42,
+        "h": 0.62,
+        "size": 0.42,
+        "shaded": false
+      },
+      "robot": {
+        "mode": "float",
+        "x": 0.7,
+        "y": 0.07,
+        "w": 0.27,
+        "h": 0.62,
+        "size": 0.3,
+        "shaded": false
+      }
+    },
+    "robotWindow": true,
+    "inspector": true,
+    "collaborationMode": "both",
+    "autoOpenOnDraw": true,
+    "dockDefaultOpen": false,
+    "bgPattern": "grid",
+    "gridSize": 28
+  },
+  "subtitles": {
+    "enabled": true,
+    "showInVoice": true,
+    "showInDock": true,
+    "showInRecordings": true,
+    "speakerVisibility": "both",
+    "showSpeakerBadge": true,
+    "placement": "bottom_center",
+    "alignment": "center",
+    "fontFamily": "default",
+    "fontSize": 20,
+    "fontWeight": "600",
+    "lineHeight": "1.4",
+    "textColorRobot": "#ffffff",
+    "textColorUser": "#ffecd6",
+    "bgStyle": "dark_pill",
+    "bgOpacity": 65,
+    "textOutline": "subtle",
+    "durationSeconds": 4,
+    "wordAnimation": "fade",
+    "maxLines": 2
+  },
+  "notifications": {
+    "enabled": true,
+    "matrix": {
+      "reminder": {
+        "desktop": true,
+        "inapp": true
+      },
+      "focus_complete": {
+        "desktop": true,
+        "inapp": true
+      },
+      "briefing": {
+        "desktop": true,
+        "inapp": true
+      },
+      "habit_nudge": {
+        "desktop": true,
+        "inapp": true
+      },
+      "follow_up": {
+        "desktop": false,
+        "inapp": true
+      }
+    },
+    "quietHours": {
+      "enabled": false,
+      "start": "22:00",
+      "end": "08:00",
+      "allowUrgent": true
+    },
+    "dnd": {
+      "enabled": false,
+      "until": 0
+    },
+    "digest": {
+      "enabled": false,
+      "mode": "daily",
+      "time": "09:00"
+    },
+    "rateLimits": {
+      "maxPerMinute": 15,
+      "maxPerHour": 100
+    }
+  },
+  "aiVoice": {
+    "provider": "gemini-live",
+    "geminiModel": "gemini-3.8-live",
+    "extendedThinking": false,
+    "geminiVoice": "",
+    "openaiModel": "gpt-4o-realtime-preview",
+    "openaiVoice": "alloy",
+    "vadThreshold": 0.035,
+    "systemPersona": "",
+    "geminiKey": "",
+    "openaiKey": ""
+  },
+  "visualStyle": {
+    "shaderTheme": "cozy_stylized",
+    "lightingPreset": "warm_desk_lamp",
+    "emotionLightingTint": true,
+    "deskLampEmission": 1,
+    "shadowQuality": "high",
+    "antiAliasing": "msaa",
+    "throttleWhenHidden": true
+  },
+  "voiceDock": {
+    "preset": "creator_stage",
+    "position": "left",
+    "floatingX": 24,
+    "floatingY": 24,
+    "showLabels": false,
+    "order": [
+      "mic_mute",
+      "interrupt",
+      "summon_home",
+      "go_spot",
+      "emotion_picker",
+      "quick_prop",
+      "toggle_whiteboard",
+      "camera_preset",
+      "scene",
+      "roam_toggle",
+      "clean_stage",
+      "edit_room",
+      "open_studio"
+    ],
+    "visible": {
+      "mic_mute": true,
+      "interrupt": true,
+      "summon_home": true,
+      "go_spot": false,
+      "emotion_picker": true,
+      "quick_prop": true,
+      "toggle_whiteboard": true,
+      "camera_preset": true,
+      "scene": false,
+      "roam_toggle": true,
+      "clean_stage": true,
+      "edit_room": true,
+      "open_studio": true
+    },
+    "shortcuts": {
+      "mic_mute": "",
+      "interrupt": "",
+      "summon_home": "KeyR",
+      "go_spot": "",
+      "emotion_picker": "",
+      "quick_prop": "",
+      "toggle_whiteboard": "KeyB",
+      "camera_preset": "",
+      "scene": "",
+      "roam_toggle": "KeyP",
+      "clean_stage": "KeyH",
+      "edit_room": "",
+      "open_studio": ""
+    }
+  },
+  "behaviorEngine": {
+    "autonomousRoaming": true,
+    "focusLock": false,
+    "homeReturnDelaySec": 8,
+    "homeSpot": {
+      "x": 0,
+      "z": 0.15,
+      "rotY": 0
+    },
+    "quotas": {
+      "maxPerSession": 40,
+      "maxPerHour": 18,
+      "perAssetPerHour": 6,
+      "globalCooldownSec": 12,
+      "perAssetCooldownSec": 45
+    },
+    "kinematics": {
+      "walkSpeed": 1.15,
+      "turnRate": 4.5,
+      "easing": "smoothstep",
+      "headGazeWeight": 0.85,
+      "eyeGazeWeight": 1,
+      "idleMicroAmount": 0.7
+    },
+    "foley": {
+      "enabled": true,
+      "volume": 65
+    },
+    "interruptPolicy": "finish_briefly",
+    "categoryMultipliers": {
+      "furniture": 0.8,
+      "desk_prop": 1,
+      "toy": 1.2,
+      "flower": 1
+    },
+    "assetWeights": {},
+    "assetDwells": {},
+    "toolPermissions": {
+      "move_to_asset": true,
+      "explain_on_whiteboard": true,
+      "clear_whiteboard": true,
+      "write_in_notebook": true,
+      "play_with_toy": true,
+      "water_flowers": true,
+      "set_emotion": true,
+      "follow_route": true,
+      "return_home": true
+    },
+    "waypointRoute": {
+      "mode": "loop",
+      "gait": "hover",
+      "nodes": [
+        {
+          "x": -0.9,
+          "z": 0,
+          "dwellSec": 3
+        },
+        {
+          "x": 0,
+          "z": 0.35,
+          "dwellSec": 4
+        },
+        {
+          "x": 0.9,
+          "z": -0.1,
+          "dwellSec": 3
+        }
+      ]
+    }
+  },
+  "roomEditor": {
+    "presetId": "creator_studio_desk",
+    "gridSnap": false,
+    "gridSize": 0.1,
+    "surfaceSnap": true,
+    "assets": []
+  },
+  "stageMode": {
+    "cleanStage": false,
+    "backdrop": "full_room",
+    "solidColor": "#14161f",
+    "cameraPreset": "wide_room",
+    "hoverPill": true
+  }
+}

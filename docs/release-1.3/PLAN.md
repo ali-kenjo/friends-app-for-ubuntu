@@ -53,11 +53,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 3. A.4 Permissions
 
-- [~] 3.1 Settings `robot.permissions` = { things, architecture, atmosphere, lights, cameras, whiteboard,
-      rooms, robot: off|ask|allowed } and `robot.confirmOwn` (default off): defaults, validation and the migration
-      from `robot.ai.rearrange` are done (`src/js/room/permissions.mjs`, server/settings.js, tested). Left: fixture
-      `test/fixtures/settings-1.2.json` and migration tests from 0.6/0.7/0.8/1.0/1.2. (`robot.changeStyle`
-      show|instant comes with its feature in step 12, so no dead control ships.)
+- [x] 3.1 Settings `robot.permissions` = { things, architecture, atmosphere, lights, cameras, whiteboard,
+      rooms, robot: off|ask|allowed } and `robot.confirmOwn` (default off): defaults, validation, migration from
+      `robot.ai.rearrange` (`src/js/room/permissions.mjs`, server/settings.js); fixture `test/fixtures/settings-1.2.json`;
+      `test/migrations-1.3.test.js` (0.6, 0.7, 0.8, 1.0, 1.0-assets, 1.2). (`robot.changeStyle` show|instant
+      comes with its feature in step 12, so no dead control ships.)
 - [ ] 3.2 Settings → Robot → "What the robot may change" UI (one row per category, Off/Ask first/Allowed,
       Show it doing it vs Instant, Confirm my own voice changes too), translated, a11y.
 - [x] 3.3 "Ask first": preview + approve with a tickable list of changes; the robot is told what was
@@ -152,12 +152,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 3 A.4 permissions (3.1 fixture + migration tests, then 3.2 the settings UI)
+**Current step:** 3.2 the settings UI for "What the robot may change"
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 3.1: add `test/fixtures/settings-1.2.json` (a 1.2.2 settings file with `robot.ai.rearrange: "allowed"`)
-and migration tests from every fixture (0.6, 0.7, 0.8, 1.0, 1.2) asserting `robot.permissions` / `confirmOwn`;
-then 3.2: Settings → Robot → "What the robot may change" (src/js/robot/settings-pane.js or room/settings-room.js).
+**Next action:** 3.2: Settings → Robot → "What the robot may change" (one row per category: Off / Ask first /
+Allowed, "Confirm my own changes too"), replacing the old "AI may rearrange" control.
 **Known red / blocked:** baseline e2e/a11y/per-tier run (worktree `<scratch>/wt-baseline`) still running at the time
 of this commit; results go into DECISIONS B1/B2.
 **Gotchas for the next session:**
