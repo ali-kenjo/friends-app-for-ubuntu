@@ -69,9 +69,9 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 4. C.1 + C.3 Free camera
 
-- [ ] 4.1 Key handler audit (all `keydown` listeners) → conflict list in DECISIONS.
-- [ ] 4.2 Pure camera controller `src/js/room/freecam.mjs` (orbit/pan/dolly/fly math, damping, bounds:
-      floor, walls, open-air radius; near/far; no per-frame allocations) + unit tests.
+- [x] 4.1 Key handler audit (all `keydown` listeners) → conflict list and the camera's key map in DECISIONS D15–D17.
+- [x] 4.2 Pure camera controller `src/js/room/freecam.mjs` (orbit/pan/dolly/fly math, damping, bounds:
+      floor, walls, open-air radius; near/far; no per-frame allocations) + unit tests (`test/room-freecam.test.js`).
 - [ ] 4.3 Live/voice view wiring: mouse, keys (WASD/QE/Shift/Alt/arrows/F/B/R/Home/1–9/Ctrl+1–9/C/V),
       touch; manual overrides auto/follow, "Back to auto" chip; remembered per room; reduced motion; first-time
       hint; `?` sheet entries; low tier/no-WebGL → shot buttons.
@@ -153,11 +153,13 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 4 C.1 + C.3 free camera (4.1 key handler audit first)
+**Current step:** 4.3 free camera wired into the live/voice view
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 4.1: list every keydown handler (grep `keydown` in src/js) and which keys each takes, write
-the conflict list for W/A/S/D/Q/E/F/B/R/Home/1–9/C/V/G into DECISIONS; then 4.2 the pure camera controller.
+**Next action:** 4.3: engine honours a free view (like the editor's `editorView`, robot/engine.js frameCamera);
+dragging the empty room orbits it instead of the ease-back peek (when Settings → Robot → Camera → free camera is on);
+keys in a page module (`src/js/voice/freecam.js`), "Back to auto" chip, per-room memory (room doc `freeView`,
+schema 2 + migrate), `?` sheet entries, first-time hint. Then 4.4 the settings.
 **Known red / blocked:** baseline e2e/a11y/per-tier run (worktree `<scratch>/wt-baseline`) still running at the time
 of this commit; results go into DECISIONS B1/B2.
 **Gotchas for the next session:**

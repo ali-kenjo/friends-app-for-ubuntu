@@ -82,6 +82,28 @@ Things that could not be verified here are listed under "Not verifiable here" at
   without the robot next to it), the helper refuses with a sentence instead of the AI promising something the
   page can't do (`ctx.onScreen`: the chat's `robot` flag, the Live session's robot).
 
+- **D15 Key audit and the camera's keys (C.1).** Keys already taken while voice mode is open (all skipped while a
+  text field, select or dialog has focus): `M` mute, `F` filming mode (reserved, `filming.isFilmingKey`), `Space`
+  the interrupt key (configurable), `Escape` (clean stage → close), the toolbar's own keys (configurable, defaults
+  `R` the robot goes home, `H` clean stage, `B` whiteboard, `P` roam), `0` resets the robot's place (only inside
+  "Move the robot"), `?` the shortcuts sheet, `Ctrl+,` settings, `Alt+N` new chat; outside voice mode `Alt+1–3`
+  (views). The brief's camera keys collide with three of them, and the brief also says never to steal those:
+  - **Focus the robot: `T`** (the brief's `F` is filming mode).
+  - **Reset to the room's default shot: `Home`** (the brief's `R` is the toolbar's "go home"; `Home` was the
+    brief's second choice anyway).
+  - **The board: `B`** stays the toolbar's whiteboard key; in voice mode that key now means "show me the board"
+    (board focus, B.4), since the floating board is gone there (B.1).
+  - `W A S D` fly, `Q`/`E` down/up, `Page Down`/`Page Up` down/up as well, `Shift` faster, `Alt` slower, arrows
+    turn, `1–9` saved shots, `Ctrl+1–9` saves into a slot (also `Shift+1–9`: in the plain browser Ctrl+digit
+    switches tabs and can't be taken), `C` cycles shots, `V` follow the robot, `G` drive mode (D.3), `E` Edit in
+    place (A.5).
+- **D16 `E` is both "up" and "Edit in place".** The brief gives `E` to both. A short tap (released within 220 ms,
+  no other fly key held) toggles Edit in place; holding it, or pressing it while flying, goes up. `Page Up` is a
+  plain "up" for anyone who finds that fiddly.
+- **D17 The free camera on every graphics tier.** Moving the camera costs nothing per frame, so Low gets it too
+  (more control). Without WebGL there is no room to look at (voice mode uses the Sunset style), so there's nothing
+  to fall back to; the saved shots stay reachable through the toolbar's Camera menu as before.
+
 ---
 
 ## Not verifiable here
