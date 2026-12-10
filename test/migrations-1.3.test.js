@@ -95,5 +95,16 @@ describe("1.3 settings from older files", () => {
     assert.equal(patched.robot.confirmOwn, true);
     assert.equal(patched.robot.changeStyle, "instant");
     assert.equal(settings.sanitize({ robot: { changeStyle: "invalid" } }).robot.changeStyle, "show");
+    // Whiteboard folder defaults & validation (1.3, B.5)
+    const wb = settings.sanitize(fixture("1.2")).whiteboard;
+    assert.equal(wb.filesFolder, "");
+    assert.equal(wb.filesAutoSave, "auto");
+    assert.deepEqual(wb.filesFormats, { md: true, pdf: true, png: true, svg: false });
+    assert.equal(wb.filesHistory, "daily");
+    const wbBad = settings.sanitize({ whiteboard: { filesFolder: "bad\0path", filesAutoSave: "nope", filesHistory: "hourly", filesFormats: { md: false, svg: true } } }).whiteboard;
+    assert.equal(wbBad.filesFolder, "");
+    assert.equal(wbBad.filesAutoSave, "auto");
+    assert.equal(wbBad.filesHistory, "daily");
+    assert.deepEqual(wbBad.filesFormats, { md: false, pdf: true, png: true, svg: true });
   });
 });

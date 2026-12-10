@@ -48,9 +48,9 @@ describe("AI whiteboard tools", () => {
 
   it("offers every tool, and only the ones the settings allow", () => {
     const wb = (s, opts) => tools.declarations(s, opts).filter((t) => t.name.startsWith("whiteboard_"));
-    assert.strictEqual(wb(base(), {}).length, 29);
+    assert.strictEqual(wb(base(), {}).length, 30);
     const names = new Set(wb(base(), {}).map((t) => t.name));
-    for (const n of ["write_text", "draw_shape", "draw_diagram", "add_sticky", "add_checklist", "add_table", "add_image", "draw_freehand", "highlight", "point_at", "erase_region", "clear", "new_page", "read_board", "snapshot", "update_item", "move_item", "delete_item", "connect", "check_item", "arrange", "template", "set_view", "switch_page", "open_board", "show", "undo", "run_script", "read_source"]) {
+    for (const n of ["write_text", "draw_shape", "draw_diagram", "add_sticky", "add_checklist", "add_table", "add_image", "draw_freehand", "highlight", "point_at", "erase_region", "clear", "new_page", "read_board", "snapshot", "save_files", "update_item", "move_item", "delete_item", "connect", "check_item", "arrange", "template", "set_view", "switch_page", "open_board", "show", "undo", "run_script", "read_source"]) {
       assert.ok(names.has(`whiteboard_${n}`), n);
     }
     assert.strictEqual(wb({ ...base(), whiteboard: { ...base().whiteboard, enabled: false } }, {}).length, 0);
@@ -58,12 +58,12 @@ describe("AI whiteboard tools", () => {
     // Where it may be used: voice and text chat
     const off = (key) => ({ ...base(), whiteboard: { ...base().whiteboard, [key]: false } });
     assert.strictEqual(wb(off("voiceAllowed"), { voice: true }).length, 0);
-    assert.strictEqual(wb(off("voiceAllowed"), { voice: false }).length, 29);
+    assert.strictEqual(wb(off("voiceAllowed"), { voice: false }).length, 30);
     assert.strictEqual(wb(off("chatAllowed"), { voice: false }).length, 0);
-    assert.strictEqual(wb(off("chatAllowed"), { voice: true }).length, 29);
-    // "User only": it may look and point, nothing else
+    assert.strictEqual(wb(off("chatAllowed"), { voice: true }).length, 30);
+    // "User only": it may look, point and save files, nothing that draws
     const userOnly = wb({ ...base(), whiteboard: { ...base().whiteboard, collaborationMode: "user_only" } }, {});
-    assert.deepStrictEqual(new Set(userOnly.map((t) => t.name)), new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot", "whiteboard_point_at", "whiteboard_set_view", "whiteboard_show"]));
+    assert.deepStrictEqual(new Set(userOnly.map((t) => t.name)), new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot", "whiteboard_save_files", "whiteboard_point_at", "whiteboard_set_view", "whiteboard_show"]));
     // A cloud AI that must not see their things can't read the board
     const withheld = new Set(wb(base(), { withhold: true }).map((t) => t.name));
     assert.ok(!withheld.has("whiteboard_read_board") && !withheld.has("whiteboard_read_source") && !withheld.has("whiteboard_snapshot") && withheld.has("whiteboard_write_text"));

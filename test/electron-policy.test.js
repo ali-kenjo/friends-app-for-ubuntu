@@ -55,3 +55,33 @@ test("the desktop app's own localhost address is trusted, other ports and the IP
   assert.strictEqual(policy.navigationAllowed("http://127.0.0.1:38417/", WINDOW_ORIGIN), false);
   assert.strictEqual(policy.openAction("https://accounts.google.com/o/oauth2/auth", WINDOW_ORIGIN), "popup");
 });
+
+describe("Whiteboard folder desktop policy (1.3, B.5)", () => {
+  test("allows user folders and refuses root, relative paths, NUL bytes, and system directories", () => {
+    assert.strictEqual(policy.folderPathAllowed("/home/user/Documents/Friends/Whiteboards"), true);
+    assert.strictEqual(policy.folderPathAllowed("/home/user/Dokumente/Friends/Whiteboards"), true);
+    assert.strictEqual(policy.folderPathAllowed("/"), false);
+    assert.strictEqual(policy.folderPathAllowed("relative/path"), false);
+    assert.strictEqual(policy.folderPathAllowed("/etc"), false);
+    assert.strictEqual(policy.folderPathAllowed("/etc/friends"), false);
+    assert.strictEqual(policy.folderPathAllowed("/usr/local"), false);
+    assert.strictEqual(policy.folderPathAllowed("/proc/self"), false);
+    assert.strictEqual(policy.folderPathAllowed("/home/user/bad\0path"), false);
+  });
+
+  test("shell.openPath only opens the configured folder or a subfolder strictly inside it", () => {
+    const root = "/home/user/Documents/Friends/Whiteboards";
+    assert.strictEqual(policy.openFolderAllowed(root, root), true);
+    assert.strictEqual(policy.openFolderAllowed(`${root}/Project Plan`, root), true);
+    assert.strictEqual(policy.openFolderAllowed(`${root}/../Other`, root), false);
+    assert.strictEqual(policy.openFolderAllowed("/home/user/Documents", root), false);
+    assert.strictEqual(policy.openFolderAllowed("/etc", root), false);
+  });
+
+  test("CLI / double-click file argument accepts only .friends-board files", () => {
+    assert.strictEqual(policy.boardFileArgAllowed("/home/user/Documents/Plan.friends-board"), true);
+    assert.strictEqual(policy.boardFileArgAllowed("--no-sandbox"), false);
+    assert.strictEqual(policy.boardFileArgAllowed("/home/user/notes.txt"), false);
+    assert.strictEqual(policy.boardFileArgAllowed("/home/user/a\0.friends-board"), false);
+  });
+});

@@ -220,6 +220,10 @@ const DEFAULTS = {
     writingStyle: "marker", // marker | chalk | print | cursive | plain
     writingSpeed: "normal", // slow | normal | fast
     lookWhileWriting: "auto", // 1.3: in voice mode the camera frames the board while the robot writes: auto | never
+    filesFolder: "", // 1.3 (B.5): "" = default (<XDG documents>/Friends/Whiteboards)
+    filesAutoSave: "auto", // 1.3 (B.5): auto (debounced ~5 s + on voice close) | manual
+    filesFormats: { md: true, pdf: true, png: true, svg: false }, // .friends-board is always saved
+    filesHistory: "daily", // 1.3 (B.5): none | daily | every
     markerColor: "#2563eb",
     markerSize: 3,
     askBeforeDrawOverUser: true,
@@ -608,6 +612,11 @@ function sanitize(input) {
   wb.writingStyle = WHITEBOARD.writingStyles.includes(wb.writingStyle) ? wb.writingStyle : DEFAULTS.whiteboard.writingStyle;
   wb.writingSpeed = WHITEBOARD.writingSpeeds.includes(wb.writingSpeed) ? wb.writingSpeed : DEFAULTS.whiteboard.writingSpeed;
   wb.lookWhileWriting = wb.lookWhileWriting === "never" ? "never" : "auto";
+  wb.filesFolder = typeof wb.filesFolder === "string" && wb.filesFolder.length <= 512 && !wb.filesFolder.includes("\0") ? wb.filesFolder.trim() : "";
+  wb.filesAutoSave = wb.filesAutoSave === "manual" ? "manual" : "auto";
+  const fm = wb.filesFormats && typeof wb.filesFormats === "object" ? wb.filesFormats : {};
+  wb.filesFormats = { md: fm.md !== false, pdf: fm.pdf !== false, png: fm.png !== false, svg: fm.svg === true };
+  wb.filesHistory = ["none", "daily", "every"].includes(wb.filesHistory) ? wb.filesHistory : "daily";
   if (!/^#[0-9a-f]{6}$/i.test(wb.markerColor)) wb.markerColor = DEFAULTS.whiteboard.markerColor;
   wb.markerSize = whole(wb.markerSize ?? DEFAULTS.whiteboard.markerSize, 1, 32);
   wb.askBeforeDrawOverUser = wb.askBeforeDrawOverUser !== false;

@@ -29,12 +29,30 @@ try {
       "Type=Application",
       "Name=Friends",
       "Comment=A personal AI chat app, with voice and a 3D companion",
-      "Exec=/opt/friends/friends",
+      "Exec=/opt/friends/friends %f",
       "Icon=friends",
       "Terminal=false",
       "Categories=Network;InstantMessaging;Chat;",
+      "MimeType=application/x-friends-board;",
       "StartupWMClass=Friends",
       "StartupNotify=true",
+      "",
+    ].join("\n")
+  );
+  // MIME association for .friends-board files (1.3, B.5)
+  const mimeDir = path.join(pkgRoot, "usr", "share", "mime", "packages");
+  fs.mkdirSync(mimeDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(mimeDir, "friends-board.xml"),
+    [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">',
+      '  <mime-type type="application/x-friends-board">',
+      "    <comment>Friends Whiteboard</comment>",
+      '    <sub-class-of type="application/json"/>',
+      '    <glob pattern="*.friends-board"/>',
+      "  </mime-type>",
+      "</mime-info>",
       "",
     ].join("\n")
   );
@@ -69,7 +87,7 @@ try {
     ].join("\n")
   );
   const script = (body) => `#!/bin/sh\nset -e\n${body}\n`;
-  fs.writeFileSync(path.join(debian, "postinst"), script("chmod 4755 /opt/friends/chrome-sandbox\ncommand -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true\ncommand -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true"), { mode: 0o755 });
+  fs.writeFileSync(path.join(debian, "postinst"), script("chmod 4755 /opt/friends/chrome-sandbox\ncommand -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true\ncommand -v update-mime-database >/dev/null && update-mime-database /usr/share/mime || true\ncommand -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true"), { mode: 0o755 });
 
   fs.mkdirSync(out, { recursive: true });
   const deb = path.join(out, `friends_${pkg.version}_amd64.deb`);

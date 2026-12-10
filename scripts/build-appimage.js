@@ -60,10 +60,16 @@ async function main() {
     fs.writeFileSync(appRun, '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/lib/friends/friends" --no-sandbox "$@"\n');
     fs.chmodSync(appRun, 0o755);
 
-    // Launcher entry and icon
+    // Launcher entry, MIME type for .friends-board, and icon
     fs.writeFileSync(
       path.join(appDir, "friends.desktop"),
-      ["[Desktop Entry]", "Type=Application", "Name=Friends", "Comment=A personal AI companion that gets things done", "Exec=friends", "Icon=friends", "Terminal=false", "Categories=Network;InstantMessaging;Chat;", "StartupWMClass=Friends", "StartupNotify=true", ""].join("\n")
+      ["[Desktop Entry]", "Type=Application", "Name=Friends", "Comment=A personal AI companion that gets things done", "Exec=friends %f", "Icon=friends", "Terminal=false", "Categories=Network;InstantMessaging;Chat;", "MimeType=application/x-friends-board;", "StartupWMClass=Friends", "StartupNotify=true", ""].join("\n")
+    );
+    const mimeDir = path.join(appDir, "usr", "share", "mime", "packages");
+    fs.mkdirSync(mimeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(mimeDir, "friends-board.xml"),
+      '<?xml version="1.0" encoding="UTF-8"?>\n<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n  <mime-type type="application/x-friends-board">\n    <comment>Friends Whiteboard</comment>\n    <sub-class-of type="application/json"/>\n    <glob pattern="*.friends-board"/>\n  </mime-type>\n</mime-info>\n'
     );
     fs.copyFileSync(path.join(root, "build", "icon.png"), path.join(appDir, "friends.png"));
     fs.symlinkSync("friends.png", path.join(appDir, ".DirIcon"));

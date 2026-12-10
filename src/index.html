@@ -1968,6 +1968,65 @@
             <input type="checkbox" class="toggle" data-setting="whiteboard.showInRecordings">
           </label>
 
+          <div class="subhead"><div>
+            <div class="subhead-title">Whiteboard folder</div>
+            <p class="hint">Each board is saved into its own subfolder on this computer. Local files only; works in Private mode.</p>
+          </div></div>
+          <div class="row wb-files-folder-row">
+            <div><div class="row-label" id="wb-files-folder-label">Folder</div><div class="row-desc" id="wb-files-folder-desc">Where boards are saved as files</div></div>
+            <div class="wb-files-folder-controls">
+              <input type="text" class="field" id="wb-files-folder" dir="ltr" aria-labelledby="wb-files-folder-label" placeholder="~/Documents/Friends/Whiteboards">
+              <button type="button" class="btn small" id="wb-files-change">Change…</button>
+              <button type="button" class="btn small" id="wb-files-open-dir">Open folder</button>
+              <button type="button" class="btn small" id="wb-files-save-now">Save now</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="wb-files-autosave-label">Auto-save</div><div class="row-desc">Save files automatically after changes and when voice mode closes</div></div>
+            <select class="field" data-setting="whiteboard.filesAutoSave" aria-labelledby="wb-files-autosave-label">
+              <option value="auto">Automatically</option>
+              <option value="manual">Only when I ask</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-label" id="wb-files-history-label">Keep history</div><div class="row-desc">Older copies kept in a history subfolder (size-capped)</div></div>
+            <select class="field" data-setting="whiteboard.filesHistory" aria-labelledby="wb-files-history-label">
+              <option value="none">None</option>
+              <option value="daily">Daily snapshots</option>
+              <option value="every">Every save</option>
+            </select>
+          </div>
+          <label class="row">
+            <div><div class="row-label">Board file (.friends-board)</div><div class="row-desc">Always included so you can re-open the board later</div></div>
+            <input type="checkbox" class="toggle" checked disabled aria-label="Board file (.friends-board)">
+          </label>
+          <label class="row">
+            <div><div class="row-label">Markdown (.md)</div><div class="row-desc">Text, notes, checklists, tables and connections with frontmatter</div></div>
+            <input type="checkbox" class="toggle" data-setting="whiteboard.filesFormats.md">
+          </label>
+          <label class="row">
+            <div><div class="row-label">PDF (.pdf)</div><div class="row-desc">All pages in one vector PDF</div></div>
+            <input type="checkbox" class="toggle" data-setting="whiteboard.filesFormats.pdf">
+          </label>
+          <label class="row">
+            <div><div class="row-label">Pictures (.png)</div><div class="row-desc">One PNG picture per page</div></div>
+            <input type="checkbox" class="toggle" data-setting="whiteboard.filesFormats.png">
+          </label>
+          <label class="row">
+            <div><div class="row-label">Drawings (.svg)</div><div class="row-desc">One SVG vector file per page</div></div>
+            <input type="checkbox" class="toggle" data-setting="whiteboard.filesFormats.svg">
+          </label>
+          <div class="row">
+            <div><div class="row-label" id="wb-files-reopen-label">Open a saved board</div><div class="row-desc">Re-open a .friends-board from your folder or choose a file</div></div>
+            <div class="wb-files-folder-controls">
+              <select class="field" id="wb-files-saved" aria-labelledby="wb-files-reopen-label"></select>
+              <button type="button" class="btn small" id="wb-files-open-saved">Open</button>
+              <button type="button" class="btn small" id="wb-files-import-btn">Choose file…</button>
+              <input type="file" id="wb-files-import" accept=".friends-board,.json" hidden>
+            </div>
+          </div>
+          <p class="hint" id="wb-files-status" role="status" aria-live="polite"></p>
+
           <div class="row"><div><div class="row-label">The board itself</div><div class="row-desc">Other boards, earlier versions and saving a copy are on the whiteboard page</div></div><button type="button" class="btn small" id="robot-open-board-2">Open the whiteboard</button></div>
           </div>
 

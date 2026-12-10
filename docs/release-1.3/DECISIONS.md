@@ -262,6 +262,26 @@ Things that could not be verified here are listed under "Not verifiable here" at
   a wave. Multiple changes queue cleanly, speech is never blocked, and Escape / "just do it" / "skip" / interrupting
   voice / user edits skip straight to the final room. Instant mode, Low graphics, reduced motion, or > 8 changes apply
   at once with a brief highlight ring on what changed.
+- **D41 Whiteboard folder: pure-JS vector PDF + page-rendered PNGs, written atomically server-side (`server/whiteboard-files.js`).**
+  `src/js/whiteboard/pdf.mjs` writes real multi-page vector PDF 1.4 directly from the board document (zero external
+  dependencies, works identically offline in Node, browser, and Electron, searchable text and crisp vector shapes/paths/
+  connectors/tables/checklists). `src/js/whiteboard/markdown.mjs` writes YAML frontmatter (`title`, `id`, `updated`,
+  `pages`) + Obsidian-friendly Markdown including connectors as lists. SVGs use `render.mjs`'s `toSVG`. PNGs are
+  rendered per page in the page via `renderPageTo` (offscreen 1600×1000 canvas) and posted to
+  `POST /api/whiteboards/:id/files/save` (validated for PNG magic bytes and ≤ 10 MB per file). All writes are atomic
+  (`.tmp` + rename) with strict path-escape and symlink rejection (`lstatSync`). Local files only — works in Private
+  mode; backups include the folder setting in `settings.json`, not the external folder contents.
+- **D42 Default whiteboard folder resolves XDG Documents (`xdg-user-dir DOCUMENTS`) and stays isolated in tests.**
+  For real users on Linux, `xdg-user-dir DOCUMENTS` finds the localized folder (e.g. `~/Dokumente/Friends/Whiteboards`),
+  falling back to `~/Documents/Friends/Whiteboards` (same on macOS/Windows). When `FRIENDS_DATA_DIR` points to a
+  non-default/scratch folder (tests), the default stays inside `<FRIENDS_DATA_DIR>/whiteboard-files` unless overridden
+  via `FRIENDS_WHITEBOARD_DIR` or `settings.whiteboard.filesFolder`, so test runs never touch the user's Documents folder.
+- **D43 Desktop folder picker, Open folder, and `.friends-board` file association.**
+  Electron registers `setDesktopWhiteboard({ pickFolder, openFolder })` on `server/server.js` (no preload/IPC surface
+  added), guarded by `electron/policy.js` (`folderPathAllowed`, `openFolderAllowed`, `boardFileArgAllowed`). Both
+  `scripts/build-deb.js` and `scripts/build-appimage.js` add `%f`, `MimeType=application/x-friends-board;`, and
+  `usr/share/mime/packages/friends-board.xml`; `electron/main.js` imports and opens a `.friends-board` passed on launch
+  or `second-instance`.
 
 ---
 

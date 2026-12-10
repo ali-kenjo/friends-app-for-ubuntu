@@ -34,6 +34,7 @@ const notifications = require("./notifications");
 const { say, noteBrowser } = require("./say");
 const google = require("./google");
 const whiteboard = require("./whiteboard");
+const whiteboardFiles = require("./whiteboard-files");
 const rooms = require("./rooms");
 const whiteboardSources = require("./whiteboard-sources");
 const whiteboardLinks = require("./whiteboard-links");
@@ -176,8 +177,8 @@ function notFound(message) {
   throw Object.assign(new Error(message), { http: 404 });
 }
 
-async function readJson(req) {
-  const body = await readBody(req, 5 * 1024 * 1024);
+async function readJson(req, maxBytes = 5 * 1024 * 1024) {
+  const body = await readBody(req, maxBytes);
   return body.length ? JSON.parse(body.toString("utf8")) : {};
 }
 
@@ -772,6 +773,10 @@ function setNativeNotify(fn) {
   nativeNotify = fn;
 }
 
+function setDesktopWhiteboard(handlers) {
+  whiteboardFiles.setDesktopHandlers(handlers);
+}
+
 // ---------- Backups (Settings → Data) ----------
 // A backup is of what is saved: a board that changed a moment ago is saved first
 backup.beforeSnapshot(() => whiteboard.flush());
@@ -869,6 +874,47 @@ const routes = [
   ["GET", /^\/api\/whiteboards\/active$/, (req, id, url) => whiteboard.getActive(url.searchParams.get("scope") || "general", url.searchParams.get("scopeId") || "")],
   ["GET", /^\/api\/whiteboards\/current$/, () => whiteboard.current()],
   ["PUT", /^\/api\/whiteboards\/current$/, async (req) => whiteboard.setCurrent(String((await readJson(req)).id || ""))],
+  // The whiteboard folder on disk (1.3, B.5: .friends-board, .md, .pdf, .png, .svg, history)
+  ["GET", /^\/api\/whiteboards\/files\/status$/, () => whiteboardFiles.status(settings.get())],
+  ["GET", /^\/api\/whiteboards\/files\/list$/, () => ({ boards: whiteboardFiles.listSavedBoards(settings.get()) })],
+  ["POST", /^\/api\/whiteboards\/files\/folder$/, async (req) => {
+    const b = await readJson(req);
+    const raw = typeof b.folder === "string" ? b.folder.trim() : "";
+    if (raw) {
+      const v = whiteboardFiles.validateFolder(raw);
+      if (!v.ok) throw Object.assign(new Error(v.error), { http: 400 });
+      settings.patch({ whiteboard: { filesFolder: v.path } });
+    } else {
+      settings.patch({ whiteboard: { filesFolder: "" } });
+    }
+    return whiteboardFiles.status(settings.get());
+  }],
+  ["POST", /^\/api\/whiteboards\/files\/pick$/, async () => {
+    const res = await whiteboardFiles.pickFolder(settings.get());
+    if (!res.ok) throw Object.assign(new Error(res.error), { http: 400 });
+    if (!res.cancelled && res.folder) settings.patch({ whiteboard: { filesFolder: res.folder } });
+    return { ...res, status: whiteboardFiles.status(settings.get()) };
+  }],
+  ["POST", /^\/api\/whiteboards\/files\/open-folder$/, async (req) => {
+    const b = await readJson(req).catch(() => ({}));
+    const res = await whiteboardFiles.openFolder(settings.get(), typeof b.id === "string" ? b.id : "");
+    if (!res.ok) throw Object.assign(new Error(res.error), { http: 400 });
+    return res;
+  }],
+  ["POST", /^\/api\/whiteboards\/files\/open$/, async (req) => {
+    const b = await readJson(req, 16 * 1024 * 1024);
+    if (typeof b.path === "string" && b.path.trim()) {
+      return whiteboardFiles.importBoardFile(b.path, { settings: settings.get(), allowOutside: false });
+    }
+    if (b.data) return whiteboardFiles.importBoardData(b.data);
+    throw Object.assign(new Error("Choose a .friends-board file to open."), { http: 400 });
+  }],
+  ["POST", /^\/api\/whiteboards\/([\w-]+)\/files\/save$/, async (req, id) => {
+    const doc = whiteboard.get(id);
+    if (!doc) notFound("Whiteboard not found");
+    const b = await readJson(req, 25 * 1024 * 1024);
+    return whiteboardFiles.saveBoard(doc, { settings: settings.get(), pngs: Array.isArray(b.pngs) ? b.pngs : [] });
+  }],
   ["GET", /^\/api\/whiteboards\/([\w-]+)$/, (req, id) => whiteboard.get(id) || notFound("Whiteboard not found")],
   ["PUT", /^\/api\/whiteboards\/([\w-]+)$/, async (req, id) => whiteboard.save(id, await readJson(req))],
   ["PATCH", /^\/api\/whiteboards\/([\w-]+)$/, async (req, id) => whiteboard.patch(id, await readJson(req))],
@@ -1367,4 +1413,4 @@ function start(port = PORT, host = HOST, opts = {}) {
 
 if (require.main === module) start();
 
-module.exports = { start, handle, computeAllowedHosts, setNativeNotify, setPower, setRequireAuthForTesting: (v) => (serverRequiresAuth = v) };
+module.exports = { start, handle, computeAllowedHosts, setNativeNotify, setPower, setDesktopWhiteboard, setRequireAuthForTesting: (v) => (serverRequiresAuth = v) };

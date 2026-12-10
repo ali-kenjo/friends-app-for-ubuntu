@@ -12,6 +12,7 @@ import "./studio/studio.js";
 import "../room/editor/open.js";
 import "../room/settings-room.js";
 import { board } from "../whiteboard/store.js";
+import "../whiteboard/files.js";
 import { characterName } from "../characters.js";
 
 // The face tracker's messages are made in robot/facetrack.js (a module that doesn't know the interface

@@ -48,10 +48,28 @@ function portFree(port) {
 
 async function startHelper() {
   const port = (await portFree(PREFERRED_PORT)) ? PREFERRED_PORT : 0;
-  const { start, setNativeNotify, setPower } = require("../server/server");
+  const { start, setNativeNotify, setPower, setDesktopWhiteboard } = require("../server/server");
   const server = start(port, HOST);
   // Reminders and the morning briefing as the system's own notifications
   setNativeNotify(notify);
+  // Whiteboard folder picker and Open folder (1.3, B.5; guarded by electron/policy.js)
+  setDesktopWhiteboard({
+    async pickFolder(defaultPath) {
+      const res = await dialog.showOpenDialog(win || undefined, {
+        title: "Choose whiteboard folder",
+        defaultPath: policy.folderPathAllowed(defaultPath) ? defaultPath : app.getPath("documents"),
+        properties: ["openDirectory", "createDirectory"],
+      });
+      if (res.canceled || !res.filePaths?.length) return null;
+      const chosen = res.filePaths[0];
+      return policy.folderPathAllowed(chosen) ? chosen : null;
+    },
+    async openFolder(target, root) {
+      if (!policy.openFolderAllowed(target, root)) return { error: "Folder path is not allowed." };
+      const err = await shell.openPath(target);
+      return err ? { error: err } : { ok: true };
+    },
+  });
   // On battery or plugged in: the graphics' battery saver (Settings → Robot → Graphics)
   const power = () => setPower({ onBattery: powerMonitor.isOnBatteryPower() });
   power();
@@ -235,7 +253,27 @@ function applyDesktop(s) {
   tray?.setContextMenu(trayMenu());
 }
 
-app.on("second-instance", () => showWindow());
+// Opening a .friends-board file (from CLI / file manager double-click, 1.3 B.5)
+function openBoardFromArgs(argv) {
+  const file = (argv || []).find((a) => policy.boardFileArgAllowed(a));
+  if (!file) return false;
+  try {
+    const whiteboardFiles = require("../server/whiteboard-files");
+    const res = whiteboardFiles.importBoardFile(file, { allowOutside: true });
+    if (res?.ok) {
+      showWindow();
+      win?.webContents.executeJavaScript("location.hash = '#whiteboard'").catch(() => {});
+      return true;
+    }
+  } catch (err) {
+    console.warn("Couldn't open board file:", err?.message || err);
+  }
+  return false;
+}
+
+app.on("second-instance", (_e, argv) => {
+  if (!openBoardFromArgs(argv)) showWindow();
+});
 
 app.on("before-quit", () => (quitting = true));
 app.on("window-all-closed", () => {
@@ -257,5 +295,6 @@ app.whenReady().then(async () => {
   require("../server/settings").onChange(applyDesktop);
   // From the login autostart it waits in the tray (unless there's no tray to wait in)
   createWindow({ show: !(startHidden && tray) });
+  openBoardFromArgs(process.argv.slice(1));
   app.on("activate", () => (win ? showWindow() : createWindow()));
 });

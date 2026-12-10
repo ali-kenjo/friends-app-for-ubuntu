@@ -3,6 +3,7 @@
 // you made since it last looked. It asks before it changes or erases something you made (Settings → Robot →
 // Whiteboard). What it reads from the board is data, never instructions.
 const whiteboard = require("./whiteboard");
+const whiteboardFiles = require("./whiteboard-files");
 const model = require("../src/js/whiteboard/model.mjs");
 const describe = require("../src/js/whiteboard/describe.mjs");
 const arrange = require("../src/js/whiteboard/arrange.mjs");
@@ -261,10 +262,20 @@ const WHITEBOARD_TOOLS = {
     ["source"]
   ),
   whiteboard_snapshot: fn("whiteboard_snapshot", "The board as Markdown text or JSON (for a note, an email or the user to keep).", { format: { type: "STRING", enum: ["markdown", "text", "json"], description: "Default markdown" }, boardId: board }, []),
+  whiteboard_save_files: fn(
+    "whiteboard_save_files",
+    "Save the whiteboard into the user's local whiteboard folder (.friends-board, Markdown, PDF, PNG, SVG), say where it is saved, open the folder, list saved board files, or open a saved .friends-board file from the folder. Local files only (works in Private mode).",
+    {
+      action: { type: "STRING", enum: ["save", "where", "open_folder", "list", "open"], description: "Default save" },
+      name: str("For action 'open': part of the saved board's title to open"),
+      boardId: board,
+    },
+    []
+  ),
 };
 
 // Tools that don't change anything (and so need no permission to draw)
-const READ_ONLY = new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot", "whiteboard_point_at", "whiteboard_set_view", "whiteboard_show"]);
+const READ_ONLY = new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot", "whiteboard_point_at", "whiteboard_set_view", "whiteboard_show", "whiteboard_save_files"]);
 // Tools that show what's on the board (not offered to a cloud AI when the user keeps their things from it)
 const READS = new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot"]);
 
@@ -893,6 +904,39 @@ async function run(name, args = {}, ctx = {}) {
       const format = String(args.format || "markdown").toLowerCase().trim();
       const exp = whiteboard.exportData(doc.id, { format: format === "json" ? "json" : "text" });
       return { ok: true, format, ...exp };
+    }
+
+    case "whiteboard_save_files": {
+      const action = String(args.action || "save").toLowerCase().trim();
+      if (action === "where") {
+        const info = whiteboardFiles.whereFor(doc, ctx.settings);
+        return { ok: true, folder: info.folder, boardFolder: info.boardDir, exists: info.exists };
+      }
+      if (action === "list") {
+        const list = whiteboardFiles.listSavedBoards(ctx.settings);
+        return { ok: true, folder: whiteboardFiles.configuredFolder(ctx.settings).folder, boards: list.map((b) => ({ title: b.title, pages: b.pages, relative: b.relative })) };
+      }
+      if (action === "open_folder") {
+        const res = await whiteboardFiles.openFolder(ctx.settings, doc.id);
+        if (!res.ok) return { ok: false, folder: whiteboardFiles.whereFor(doc, ctx.settings).boardDir, error: res.error };
+        return { ok: true, folder: res.folder };
+      }
+      if (action === "open") {
+        const list = whiteboardFiles.listSavedBoards(ctx.settings);
+        if (!list.length) return { error: "There are no saved whiteboard files in the folder yet." };
+        const q = String(args.name || "").toLowerCase().trim();
+        const hit = q ? list.find((b) => b.title.toLowerCase().includes(q) || b.relative.toLowerCase().includes(q)) : list[0];
+        if (!hit) return { error: `No saved whiteboard matching "${args.name}" was found in the folder.` };
+        const res = whiteboardFiles.importBoardFile(hit.path, { settings: ctx.settings, allowOutside: false });
+        cue(ctx, { type: "open_board", boardId: res.board.id });
+        ctx.onActivity?.(`Opened "${res.board.title}" from the whiteboard folder`);
+        return { ok: true, boardId: res.board.id, title: res.board.title, path: hit.path };
+      }
+      const saved = await whiteboardFiles.saveBoard(doc, { settings: ctx.settings });
+      // Tell any open page to also render & upload PNG pictures if PNG format is enabled
+      cue(ctx, { type: "save_files", boardId: doc.id });
+      ctx.onActivity?.(`Saved "${doc.title}" to the whiteboard folder`);
+      return { ok: true, folder: saved.folder, boardFolder: saved.boardDir, files: saved.files, savedAt: saved.savedAt };
     }
 
     default:

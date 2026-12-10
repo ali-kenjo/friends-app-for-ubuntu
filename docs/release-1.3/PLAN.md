@@ -165,11 +165,21 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 13. B.5 Whiteboard folder
 
-- [ ] 13.1 Setting Folder (XDG documents), Change… (Electron dialog / validated path field), Open folder;
-      server path checks (no traversal, no symlinks, atomic, size limits); electron policy tests.
-- [ ] 13.2 Files per board: `.friends-board`, `.md` (frontmatter), `.pdf` (real PDF), PNG per page, optional SVG.
-- [ ] 13.3 Formats, Auto-save (debounced ~5 s + on voice close) vs Only when I ask, Keep history (cap).
-- [ ] 13.4 Re-open (Settings, voice command), `whiteboard_save_files` tool, file association (deb/AppImage).
+- [x] 13.1 Setting Folder (`whiteboard.filesFolder`, XDG `xdg-user-dir DOCUMENTS` → `~/Dokumente/Friends/Whiteboards`,
+      fallback `~/Documents/Friends/Whiteboards`, test-dir safe, D42), Change… (Electron native dialog / browser
+      validated path field), Open folder (`shell.openPath`); strict server path checks (no traversal, no symlinks, no
+      system dirs, atomic writes, size limits) in `server/whiteboard-files.js`; Electron policy tests in
+      `test/electron-policy.test.js` (D43).
+- [x] 13.2 Files per board in `<folder>/<safe title>/` (disambiguated on title clash): `<title>.friends-board` (always),
+      `<title>.md` (YAML frontmatter + connectors as lists, `src/js/whiteboard/markdown.mjs`), `<title>.pdf` (real
+      multi-page vector PDF 1.4, `src/js/whiteboard/pdf.mjs`, D41), `<title> - page N.png` (rendered per page in browser),
+      optional `<title> - page N.svg` (`toSVG`).
+- [x] 13.3 Settings → Robot → Whiteboard → Whiteboard folder: Formats (`md`, `pdf`, `png`, `svg`; `.friends-board`
+      always on), Auto-save (`auto` debounced 5 s + on voice close vs `manual`), Keep history (`none` | `daily` | `every`
+      in `history/`, capped at 50 MB / 50 snapshots). Verified in browser en/de/ar RTL (`test/e2e/whiteboard-folder.test.js`).
+- [x] 13.4 Re-open (Settings dropdown + file picker + AI tool `whiteboard_save_files` action `open`/`list`/`save`/`where`/
+      `open_folder`, works in Private mode); `.friends-board` MIME association (`application/x-friends-board`) in
+      `scripts/build-deb.js`, `scripts/build-appimage.js`, and `electron/main.js` (launch & `second-instance`).
 
 ## 14. Polish
 
@@ -183,10 +193,10 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 13 B.5 Whiteboard folder
-**Last good commit:** see `git log -1` (844+ unit tests, check, lint, i18n 5048/5048; hands-on voice/Show-it-doing-it e2e 3/3)
-**In progress:** Starting 13.1–13.4: whiteboard folder setting (XDG documents dir, Change/Open folder), server file writer (`server/whiteboard-files.js` + pure vector PDF writer), formats (`.friends-board`, `.md` with YAML frontmatter, `.pdf`, PNG per page, optional SVG), auto-save + history with cap, re-open, `whiteboard_save_files` AI tool, Electron policy tests + deb/AppImage `.friends-board` file association.
-**Next action:** Build `server/whiteboard-files.js` + `src/js/whiteboard/pdf.mjs` (or `server/whiteboard-pdf.js`), settings & endpoints, Electron folder picker/opener & policy tests, Settings → Robot → Whiteboard → Folder UI, page auto-save + PNG render uploader, AI tool `whiteboard_save_files`, file association in deb/AppImage/Electron.
+**Current step:** 14 Polish, docs, version 1.3.0, and final gates
+**Last good commit:** see `git log -1` (check, lint, i18n 5088/5088; whiteboard-folder e2e en/de/ar green)
+**In progress:** Step 14 polish pass: extend `scripts/a11y.js` to cover Edit in place, board focus, and new Settings; run per-tier perf comparison against B2; update README, CHANGELOG ("Unreleased"), `docs/design/room.md`, `docs/design/whiteboard.md`; bump `package.json` to `1.3.0`; run full `npm test` + a11y + e2e gates in a worktree snapshot; write final report.
+**Next action:** Complete Step 14.1–14.6 cleanly and run final verification gates.
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
