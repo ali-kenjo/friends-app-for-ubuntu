@@ -294,6 +294,8 @@ function applySettings(s) {
     interactive: r.interactive !== false,
     // Settings → Robot → Camera: the free camera in the live and voice view (robot/freecam-host.js)
     camera: r.camera,
+    // Settings → Robot → Where it looks (robot/gaze.mjs)
+    gaze: r.gaze || "you",
     cameraFriendly: filming.on && filming.cameraFriendly,
     largerFace: filming.on && filming.largerFace,
     filming: filming.on,
@@ -359,7 +361,7 @@ let faceBlocked = false; // a failure waits for the setting to be switched again
 
 function syncFace() {
   const s = getSettings();
-  const wanted = Boolean(s?.robot?.followFace) && [...hosts.values()].some((h) => h.visible) && !document.hidden;
+  const wanted = facesWanted(s) && [...hosts.values()].some((h) => h.visible) && !document.hidden;
   if (wanted && !tracker.running && !faceBlocked) {
     tracker.start().then(() => {
       if (["blocked", "busy", "none", "error"].includes(faceStatus.state)) faceBlocked = true;
@@ -369,10 +371,12 @@ function syncFace() {
   }
 }
 
+// "Where it looks: Follow my face" (1.3; 1.2's followFace switch until the helper has answered)
+const facesWanted = (s) => (s?.robot?.gaze ? s.robot.gaze === "face" : Boolean(s?.robot?.followFace));
 let followFace = false;
 onSettings((s) => {
-  if (s.robot.followFace !== followFace) {
-    followFace = s.robot.followFace;
+  if (facesWanted(s) !== followFace) {
+    followFace = facesWanted(s);
     faceBlocked = false;
     if (!followFace) {
       tracker.stop();

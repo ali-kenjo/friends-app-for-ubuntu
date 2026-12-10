@@ -244,7 +244,7 @@ onSettings((s) => {
 
 // ---------- "Follow my face" ----------
 const faceStatus = document.getElementById("robot-face-status");
-const FACE_HINT = t("Its eyes follow you through the webcam. Everything stays on this computer.");
+const FACE_HINT = t("Where its head and eyes turn while it listens and talks");
 const indicator = document.getElementById("face-indicator");
 const indicatorText = document.getElementById("face-indicator-text");
 
@@ -262,7 +262,13 @@ document.addEventListener("friends:robot-face", (e) => {
   indicator.setAttribute("aria-label", t("Follow my face: {state}. Switch it off.", { state: said || state }));
 });
 
-indicator.addEventListener("click", () => updateSettings((s) => (s.robot.followFace = false)));
+// Switching it off from the indicator: it looks at you (the camera) instead
+indicator.addEventListener("click", () =>
+  updateSettings((s) => {
+    s.robot.gaze = "you";
+    s.robot.followFace = false;
+  })
+);
 
 // ---------- Your own model ----------
 function showModel(info, extra = {}) {

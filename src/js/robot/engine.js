@@ -12,6 +12,7 @@
 // tone mapping, and chroma keys get no shadow and no glow.
 import * as THREE from "three";
 import { FreeCamHost } from "./freecam-host.js";
+import { relativeAngles, toAnimator, usesCamera, youOnFloor } from "./gaze.mjs";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
@@ -1138,7 +1139,10 @@ export class RobotEngine {
     const state = ["speaking", "streaming"].includes(s) ? "talking" : ["listening", "hearing"].includes(s) ? "listening" : ["thinking", "waiting", "busy", "connecting"].includes(s) ? "thinking" : "idle";
     const prevYaw = this.base.yaw;
     // stay: "Roam the room" off (Settings → Robot → Scene and camera, or the voice toolbar): it stays put unless asked
-    const ctx = { state, filming: Boolean(this.look.filming), reducedMotion: this.reducedMotion.matches, mood: a.pose.mood, awaySec: Math.max(0, a.t - a.lastActivity), stay: this.look.roam === false };
+    // "Where it looks" (1.3): you are where the camera is; it turns to it and its eyes find it while it listens or talks
+    const gazeSetting = this.look.gaze || "you";
+    const camPos = this.camera.position;
+    const ctx = { state, filming: Boolean(this.look.filming), reducedMotion: this.reducedMotion.matches, mood: a.pose.mood, awaySec: Math.max(0, a.t - a.lastActivity), stay: this.look.roam === false, you: youOnFloor(gazeSetting, [camPos.x, camPos.y, camPos.z]) };
     let out = b.out;
     // (the editor's Simulate can run it faster)
     const fast = dt * Math.min(10, Math.max(1, this.active?.options.behaveSpeed || 1));
@@ -1150,17 +1154,20 @@ export class RobotEngine {
     a.setRoomPose({ ...out, turnRate });
     a.options.roam = out.moving || !out.roam ? 0 : Math.min(0.35, a.options.roam);
     // A point to look at (what it's doing, a chosen thing, a marker): turned into the animator's look
+    const head = (this.gazeHead ||= { x: 0, z: 0, yaw: 0, headY: 1, angles: { yaw: 0, pitch: 0 }, look: { x: 0, y: 0 } });
+    head.x = out.x;
+    head.z = out.z;
+    head.yaw = out.yaw;
+    head.headY = 1.0 + this.base.y;
     if (out.gaze.point) {
-      const dx = out.gaze.point[0] - out.x;
-      const dz = out.gaze.point[2] - out.z;
-      const dy = out.gaze.point[1] - 1.0 - this.base.y;
-      const r = (-out.yaw * Math.PI) / 180;
-      const lx = dx * Math.cos(r) + dz * Math.sin(r);
-      const lz = -dx * Math.sin(r) + dz * Math.cos(r);
-      const yaw = Math.atan2(lx, Math.max(0.05, lz));
-      const pitch = Math.atan2(dy, Math.hypot(lx, lz));
-      a.lookAt({ x: clamp(yaw / 0.9, -1.2, 1.2), y: clamp(pitch / 0.6, -1, 1), duration: 0.3 });
-    }
+      toAnimator(relativeAngles(head, out.gaze.point, head.angles), head.look);
+      a.lookAt({ x: head.look.x, y: head.look.y, duration: 0.3 });
+      a.setCameraGaze(null);
+    } else if (usesCamera(gazeSetting, state)) {
+      // At you: the camera, wherever you fly it (with "Follow my face", the face moves the look around it)
+      toAnimator(relativeAngles(head, [camPos.x, camPos.y, camPos.z], head.angles), head.look);
+      a.setCameraGaze(head.look);
+    } else a.setCameraGaze(null);
     this.quiet = out.quiet;
   }
 

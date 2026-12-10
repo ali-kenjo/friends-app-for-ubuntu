@@ -1961,7 +1961,7 @@
           <div class="subhead"><div>
             <div class="subhead-title">The AI moves it</div>
             <p class="hint">Without these, the robot still reads the mood from the words.</p>
-          </div><button type="button" class="btn small" data-reset-settings="robot.aiGestures robot.smartMoods robot.ai robot.seat robot.followFace robot.eyesFollowCursor robot.interactive" data-group="Behaviour" aria-label="Reset Behaviour">Reset</button></div>
+          </div><button type="button" class="btn small" data-reset-settings="robot.aiGestures robot.smartMoods robot.ai robot.permissions robot.confirmOwn robot.seat robot.gaze robot.followFace robot.eyesFollowCursor robot.interactive" data-group="Behaviour" aria-label="Reset Behaviour">Reset</button></div>
           <label class="row">
             <div><div class="row-label">In voice mode</div><div class="row-desc">The AI can choose moods and gestures itself</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.aiGestures.voice">
@@ -2099,10 +2099,15 @@
             </div>
           </div>
 
-          <label class="row">
-            <div><div class="row-label">Follow my face</div><div class="row-desc" id="robot-face-status">Its eyes follow you through the webcam. Everything stays on this computer.</div></div>
-            <input type="checkbox" class="toggle" data-setting="robot.followFace">
-          </label>
+          <div class="row">
+            <div><div class="row-label" id="robot-gaze-label">Where it looks</div><div class="row-desc" id="robot-face-status">Where its head and eyes turn while it listens and talks</div></div>
+            <div class="seg" role="radiogroup" aria-labelledby="robot-gaze-label" aria-describedby="robot-gaze-about" data-choice="robot.gaze">
+              <button type="button" role="radio" data-value="you" title="Head and eyes find the camera, wherever you move it, while it listens and talks">At you</button>
+              <button type="button" role="radio" data-value="face" title="Its eyes follow you through the webcam. Everything stays on this computer.">Follow my face</button>
+              <button type="button" role="radio" data-value="natural" title="It looks where you sit and at the pointer, as before">Natural</button>
+            </div>
+          </div>
+          <p class="hint" id="robot-gaze-about">At you: head and eyes find the camera, wherever you move it, while it listens and talks. Follow my face: through the webcam, everything stays on this computer. Natural: where you sit and the pointer, as before.</p>
           <label class="row">
             <div><div class="row-label">Eyes follow the pointer</div><div class="row-desc">When the pointer is near the robot, its eyes follow it</div></div>
             <input type="checkbox" class="toggle" data-setting="robot.eyesFollowCursor">
@@ -3457,7 +3462,14 @@
       <label class="voice-record-row"><span>Roam the room</span><input type="checkbox" class="toggle" data-setting="robot.roam"></label>
       <label class="voice-record-row"><span>Room effects</span><input type="checkbox" class="toggle" data-setting="robot.world"></label>
       <label class="voice-record-row"><span>Cinematic camera</span><input type="checkbox" class="toggle" data-setting="robot.cinematic"></label>
-      <label class="voice-record-row"><span>Follow my face</span><input type="checkbox" class="toggle" data-setting="robot.followFace"></label>
+      <div class="voice-record-row">
+        <span id="voice-scene-gaze">It looks</span>
+        <div class="voice-seg" role="radiogroup" aria-labelledby="voice-scene-gaze" data-choice="robot.gaze">
+          <button type="button" role="radio" data-value="you">At you</button>
+          <button type="button" role="radio" data-value="face">My face</button>
+          <button type="button" role="radio" data-value="natural">Natural</button>
+        </div>
+      </div>
     </div>
 
     <div class="voice-middle">

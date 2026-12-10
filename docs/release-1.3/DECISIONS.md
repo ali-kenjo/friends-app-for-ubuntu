@@ -131,6 +131,18 @@ Things that could not be verified here are listed under "Not verifiable here" at
   says the main keys, so keyboard users Tab to it and fly; clicking the room focuses it. Its keys only act while it
   (or the page itself) has the focus: never on a toolbar button, a field, a menu or a dialog.
 
+- **D21 "Where it looks" replaces "Follow my face".** One setting, `robot.gaze`: `you` (default), `face`,
+  `natural`. A 1.2 file with "Follow my face" on becomes `face`; `robot.followFace` is kept in step with it (code
+  and older bundles that read it still work). The two switches (Settings → Robot → Behaviour, voice mode's scene
+  popover) became the three-way choice; the webcam indicator's "switch it off" now picks `you`.
+- **D22 How it looks at the camera.** While it listens or talks, "you" for the behaviour engine is the camera's
+  place on the floor: its hold-facing follows the camera, so the body turns in place when you fly round it (that's
+  the "head limit, then the body turns" of the brief: the head and eyes take the camera's direction at once through
+  the animator, and the body catches up at its turn rate). Idle and thinking it looks around as before. A thing it
+  is using (`out.gaze.point`) still wins, and so does an explicit "look at …" (`lookAt`), the director's speech
+  gestures are added on top as before. With `face`, the webcam face moves the look around the camera's direction;
+  in `you` and `face` the camera wins over the pointer (the pointer still steers it in `natural`).
+
 ---
 
 ## Not verifiable here

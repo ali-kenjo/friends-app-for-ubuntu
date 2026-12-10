@@ -249,6 +249,17 @@ export class Animator {
     return this.moveTarget;
   }
 
+  // Where the camera is from its head (1.3, "Where it looks: at you"), in look units; null: not looking at it
+  setCameraGaze(look) {
+    if (!look) {
+      this.camGaze = null;
+      return;
+    }
+    const g = (this.camGaze ||= { x: 0, y: 0 });
+    g.x = Number.isFinite(look.x) ? look.x : 0;
+    g.y = Number.isFinite(look.y) ? look.y : 0;
+  }
+
   // Look toward a named target or explicit gaze coordinate (-1..1)
   lookAt({ target = "user", x = null, y = null, duration = 5 } = {}) {
     this.wakeFromNap();
@@ -986,12 +997,18 @@ export class Animator {
       if (this.t <= this.lookTarget.until) [x, y] = [this.lookTarget.x, this.lookTarget.y];
       else this.lookTarget = null;
     }
+    // At you (1.3): the camera, wherever it is; your face (when followed) moves the look around it
+    const atCamera = this.camGaze && !this.lookTarget && (mode === "audience" || mode === "user");
+    if (atCamera) {
+      x = this.camGaze.x + (this.face ? this.face.x * 0.45 : 0);
+      y = this.camGaze.y + (this.face ? this.face.y * 0.35 : 0);
+    }
     // Your mouse (or finger) wins for a few seconds after it moves, unless the webcam sees you or eyesFollowCursor is off
     const ptr = this.options.eyesFollowCursor !== false ? this.pointer : null;
-    if (ptr && !this.face && !this.lookTarget && this.t - ptr.at < 5 && (mode === "audience" || mode === "user")) [x, y] = [ptr.x, ptr.y];
+    if (!atCamera && ptr && !this.face && !this.lookTarget && this.t - ptr.at < 5 && (mode === "audience" || mode === "user")) [x, y] = [ptr.x, ptr.y];
     // Talking to the audience: straight out, but the eyes still find your face
     let eyesOnly = null;
-    if (mode === "audience" && this.face && !this.lookTarget) eyesOnly = [this.face.x * 0.5, this.face.y * 0.5];
+    if (!atCamera && mode === "audience" && this.face && !this.lookTarget) eyesOnly = [this.face.x * 0.5, this.face.y * 0.5];
 
     // The room's gaze settings: glancing away now and then (don't stare), head against eyes, how far the head turns
     const rg = this.roomPose?.gaze;

@@ -4943,4 +4943,10 @@ export default {
   "Dragging up looks down, like a plane's stick": "السحب للأعلى ينظر للأسفل، مثل عصا الطائرة",
   "Zoom the other way": "اعكس اتجاه التكبير",
   "Scrolling up goes further away": "التمرير للأعلى يبتعد أكثر",
+  "At you: head and eyes find the camera, wherever you move it, while it listens and talks. Follow my face: through the webcam, everything stays on this computer. Natural: where you sit and the pointer, as before.": "إليك: يجد الرأس والعينان الكاميرا أينما حرّكتها، أثناء الاستماع والكلام. تتبّع وجهي: عبر كاميرا الويب، ويبقى كل شيء على هذا الحاسوب. طبيعي: حيث تجلس وإلى المؤشر، كما كان من قبل.",
+  "Head and eyes find the camera, wherever you move it, while it listens and talks": "يجد الرأس والعينان الكاميرا أينما حرّكتها، أثناء الاستماع والكلام",
+  "It looks": "ينظر",
+  "It looks where you sit and at the pointer, as before": "ينظر حيث تجلس وإلى المؤشر، كما كان من قبل",
+  "My face": "وجهي",
+  "Where its head and eyes turn while it listens and talks": "إلى أين يتجه الرأس والعينان أثناء الاستماع والكلام",
 };

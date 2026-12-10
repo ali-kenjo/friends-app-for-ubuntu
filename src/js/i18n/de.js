@@ -4943,4 +4943,10 @@ export default {
   "Dragging up looks down, like a plane's stick": "Nach oben ziehen schaut nach unten, wie ein Steuerknüppel",
   "Zoom the other way": "Andersherum zoomen",
   "Scrolling up goes further away": "Nach oben scrollen geht weiter weg",
+  "At you: head and eyes find the camera, wherever you move it, while it listens and talks. Follow my face: through the webcam, everything stays on this computer. Natural: where you sit and the pointer, as before.": "Zu dir: Kopf und Augen finden die Kamera, wohin du sie auch bewegst, während er zuhört und spricht. Meinem Gesicht folgen: über die Webcam, alles bleibt auf diesem Computer. Natürlich: dorthin, wo du sitzt, und zum Mauszeiger, wie bisher.",
+  "Head and eyes find the camera, wherever you move it, while it listens and talks": "Kopf und Augen finden die Kamera, wohin du sie auch bewegst, während er zuhört und spricht",
+  "It looks": "Er schaut",
+  "It looks where you sit and at the pointer, as before": "Er schaut dorthin, wo du sitzt, und zum Mauszeiger, wie bisher",
+  "My face": "Mein Gesicht",
+  "Where its head and eyes turn while it listens and talks": "Wohin sich Kopf und Augen drehen, während er zuhört und spricht",
 };

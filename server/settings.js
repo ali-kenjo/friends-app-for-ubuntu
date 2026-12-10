@@ -8,6 +8,7 @@ const roleData = require("../src/js/robot/roles.mjs");
 const graphics = require("../src/js/robot/graphics.mjs");
 const editorPrefs = require("../src/js/room/editor/prefs.mjs");
 const roomPermissions = require("../src/js/room/permissions.mjs");
+const robotGaze = require("../src/js/robot/gaze.mjs");
 const dockModel = require("../src/js/voice/dock-model.mjs");
 const geometry = require("../src/js/whiteboard/geometry.mjs");
 const keys = require("./keys");
@@ -165,6 +166,7 @@ const DEFAULTS = {
     confirmOwn: false,
     // 1.3: the free camera in the live and voice view (Settings → Robot → Camera; src/js/room/freecam.mjs)
     camera: { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false },
+    gaze: "you", // 1.3: where it looks: you (the camera) | face (webcam) | natural (src/js/robot/gaze.mjs); followFace follows it
     interactive: true, // tap, hold and drag the robot, and tap things in its room
     nameTag: false, // the character's name under the robot
     smartMoods: false, // one small extra Gemini request per turn to read the mood
@@ -562,6 +564,9 @@ function sanitize(input) {
   r.confirmOwn = raw.confirmOwn === true;
   const cam = raw.camera && typeof raw.camera === "object" ? raw.camera : {};
   const factor = (v) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.min(3, Math.max(0.25, Math.round(Number(v) * 100) / 100)) : 1);
+  // "Where it looks" (1.3): a 1.2 file's "Follow my face" becomes "face"; followFace is kept in step with it
+  r.gaze = robotGaze.sanitizeGaze(raw.gaze, raw.followFace);
+  r.followFace = r.gaze === "face";
   r.camera = { free: cam.free !== false, sensitivity: factor(cam.sensitivity), flySpeed: factor(cam.flySpeed), invertY: cam.invertY === true, invertZoom: cam.invertZoom === true };
   r.interactive = r.interactive !== false;
   r.nameTag = Boolean(r.nameTag);

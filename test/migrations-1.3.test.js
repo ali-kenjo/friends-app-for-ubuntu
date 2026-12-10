@@ -27,6 +27,19 @@ describe("1.3 settings from older files", () => {
     });
   }
 
+  test("where it looks: 1.2's Follow my face carries over; followFace follows the choice", () => {
+    for (const v of ["0.6", "0.7", "0.8", "1.0", "1.2"]) {
+      const f = fixture(v);
+      const s = settings.sanitize(f);
+      assert.equal(s.robot.gaze, f.robot?.followFace === true ? "face" : "you", v);
+    }
+    const on = settings.sanitize({ robot: { followFace: true } });
+    assert.equal(on.robot.gaze, "face");
+    const natural = settings.sanitize({ robot: { gaze: "natural", followFace: true } });
+    assert.equal(natural.robot.gaze, "natural");
+    assert.equal(natural.robot.followFace, false);
+  });
+
   test("the camera's settings: kept when valid, limited, defaults otherwise", () => {
     const s = settings.sanitize({ robot: { camera: { free: false, sensitivity: 9, flySpeed: "0.1", invertY: "yes", invertZoom: true } } });
     assert.deepEqual(s.robot.camera, { free: false, sensitivity: 3, flySpeed: 0.25, invertY: false, invertZoom: true });

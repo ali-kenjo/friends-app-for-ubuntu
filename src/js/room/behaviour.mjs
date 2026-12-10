@@ -300,13 +300,14 @@ export class RoomBehaviour {
   }
 
   // ---------- Each tick ----------
-  // ctx: { state, now, filming, reducedMotion, mood, awaySec, privateMode, ai }
+  // ctx: { state, now, filming, reducedMotion, mood, awaySec, privateMode, ai, you: [x, z] (the camera, 1.3) }
   tick(dt, ctx = {}) {
     if (!this.room) return this.out;
     this.t += dt;
     const now = ctx.now || new Date();
     const robot = this.room.robot;
     const state = ctx.state || "idle";
+    this.youAt = Array.isArray(ctx.you) && ctx.you.every(Number.isFinite) ? ctx.you : null;
     const prev = this.ctxState;
     this.ctxState = state;
     const filming = Boolean(ctx.filming) && robot.states.filming.stay;
@@ -346,6 +347,10 @@ export class RoomBehaviour {
       else if (state === "thinking") this.decideThinking(still, ctx);
       else this.decideIdle(still, ctx, now);
     }
+
+    // Facing you while it listens or talks: when you move the camera (or "Where it looks" changes), it turns to you
+    // where it stands
+    if (this.task?.kind === "hold" && (this.why === "talk" || this.why === "listen")) this.task.face = facingTo(this.pos, this.you());
 
     // ---- Move ----
     this.move(dt, ctx);
@@ -431,8 +436,9 @@ export class RoomBehaviour {
   }
 
   // Where you are: in front of the room's middle, a little past its front edge (where the camera is)
+  // Where you are: the camera on the floor (1.3, Settings → Robot → Where it looks), else in front of the room
   you() {
-    return [0, this.room.size.d / 2 + 0.6];
+    return this.youAt || [0, this.room.size.d / 2 + 0.6];
   }
 
   decideTalking(still) {

@@ -165,6 +165,41 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.evaluate(() => window.friendsSettings.updateSettings((s) => void (s.robot.camera.free = true)));
   });
 
+  test("the robot looks at you: it turns to the camera where you moved it while it listens (Where it looks: At you)", async () => {
+    // (no AI is set up here, so it's put in its listening state by hand)
+    const facing = () => page.evaluate(() => {
+      const e = window.friendsRobot.engine;
+      e.animator.setState("listening");
+      const b = e.behaviour;
+      const c = e.camera.position;
+      const want = (Math.atan2(c.x - b.pos[0], c.z - b.pos[1]) * 180) / Math.PI;
+      const diff = ((((b.yaw - want) % 360) + 540) % 360) - 180;
+      return { diff, camGaze: Boolean(e.animator.camGaze) };
+    });
+    await page.evaluate(() => window.friendsRobot.engine.freeCam.stop());
+    await drag(260, 0); // round to the side
+    await page.waitForFunction(() => {
+      const e = window.friendsRobot.engine;
+      e.animator.setState("listening");
+      const b = e.behaviour;
+      const c = e.camera.position;
+      const want = (Math.atan2(c.x - b.pos[0], c.z - b.pos[1]) * 180) / Math.PI;
+      return Math.abs(((((b.yaw - want) % 360) + 540) % 360) - 180) < 20;
+    }, { timeout: 20000, polling: 300 });
+    const f = await facing();
+    assert.ok(Math.abs(f.diff) < 20, `off by ${f.diff}°`);
+    assert.strictEqual(f.camGaze, true, "its eyes are on the camera");
+    await page.screenshot({ path: path.join(SHOTS, "gaze-at-you.png") });
+    // Natural: it faces the front of the room again
+    await page.evaluate(() => window.friendsSettings.updateSettings((s) => void (s.robot.gaze = "natural")));
+    await page.waitForFunction(() => {
+      const e = window.friendsRobot.engine;
+      e.animator.setState("listening");
+      return Math.abs(e.behaviour.yaw - (window.friendsRobot.room.robot.home.facing || 0)) < 20 && !e.animator.camGaze;
+    }, { timeout: 20000, polling: 300 });
+    await page.evaluate(() => window.friendsSettings.updateSettings((s) => void (s.robot.gaze = "you")));
+  });
+
   test("no errors on the page", () => {
     assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
   });

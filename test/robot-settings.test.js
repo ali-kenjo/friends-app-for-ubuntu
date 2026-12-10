@@ -57,6 +57,7 @@ describe("Robot settings are kept, checked and repaired", () => {
         permissions: { things: "allowed", architecture: "off", atmosphere: "ask", lights: "allowed", cameras: "off", whiteboard: "ask", rooms: "off", robot: "allowed" },
         confirmOwn: true,
         camera: { free: false, sensitivity: 1.5, flySpeed: 0.5, invertY: true, invertZoom: true },
+        gaze: "face", // (followFace: true above is the same choice)
       },
     };
     const saved = settings.set(input).robot;

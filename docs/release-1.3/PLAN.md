@@ -84,9 +84,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 5. D.1 Eye contact
 
-- [ ] 5.1 Setting "Where it looks": At you (default) / Follow my face / Natural; validation + migration.
-- [ ] 5.2 Gaze at the active camera position (saccades, glances away, idle looks around; head limits then
-      body turn; speech gestures kept). Pure gaze planner in `.mjs` + tests. Face follow mapped to camera.
+- [x] 5.1 Setting "Where it looks" (`robot.gaze`): At you (default) / Follow my face / Natural; validation + migration
+      from 1.2's followFace (D21); the three-way choice in Settings → Robot → Behaviour and voice mode's scene popover.
+- [x] 5.2 Gaze at the active camera position (D22): pure planner `src/js/robot/gaze.mjs` (+ tests), the animator's
+      `setCameraGaze`, the behaviour engine's "you" = the camera on the floor (body turns in place); saccades and
+      glances as before; face follow around the camera's direction. Browser test + screenshot (gaze-at-you.png).
 
 ## 6. C.4 + C.2 + D.2 + D.3 voice parts
 
@@ -157,14 +159,16 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 5 D.1 eye contact (5.1 setting, 5.2 gaze at the camera)
+**Current step:** 6 C.4 + C.2 + D.2 + D.3 voice parts (6.1 the local intent matcher first)
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 5.1/5.2: setting `robot.gaze` ("you" default, "face", "natural"); pure planner
-`src/js/robot/gaze.mjs` (camera position → the robot's relative yaw/pitch → animator units; reuse for
-`out.gaze.point` in engine.stepBehaviour); behaviour `you()` = the camera's floor position (ctx.you) and the hold
-face follows it while talking/listening (body turns in place); animator `setCameraGaze()` used in `gaze()` for
-"user"/"audience" while talking/listening; face follow mapped relative to the camera.
+**Next action:** 6.1: `src/js/voice/intents.mjs`: a pure matcher for short control phrases in en/de/ar (camera:
+zoom in/out a lot/a little, closer/further, orbit/move left/right/up/down, look at me, look at the robot, show me
+<thing>, the whole room, from above, eye level, follow the robot, stop following, go to shot <n/name>, save this view
+as <name>, reset the camera; gaze: look at me/<thing>/the window/the board/up/down; robot: come here, go to <thing>,
+sit down, go to your charger, turn around, stop), tolerant of fillers, the robot's name, "please", common
+mis-transcriptions; returns { intent, args, confidence }; many unit tests per language. Then 6.2 the wiring
+(Live input transcription in server/live.js + the classic engine), quiet note to the model (46ad701).
 **Known red / blocked:** the baseline a11y run (worktree `<scratch>/wt-baseline`) was still running; its result goes
 into DECISIONS B3 (if the worktree is gone, run `npm run test:a11y` on `f1ae92d` in a fresh worktree).
 **Gotchas for the next session:**
