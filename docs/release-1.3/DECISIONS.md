@@ -104,6 +104,20 @@ Things that could not be verified here are listed under "Not verifiable here" at
   (more control). Without WebGL there is no room to look at (voice mode uses the Sunset style), so there's nothing
   to fall back to; the saved shots stay reachable through the toolbar's Camera menu as before.
 
+- **D18 Room schema 2.** `freeView` (where the free camera was left) and `architecture.wallLooks` (D6) are new
+  fields, so `SCHEMA` is 2 and `migrateRoom` upgrades 1 → 2 (empty `wallLooks`, `freeView: null`). Later 1.3
+  fields (the board mapping, B.2) go into the same schema 2: nothing of 1.3 has been released yet. A 1.2 app
+  opening a schema 2 room keeps the note "made by a newer Friends" and drops the unknown fields.
+- **D19 The free camera and the room's shots.** Moving the camera (drag, wheel, keys) takes over from the room's
+  shot and the robot's framing until "Back to auto" (the chip, or `Home`). Picking a shot (the toolbar's Camera
+  menu, `1–9`, `C`) hands the camera back to that shot, which also becomes the room's shot, as picking one did
+  before. Where the camera was left is saved into the room 1.5 s after it stops (`freeView`), so voice mode opens
+  there next time; "Back to auto" and picking a shot clear it. The free view isn't part of undo (it isn't a change
+  to the room you made with the editor).
+- **D20 The room view takes keys.** `#voice-robot` is `tabindex="0"`, `role="application"` with a label that
+  says the main keys, so keyboard users Tab to it and fly; clicking the room focuses it. Its keys only act while it
+  (or the page itself) has the focus: never on a toolbar button, a field, a menu or a dialog.
+
 ---
 
 ## Not verifiable here

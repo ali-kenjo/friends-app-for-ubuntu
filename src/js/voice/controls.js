@@ -7,6 +7,7 @@ import { isOnAir, onOnAir, toggleOnAir } from "../onair.js";
 import { activityPrompt } from "../activities.js";
 import { getSettings } from "../store.js";
 import { canvas, store, voiceMode, voiceMute, voiceStatus } from "./dom.js";
+import { showFreecamHint } from "./freecam.js";
 import { recording } from "./recording.js";
 import { isRobotStyle, setVoiceTheme } from "./stage.js";
 import { status } from "./status.js";
@@ -314,7 +315,12 @@ export function initControls(actions) {
     onRobotSync(on) {
       if (!isRobotStyle()) closeScenePop();
       wake();
-      if (on) setTimeout(showHint, 2500);
+      if (on) {
+        // How to look around (the free camera) comes after the robot's own hint, never on top of it
+        const later = store.get("friends.voiceHintSeen") ? 2500 : 10500;
+        setTimeout(showHint, 2500);
+        setTimeout(showFreecamHint, later);
+      }
     },
   };
 }

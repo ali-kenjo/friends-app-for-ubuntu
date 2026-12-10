@@ -23,8 +23,29 @@ describe("1.3 settings from older files", () => {
       const s = settings.sanitize(fixture(v));
       assert.deepEqual(s.robot.permissions, ALL_ASK);
       assert.equal(s.robot.confirmOwn, false);
+      assert.deepEqual(s.robot.camera, { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false });
     });
   }
+
+  test("the camera's settings: kept when valid, limited, defaults otherwise", () => {
+    const s = settings.sanitize({ robot: { camera: { free: false, sensitivity: 9, flySpeed: "0.1", invertY: "yes", invertZoom: true } } });
+    assert.deepEqual(s.robot.camera, { free: false, sensitivity: 3, flySpeed: 0.25, invertY: false, invertZoom: true });
+    assert.deepEqual(settings.sanitize(fixture("1.2")).robot.camera, { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false });
+  });
+
+  test("rooms: schema 1 → 2 (a wall's own finish, the remembered free view)", async () => {
+    const model = await import("../src/js/room/model.mjs");
+    const old = { schema: 1, id: "old", name: "Old", architecture: { walls: { back: true } }, assets: [] };
+    const up = model.sanitizeRoom(model.migrateRoom(old));
+    assert.equal(up.schema, 2);
+    assert.deepEqual(up.architecture.wallLooks, {});
+    assert.equal(up.freeView, null);
+    const kept = model.sanitizeRoom({ ...up, freeView: { pos: [1, 2, 3], target: [0, 0.5, 0], fov: 40 } });
+    assert.deepEqual(kept.freeView, { pos: [1, 2, 3], target: [0, 0.5, 0], fov: 40 });
+    assert.equal(model.sanitizeRoom({ ...up, freeView: { pos: "nope" } }).freeView, null);
+    // A newer room keeps a note
+    assert.match(model.migrateRoom({ schema: 99 }).notes.at(-1), /newer Friends/);
+  });
 
   test("1.2: AI may rearrange → the row for things (off, ask first, allowed), the rest ask first", () => {
     const f = fixture("1.2");

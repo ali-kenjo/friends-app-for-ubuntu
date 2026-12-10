@@ -163,6 +163,8 @@ const DEFAULTS = {
     // ai.rearrange becomes the row for things. confirmOwn: "Ask first" holds for your own requests too
     permissions: { ...roomPermissions.DEFAULT_PERMISSIONS },
     confirmOwn: false,
+    // 1.3: the free camera in the live and voice view (Settings → Robot → Camera; src/js/room/freecam.mjs)
+    camera: { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false },
     interactive: true, // tap, hold and drag the robot, and tap things in its room
     nameTag: false, // the character's name under the robot
     smartMoods: false, // one small extra Gemini request per turn to read the mood
@@ -558,6 +560,9 @@ function sanitize(input) {
   };
   r.permissions = roomPermissions.sanitizePermissions(raw.permissions, raw.ai);
   r.confirmOwn = raw.confirmOwn === true;
+  const cam = raw.camera && typeof raw.camera === "object" ? raw.camera : {};
+  const factor = (v) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.min(3, Math.max(0.25, Math.round(Number(v) * 100) / 100)) : 1);
+  r.camera = { free: cam.free !== false, sensitivity: factor(cam.sensitivity), flySpeed: factor(cam.flySpeed), invertY: cam.invertY === true, invertZoom: cam.invertZoom === true };
   r.interactive = r.interactive !== false;
   r.nameTag = Boolean(r.nameTag);
   r.quality = oneOf(r.quality, ROBOT.qualities, DEFAULTS.robot.quality);

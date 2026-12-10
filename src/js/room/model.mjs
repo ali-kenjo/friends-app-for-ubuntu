@@ -14,7 +14,7 @@ import * as C from "./choices.mjs";
 import { CATALOG_BY_ID, CATEGORIES, entryFor, customEntries } from "./catalog.mjs";
 import { cleanCare } from "./care.mjs";
 
-export const SCHEMA = 1;
+export const SCHEMA = 2; // 2 (1.3): a wall's own finish, the remembered free camera view
 export const LIMITS = { rooms: 64, assets: 300, zones: 64, routes: 16, routePoints: 64, cameras: 32, scenes: 16, spots: 32, zonePoints: 32, name: 60, text: 120 };
 export const ID_RE = /^[\w-]{1,40}$/;
 export const HEX = /^#[0-9a-f]{6}$/i;
@@ -157,6 +157,7 @@ export function emptyRoom({ id = "room", name = "My room", size = { w: 5, d: 4, 
     scenes: [],
     activeScene: "auto",
     backdrop: { layer: "full", keep: [], color: "#14161f" },
+    freeView: null, // where the free camera was left in this room (1.3): { pos, target, fov }
     legacy: null,
     notes: [],
   };
@@ -504,6 +505,14 @@ function cleanScene(raw) {
   };
 }
 
+// Where the free camera was left (or null): a position, what it looks at, its lens
+function cleanFreeView(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const v = obj(raw);
+  if (!Array.isArray(v.pos) || !Array.isArray(v.target)) return null;
+  return { pos: vec3(v.pos, [0, 1.4, 4], 40), target: vec3(v.target, [0, 0.8, 0], 40), fov: num(v.fov, 15, 75, 34, 0.5) };
+}
+
 // The whole room. Returns a clean copy; `notes` (an array) collects what was dropped and why.
 export function sanitizeRoom(input, { custom = null, notes = [], now = Date.now() } = {}) {
   const r = obj(input);
@@ -526,6 +535,7 @@ export function sanitizeRoom(input, { custom = null, notes = [], now = Date.now(
     scenes: [],
     activeScene: "auto",
     backdrop: { ...base.backdrop },
+    freeView: cleanFreeView(r.freeView),
     legacy: null,
     notes: [],
   };
@@ -606,7 +616,10 @@ export function migrateRoom(raw) {
   const r = obj(raw);
   const schema = Number(r.schema) || 1;
   if (schema > SCHEMA) return { ...r, notes: [...arr(r.notes), "This room was made by a newer Friends; some parts may be missing"] };
-  return { ...r, schema: SCHEMA };
+  let out = { ...r };
+  // 1 → 2 (1.3): no wall has its own finish yet, and there's no remembered free view
+  if (schema < 2) out = { ...out, architecture: { ...obj(out.architecture), wallLooks: obj(obj(out.architecture).wallLooks) }, freeView: null };
+  return { ...out, schema: SCHEMA };
 }
 
 // ---------- Your own models: their catalog entry ----------

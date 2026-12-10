@@ -42,6 +42,7 @@ import { spoken } from "./spoken.js";
 import { hooks as stageHooks, stage, syncRobot, resizeCanvas, setVoiceTheme, isRobotStyle } from "./stage.js";
 import { status } from "./status.js";
 import { voiceDock } from "./dock.js";
+import { initFreecam } from "./freecam.js";
 
 export { setVoiceTheme };
 
@@ -329,6 +330,8 @@ const filming = createFilming({
     },
   },
 });
+// The free camera's keys stay out of filming mode (robot/freecam-host.js, voice/freecam.js)
+initFreecam({ filming: () => filming.on });
 
 document.getElementById("voice-filming").addEventListener("click", () => filming.enter());
 

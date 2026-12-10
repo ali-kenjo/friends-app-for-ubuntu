@@ -96,6 +96,13 @@ async function roomChangedByAI({ id, done = [], category = "", byUser = false } 
   document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id, done, category, byUser, undo: before ? () => setRoom(before) : null } }));
 }
 
+// Where the free camera was left is remembered for the room (null after "Back to auto"); saved like any change
+document.addEventListener("friends:robot-freeview", (e) => {
+  const { id, view } = e.detail || {};
+  if (!roomDoc || roomDoc.id !== id || JSON.stringify(roomDoc.freeView || null) === JSON.stringify(view || null)) return;
+  setRoom({ ...roomDoc, freeView: view || null });
+});
+
 // What only the page can do for the AI's room tools: go to another room, save the camera's view as a shot
 function roomActionByAI(action = {}) {
   const done = Array.isArray(action.words) ? action.words : [];
@@ -285,6 +292,8 @@ function applySettings(s) {
     world: r.world !== false,
     eyesFollowCursor: r.eyesFollowCursor !== false,
     interactive: r.interactive !== false,
+    // Settings → Robot → Camera: the free camera in the live and voice view (robot/freecam-host.js)
+    camera: r.camera,
     cameraFriendly: filming.on && filming.cameraFriendly,
     largerFace: filming.on && filming.largerFace,
     filming: filming.on,

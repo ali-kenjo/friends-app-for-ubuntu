@@ -11,6 +11,7 @@
 // so studio grays and chroma green or blue come out exactly, untouched by
 // tone mapping, and chroma keys get no shadow and no glow.
 import * as THREE from "three";
+import { FreeCamHost } from "./freecam-host.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
@@ -336,6 +337,8 @@ export class RobotEngine {
     this.cam.follow = { x: 0, v: 0 };
     this.drag = { yaw: 0, pitch: 0, until: 0 };
     this.listening = null;
+    // The free camera in the live and voice view (1.3): orbit, pan, zoom, fly (freecam-host.js)
+    this.freeCam = new FreeCamHost(this);
 
     this.sceneTarget = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
     // Only what glows blooms: a second, smaller render where everything else is black
@@ -663,6 +666,7 @@ export class RobotEngine {
       this.designDirty = true;
     }
     if (look.room || look.roomDoc !== undefined) this.roomDirty = true;
+    if (look.roomDoc) this.freeCam.setRoom(look.roomDoc);
     if (look.cameraFriendly !== undefined) this.stage.setCameraFriendly(look.cameraFriendly);
     if (look.robotStyle !== undefined) styleRobot(this.robot, look.robotStyle);
     if (look.theme) this.look.themeColor.set(look.theme.bg);
@@ -1204,6 +1208,11 @@ export class RobotEngine {
       this.cam.ready = false;
       return;
     }
+    // The free camera, once you've moved it (until "Back to auto")
+    if (this.freeCam.apply(dt)) {
+      this.cam.ready = false;
+      return;
+    }
     // The room's own camera shot (chosen in voice mode or the Room Editor): fixed, following the robot, or
     // auto-framing it; one measured from a thing that's gone or hidden falls back to the robot's framing
     if (this.lookThroughRoomShot(dt)) return;
@@ -1353,15 +1362,18 @@ export class RobotEngine {
 
   // ---------- The pointer ----------
   bindPointer(el) {
-    const on = (type, fn) => el.addEventListener(type, fn);
     const handlers = {
       pointermove: (e) => this.onPointerMove(e),
       pointerdown: (e) => this.onPointerDown(e),
       pointerup: (e) => this.onPointerUp(e),
-      pointercancel: () => this.onPointerLeave(),
+      pointercancel: (e) => (this.freeCam.up(e), this.onPointerLeave()),
       pointerleave: () => this.onPointerLeave(),
+      // The free camera: the wheel goes closer, a double-click frames a thing, right-drag moves it (no menu)
+      wheel: (e) => this.freeCam.wheel(e),
+      dblclick: (e) => this.freeCam.dblclick(e, this.listening ? this.trackPointer(e).hit : false),
+      contextmenu: (e) => this.freeCam.enabled() && e.preventDefault(),
     };
-    for (const [type, fn] of Object.entries(handlers)) on(type, fn);
+    for (const [type, fn] of Object.entries(handlers)) el.addEventListener(type, fn, type === "wheel" ? { passive: false } : undefined);
     this.listening = { el, handlers };
   }
 
@@ -1438,10 +1450,16 @@ export class RobotEngine {
       this.listening.el.style.cursor = hit ? "pointer" : "";
       if (hit && !p.down) this.animator.poke("hover");
     }
+    // Two fingers, or a right/middle-button drag: the free camera's
+    if (this.freeCam.pinch0 || (!p.down && this.freeCam.drag)) {
+      this.freeCam.move(e);
+      return;
+    }
     if (p.down) {
       const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
       p.moved = Math.max(p.moved, moved);
-      if (!p.onRobot && p.moved > 4) {
+      if (p.free) this.freeCam.move(e);
+      else if (!p.onRobot && p.moved > 4) {
         // Dragging the empty room turns the view (it eases back after a moment)
         this.drag.yaw = clamp((e.clientX - p.sx) * -0.0016, -0.5, 0.5);
         this.drag.pitch = clamp((e.clientY - p.sy) * 0.0008, -0.12, 0.2);
@@ -1477,10 +1495,24 @@ export class RobotEngine {
   }
 
   onPointerDown(e) {
-    if (this.look.cameraFriendly || this.look.interactive === false || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (this.look.cameraFriendly || this.look.interactive === false) return;
+    // Right or middle button: the free camera moves (nothing else uses them here)
+    if (e.pointerType === "mouse" && e.button !== 0) {
+      if (this.freeCam.down(e)) this.listening.el.setPointerCapture?.(e.pointerId);
+      return;
+    }
+    // A second finger: the free camera pinches and moves; what the first finger was doing stops
+    if (this.freeCam.touchDown(e)) {
+      clearTimeout(this.pointer.timer);
+      if (this.pointer.draggingRobot) this.animator.drag(0, 0, false);
+      Object.assign(this.pointer, { down: false, draggingRobot: false, free: false });
+      return;
+    }
     const p = this.pointer;
     const { hit, rel, zone } = this.trackPointer(e);
-    Object.assign(p, { down: true, onRobot: hit, moved: 0, held: false, draggingRobot: false, sx: e.clientX, sy: e.clientY, rel: rel.x, zone, floor0: null, base0: null, dropped: null });
+    Object.assign(p, { down: true, onRobot: hit, moved: 0, held: false, draggingRobot: false, sx: e.clientX, sy: e.clientY, rel: rel.x, zone, floor0: null, base0: null, dropped: null, free: false });
+    // On the empty room, dragging turns the free camera (when it's on; otherwise the view peeks and eases back)
+    if (!hit) p.free = this.freeCam.down(e);
     this.listening.el.setPointerCapture?.(e.pointerId);
     clearTimeout(p.timer);
     if (hit) p.timer = setTimeout(() => {
@@ -1494,7 +1526,13 @@ export class RobotEngine {
 
   onPointerUp(e) {
     const p = this.pointer;
+    const freeDragged = this.freeCam.up(e);
     if (!p.down) return;
+    if (freeDragged) {
+      p.down = false;
+      this.listening?.el.releasePointerCapture?.(e.pointerId);
+      return;
+    }
     clearTimeout(p.timer);
     p.down = false;
     this.listening?.el.releasePointerCapture?.(e.pointerId);

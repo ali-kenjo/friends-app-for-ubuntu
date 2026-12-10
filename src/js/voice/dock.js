@@ -224,7 +224,8 @@ function menuItems(id) {
       text: x.custom ? x.name || t("Shot") : t(x.name),
       checked: x.id === active,
       pick: () => {
-        const doc = room();
+        robot.engine?.freeCam?.stop({ remember: false }); // a shot you pick takes over from the free camera
+        const doc = { ...room(), freeView: null };
         robot.setRoom(x.preset ? M.withPresetShot(doc, x.preset, newId) : { ...doc, defaultCamera: x.id });
         announce(t("Camera: {name}", { name: x.custom ? x.name || t("Shot") : t(x.name) }));
       },

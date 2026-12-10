@@ -1,0 +1,171 @@
+// The free camera in voice mode (1.3, C.1): drag to look around, the keys fly it, the wheel zooms, Ctrl+1 saves the
+// view as shot 1, 1 picks it, Home goes back to auto, the room remembers where the camera was, and Settings can
+// switch it off.
+//   npm run test:e2e
+const { test, describe, before, after } = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const CHROME = [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => p && fs.existsSync(p));
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "friends-e2e-freecam-"));
+const SHOTS = path.join(__dirname, "..", "..", "docs", "design", "screenshots", "1.3", "e2e");
+
+describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }, () => {
+  let browser, page, server, rooms, settings, roomId, base;
+  const problems = [];
+
+  before(async () => {
+    Object.assign(process.env, { FRIENDS_DATA_DIR: tempDir, KEYRING_BACKEND: "file", LOG_LEVEL: "error" });
+    rooms = require("../../server/rooms");
+    settings = require("../../server/settings");
+    roomId = rooms.create({ template: "lounge", name: "Living room" }).id;
+    const s = settings.get();
+    settings.set({ ...s, onboarding: { done: true }, robot: { ...s.robot, chatDock: false, quality: "low", room: { layoutId: roomId } } });
+    const { start } = require("../../server/server");
+    server = start(0, "127.0.0.1");
+    await new Promise((resolve) => (server.listening ? resolve() : server.on("listening", resolve)));
+    base = `http://127.0.0.1:${server.address().port}`;
+    browser = await require("puppeteer-core").launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--accept-lang=en-US,en", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+    page = await browser.newPage();
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, "languages", { get: () => ["en-US", "en"] });
+      try {
+        localStorage.setItem("friends.voiceTheme", "robot");
+        localStorage.setItem("friends.voiceHintSeen", "1");
+      } catch {}
+    });
+    await page.setViewport({ width: 1280, height: 760 });
+    page.on("pageerror", (err) => problems.push(err.message));
+    await openVoice();
+    fs.mkdirSync(SHOTS, { recursive: true });
+  });
+
+  after(async () => {
+    await browser?.close();
+    await new Promise((resolve) => server?.close(resolve));
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  async function openVoice() {
+    await page.goto(`${base}/?robot-debug&voice=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.friendsRobot?.engine?.running && window.friendsRobot.engine.roomKey && window.friendsRobot.room, { timeout: 60000 });
+    await page.waitForFunction(() => !document.getElementById("voice-mode").hidden);
+  }
+  const cam = () => page.evaluate(() => {
+    const e = window.friendsRobot.engine;
+    return { on: e.freeCam.on, pos: e.camera.position.toArray(), goal: JSON.parse(JSON.stringify(e.freeCam.cam.goal)), chip: !document.querySelector(".voice-freecam-chip").hidden };
+  });
+  const roomNow = () => page.evaluate((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()), roomId);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // A drag on the empty room: on the side of the picture away from the robot
+  async function drag(dx, dy, button = "left") {
+    const box = await page.evaluate(() => {
+      const r = document.getElementById("voice-robot").getBoundingClientRect();
+      const e = window.friendsRobot.engine;
+      const p = e.robot.root.getWorldPosition(e.camera.position.clone()).project(e.camera);
+      return { x: r.left, y: r.top, w: r.width, h: r.height, robotX: (p.x + 1) / 2 };
+    });
+    const x = box.x + box.w * (box.robotX < 0.5 ? 0.85 : 0.15);
+    const y = box.y + box.h * 0.3;
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    for (let i = 1; i <= 8; i++) await page.mouse.move(x + (dx * i) / 8, y + (dy * i) / 8);
+    await page.mouse.up({ button });
+  }
+
+  test("dragging the empty room starts the free camera, which stays put; 'Back to auto' shows", async () => {
+    assert.strictEqual((await cam()).on, false);
+    await drag(160, 30);
+    const c = await cam();
+    assert.strictEqual(c.on, true);
+    assert.strictEqual(c.chip, true);
+    await sleep(3500);
+    const later = await cam();
+    assert.strictEqual(later.on, true, "it doesn't ease back like the old peek");
+    await page.screenshot({ path: path.join(SHOTS, "freecam-back-to-auto.png") });
+  });
+
+  test("right-drag moves the view; the wheel goes closer", async () => {
+    const before = (await cam()).goal;
+    await drag(120, 0, "right");
+    const after = (await cam()).goal;
+    assert.notDeepStrictEqual(after.target, before.target, "panned");
+    const box = await page.$eval("#voice-robot", (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(box.x, box.y);
+    await page.mouse.wheel({ deltaY: -300 });
+    await sleep(100);
+    assert.ok((await cam()).goal.dist < after.dist, "closer");
+  });
+
+  test("the keys fly it while the room has the focus, and not while typing", async () => {
+    await page.focus("#voice-robot");
+    const g0 = (await cam()).goal;
+    await page.keyboard.down("KeyW");
+    await sleep(1200);
+    await page.keyboard.up("KeyW");
+    await sleep(200);
+    const g1 = (await cam()).goal;
+    const moved = Math.hypot(g1.target[0] - g0.target[0], g1.target[2] - g0.target[2]);
+    // (software WebGL draws few frames a second here; on a real GPU it flies 1.8 m a second)
+    assert.ok(moved > 0.15, `flew ${moved} m`);
+    // Forward is where the camera looks, along the floor
+    const look = [-Math.sin(g0.yaw), -Math.cos(g0.yaw)];
+    assert.ok(((g1.target[0] - g0.target[0]) * look[0] + (g1.target[2] - g0.target[2]) * look[1]) / moved > 0.95, "forward");
+    await page.keyboard.down("ArrowLeft");
+    await sleep(300);
+    await page.keyboard.up("ArrowLeft");
+    assert.ok((await cam()).goal.yaw !== g1.yaw, "turned");
+    // Typing in voice mode's text box doesn't fly the camera
+    await page.evaluate(() => document.getElementById("voice-keyboard-btn")?.click());
+    await page.waitForSelector("#voice-type-input", { visible: true });
+    const g2 = (await cam()).goal;
+    await page.type("#voice-type-input", "wasd");
+    assert.deepStrictEqual((await cam()).goal.target, g2.target);
+    // (Escape would end the conversation: the box is just left)
+    await page.evaluate(() => document.getElementById("voice-type-input")?.blur());
+  });
+
+  test("Ctrl+1 saves the view as shot 1, Home goes back to auto, 1 picks the shot", async () => {
+    await page.focus("#voice-robot");
+    await page.keyboard.down("Control");
+    await page.keyboard.press("Digit1");
+    await page.keyboard.up("Control");
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.cameras.length >= 1), { timeout: 25000, polling: 300 }, roomId);
+    const shot = (await roomNow()).cameras[0];
+    assert.match(shot.name, /Shot 1/);
+    await page.keyboard.press("Home");
+    let c = await cam();
+    assert.strictEqual(c.on, false);
+    assert.strictEqual(c.chip, false);
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.freeView === null), { timeout: 25000, polling: 300 }, roomId);
+    await page.keyboard.press("Digit1");
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.defaultCamera !== "auto"), { timeout: 25000, polling: 300 }, roomId);
+    assert.strictEqual((await roomNow()).defaultCamera, shot.id);
+    c = await cam();
+    assert.strictEqual(c.on, false, "a shot you pick takes over");
+  });
+
+  test("the room remembers where the camera was left, after a reload", async () => {
+    await drag(-140, 20);
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.freeView && d.freeView.pos), { timeout: 25000, polling: 400 }, roomId);
+    const saved = (await roomNow()).freeView;
+    await openVoice();
+    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on, { timeout: 10000 });
+    const c = await cam();
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(c.pos[i] - saved.pos[i]) < 0.05, `position ${i}: ${c.pos[i]} vs ${saved.pos[i]}`);
+  });
+
+  test("Settings → free camera off: dragging peeks and eases back as before", async () => {
+    await page.evaluate(() => window.friendsSettings.updateSettings((s) => void (s.robot.camera.free = false)));
+    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.enabled());
+    await drag(150, 0);
+    assert.strictEqual((await cam()).on, false);
+    await page.evaluate(() => window.friendsSettings.updateSettings((s) => void (s.robot.camera.free = true)));
+  });
+
+  test("no errors on the page", () => {
+    assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
+  });
+});

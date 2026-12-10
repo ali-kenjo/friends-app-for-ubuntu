@@ -72,11 +72,15 @@ worktree snapshot (see Gotchas) so editing can go on.
 - [x] 4.1 Key handler audit (all `keydown` listeners) → conflict list and the camera's key map in DECISIONS D15–D17.
 - [x] 4.2 Pure camera controller `src/js/room/freecam.mjs` (orbit/pan/dolly/fly math, damping, bounds:
       floor, walls, open-air radius; near/far; no per-frame allocations) + unit tests (`test/room-freecam.test.js`).
-- [ ] 4.3 Live/voice view wiring: mouse, keys (WASD/QE/Shift/Alt/arrows/F/B/R/Home/1–9/Ctrl+1–9/C/V),
-      touch; manual overrides auto/follow, "Back to auto" chip; remembered per room; reduced motion; first-time
-      hint; `?` sheet entries; low tier/no-WebGL → shot buttons.
-- [ ] 4.4 Settings → Robot → Camera (free camera on/off, sensitivity, fly speed, invert Y, invert zoom,
-      the robot may move the camera, follow during writing) + validation + tests.
+- [x] 4.3 Live/voice view wiring (`robot/freecam-host.js`, `voice/freecam.js`): drag orbit, right/middle/Shift-drag
+      pan, wheel dolly to the pointer, double-click focus, one-finger orbit, two-finger pan + pinch; keys per D15/D16
+      (WASD, Q/E, PgUp/PgDn, Shift/Alt, arrows, T, Home, 1–9, Ctrl/Shift+1–9, C, V); manual overrides the room's shot
+      until "Back to auto" (chip); remembered per room (`room.freeView`, schema 2, D18/D19); reduced motion cuts jumps;
+      first-time hint; `?` sheet; the room view is focusable (D20); all tiers (D17). `test/e2e/freecam.test.js` (7).
+      Not covered by a browser test yet: touch pinch (pointer events with two fingers) → add to touch.test.js in 14.
+- [x] 4.4 Settings → Robot → Scene and camera → Free camera (on/off, how fast it turns, how fast it flies, invert Y,
+      invert zoom) + validation + migration tests; seen in German. "The robot may move the camera" comes with the voice
+      camera commands (6.3) and "follows during writing" with the board performer (11.2), so no dead control ships.
 
 ## 5. D.1 Eye contact
 
@@ -153,13 +157,14 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 4.3 free camera wired into the live/voice view
+**Current step:** 5 D.1 eye contact (5.1 setting, 5.2 gaze at the camera)
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 4.3: engine honours a free view (like the editor's `editorView`, robot/engine.js frameCamera);
-dragging the empty room orbits it instead of the ease-back peek (when Settings → Robot → Camera → free camera is on);
-keys in a page module (`src/js/voice/freecam.js`), "Back to auto" chip, per-room memory (room doc `freeView`,
-schema 2 + migrate), `?` sheet entries, first-time hint. Then 4.4 the settings.
+**Next action:** 5.1/5.2: setting `robot.gaze` ("you" default, "face", "natural"); pure planner
+`src/js/robot/gaze.mjs` (camera position → the robot's relative yaw/pitch → animator units; reuse for
+`out.gaze.point` in engine.stepBehaviour); behaviour `you()` = the camera's floor position (ctx.you) and the hold
+face follows it while talking/listening (body turns in place); animator `setCameraGaze()` used in `gaze()` for
+"user"/"audience" while talking/listening; face follow mapped relative to the camera.
 **Known red / blocked:** baseline e2e/a11y/per-tier run (worktree `<scratch>/wt-baseline`) still running at the time
 of this commit; results go into DECISIONS B1/B2.
 **Gotchas for the next session:**

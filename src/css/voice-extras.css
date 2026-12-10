@@ -515,6 +515,73 @@ body.voice-clean-stage .voice-scene-pop {
   }
 }
 
+/* ---------- The free camera (1.3): the room takes keys; "Back to auto"; how to look around ---------- */
+.voice-robot:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.voice-freecam-chip {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-pill);
+  background: rgba(24, 25, 28, 0.72);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+[dir="rtl"] .voice-freecam-chip {
+  transform: translateX(50%);
+}
+.voice-freecam-chip:hover,
+.voice-freecam-chip:focus-visible {
+  background: rgba(40, 41, 46, 0.9);
+}
+.voice-freecam-chip:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.voice-freecam-chip[hidden],
+.voice-mode.ui-hidden .voice-freecam-chip,
+body.voice-clean-stage .voice-freecam-chip {
+  display: none;
+}
+.voice-freecam-hint {
+  position: absolute;
+  z-index: 5;
+  inset-inline-start: 50%;
+  bottom: 124px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(92vw, 44rem);
+  padding: var(--space-1h) var(--space-1h) var(--space-1h) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: rgba(24, 25, 28, 0.78);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: var(--fs-sm);
+}
+[dir="rtl"] .voice-freecam-hint {
+  transform: translateX(50%);
+  padding: var(--space-1h) var(--space-4) var(--space-1h) var(--space-1h);
+}
+.voice-freecam-hint .icon-btn {
+  color: inherit;
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* The room's backdrop "Transparent": the desktop shows through behind the robot */
 body.voice-transparent-stage,
 body.voice-transparent-stage .voice-mode {
