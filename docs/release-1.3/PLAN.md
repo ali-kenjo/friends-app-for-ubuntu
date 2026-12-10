@@ -20,8 +20,8 @@ worktree snapshot (see Gotchas) so editing can go on.
 - [x] 1.1 Branch `release/1.3-hands-on` from `cb75873`.
 - [x] 1.2 Pointer files `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` in the repo root and in the parent folder (6 identical copies).
 - [x] 1.3 `docs/release-1.3/` with `PROMPT.md` (copy), `PLAN.md`, `DECISIONS.md`.
-- [~] 1.4 Baseline in DECISIONS.md (B1): `npm test` count, i18n, lint done; e2e and a11y results and draw
-      calls/triangles per tier (`scripts/room-shots.js --release 1.3 --no-shots`) still to be written in.
+- [~] 1.4 Baseline in DECISIONS.md: B1 (unit 738, i18n, lint, e2e 138/138), B2 (draw calls/triangles per tier,
+      stats.json committed). Left: the a11y result (B3) when the snapshot run ends.
 
 ## 2. A.1–A.3 Command layer, AI tools, gating (foundation)
 
@@ -165,8 +165,8 @@ worktree snapshot (see Gotchas) so editing can go on.
 `out.gaze.point` in engine.stepBehaviour); behaviour `you()` = the camera's floor position (ctx.you) and the hold
 face follows it while talking/listening (body turns in place); animator `setCameraGaze()` used in `gaze()` for
 "user"/"audience" while talking/listening; face follow mapped relative to the camera.
-**Known red / blocked:** baseline e2e/a11y/per-tier run (worktree `<scratch>/wt-baseline`) still running at the time
-of this commit; results go into DECISIONS B1/B2.
+**Known red / blocked:** the baseline a11y run (worktree `<scratch>/wt-baseline`) was still running; its result goes
+into DECISIONS B3 (if the worktree is gone, run `npm run test:a11y` on `f1ae92d` in a fresh worktree).
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
   the owner wants **no** `Co-Authored-By` / "Generated with" lines in this repo's history (D1).

@@ -1,0 +1,847 @@
+{
+  "when": "2026-12-10T12:53:49.547Z",
+  "renderer": "SwiftShader (software WebGL)",
+  "stats": {
+    "studio|low|16x9|dark": {
+      "calls": 28,
+      "triangles": 30401,
+      "ms": 339,
+      "level": "low",
+      "meshes": 21
+    },
+    "glow|low|16x9|dark": {
+      "calls": 29,
+      "triangles": 30403,
+      "ms": 333,
+      "level": "low",
+      "meshes": 21
+    },
+    "desk|low|16x9|dark": {
+      "calls": 91,
+      "triangles": 73923,
+      "ms": 716,
+      "level": "low",
+      "meshes": 88
+    },
+    "podcast|low|16x9|dark": {
+      "calls": 91,
+      "triangles": 74117,
+      "ms": 751,
+      "level": "low",
+      "meshes": 105
+    },
+    "lounge|low|16x9|dark": {
+      "calls": 107,
+      "triangles": 111061,
+      "ms": 1021,
+      "level": "low",
+      "meshes": 105
+    },
+    "bedroom|low|16x9|dark": {
+      "calls": 76,
+      "triangles": 72255,
+      "ms": 787,
+      "level": "low",
+      "meshes": 87
+    },
+    "kitchen|low|16x9|dark": {
+      "calls": 67,
+      "triangles": 61471,
+      "ms": 682,
+      "level": "low",
+      "meshes": 85
+    },
+    "library|low|16x9|dark": {
+      "calls": 77,
+      "triangles": 107215,
+      "ms": 1050,
+      "level": "low",
+      "meshes": 93
+    },
+    "greenhouse|low|16x9|dark": {
+      "calls": 60,
+      "triangles": 82043,
+      "ms": 598,
+      "level": "low",
+      "meshes": 65
+    },
+    "rooftop|low|16x9|dark": {
+      "calls": 68,
+      "triangles": 83471,
+      "ms": 715,
+      "level": "low",
+      "meshes": 77
+    },
+    "workshop|low|16x9|dark": {
+      "calls": 94,
+      "triangles": 89837,
+      "ms": 710,
+      "level": "low",
+      "meshes": 94
+    },
+    "cabin|low|16x9|dark": {
+      "calls": 85,
+      "triangles": 71823,
+      "ms": 700,
+      "level": "low",
+      "meshes": 88
+    },
+    "seaside|low|16x9|dark": {
+      "calls": 52,
+      "triangles": 47043,
+      "ms": 574,
+      "level": "low",
+      "meshes": 60
+    },
+    "campfire|low|16x9|dark": {
+      "calls": 69,
+      "triangles": 82833,
+      "ms": 794,
+      "level": "low",
+      "meshes": 72
+    },
+    "cafe|low|16x9|dark": {
+      "calls": 78,
+      "triangles": 62101,
+      "ms": 693,
+      "level": "low",
+      "meshes": 96
+    },
+    "arcade|low|16x9|dark": {
+      "calls": 59,
+      "triangles": 49787,
+      "ms": 697,
+      "level": "low",
+      "meshes": 94
+    },
+    "observatory|low|16x9|dark": {
+      "calls": 71,
+      "triangles": 58265,
+      "ms": 616,
+      "level": "low",
+      "meshes": 81
+    },
+    "tatami|low|16x9|dark": {
+      "calls": 73,
+      "triangles": 78365,
+      "ms": 808,
+      "level": "low",
+      "meshes": 99
+    },
+    "spaceship|low|16x9|dark": {
+      "calls": 57,
+      "triangles": 69137,
+      "ms": 770,
+      "level": "low",
+      "meshes": 79
+    },
+    "space|low|16x9|dark": {
+      "calls": 23,
+      "triangles": 30391,
+      "ms": 336,
+      "level": "low",
+      "meshes": 21
+    },
+    "garden|low|16x9|dark": {
+      "calls": 41,
+      "triangles": 65613,
+      "ms": 711,
+      "level": "low",
+      "meshes": 38
+    },
+    "city|low|16x9|dark": {
+      "calls": 22,
+      "triangles": 30391,
+      "ms": 336,
+      "level": "low",
+      "meshes": 21
+    },
+    "sky|low|16x9|dark": {
+      "calls": 22,
+      "triangles": 30453,
+      "ms": 523,
+      "level": "low",
+      "meshes": 21
+    },
+    "gradient|low|16x9|dark": {
+      "calls": 21,
+      "triangles": 30389,
+      "ms": 309,
+      "level": "low",
+      "meshes": 20
+    },
+    "photo|low|16x9|dark": {
+      "calls": 21,
+      "triangles": 30389,
+      "ms": 313,
+      "level": "low",
+      "meshes": 20
+    },
+    "green|low|16x9|dark": {
+      "calls": 19,
+      "triangles": 30385,
+      "ms": 303,
+      "level": "low",
+      "meshes": 18
+    },
+    "blue|low|16x9|dark": {
+      "calls": 19,
+      "triangles": 30385,
+      "ms": 305,
+      "level": "low",
+      "meshes": 18
+    },
+    "creator_studio_desk|low|16x9|dark": {
+      "calls": 80,
+      "triangles": 65571,
+      "ms": 455,
+      "level": "low",
+      "meshes": 72
+    },
+    "cozy_study_corner|low|16x9|dark": {
+      "calls": 68,
+      "triangles": 58067,
+      "ms": 442,
+      "level": "low",
+      "meshes": 60
+    },
+    "minimalist_open_stage|low|16x9|dark": {
+      "calls": 41,
+      "triangles": 38561,
+      "ms": 376,
+      "level": "low",
+      "meshes": 33
+    },
+    "studio|medium|16x9|dark": {
+      "calls": 119,
+      "triangles": 126926,
+      "ms": 681,
+      "level": "medium",
+      "meshes": 40
+    },
+    "glow|medium|16x9|dark": {
+      "calls": 119,
+      "triangles": 126926,
+      "ms": 682,
+      "level": "medium",
+      "meshes": 40
+    },
+    "desk|medium|16x9|dark": {
+      "calls": 331,
+      "triangles": 417916,
+      "ms": 1342,
+      "level": "medium",
+      "meshes": 88
+    },
+    "podcast|medium|16x9|dark": {
+      "calls": 344,
+      "triangles": 419178,
+      "ms": 1528,
+      "level": "medium",
+      "meshes": 105
+    },
+    "lounge|medium|16x9|dark": {
+      "calls": 389,
+      "triangles": 578474,
+      "ms": 1833,
+      "level": "medium",
+      "meshes": 105
+    },
+    "bedroom|medium|16x9|dark": {
+      "calls": 287,
+      "triangles": 390966,
+      "ms": 1718,
+      "level": "medium",
+      "meshes": 87
+    },
+    "kitchen|medium|16x9|dark": {
+      "calls": 256,
+      "triangles": 346030,
+      "ms": 1465,
+      "level": "medium",
+      "meshes": 85
+    },
+    "library|medium|16x9|dark": {
+      "calls": 297,
+      "triangles": 570282,
+      "ms": 2071,
+      "level": "medium",
+      "meshes": 93
+    },
+    "greenhouse|medium|16x9|dark": {
+      "calls": 216,
+      "triangles": 425010,
+      "ms": 1098,
+      "level": "medium",
+      "meshes": 65
+    },
+    "rooftop|medium|16x9|dark": {
+      "calls": 243,
+      "triangles": 450690,
+      "ms": 1314,
+      "level": "medium",
+      "meshes": 77
+    },
+    "workshop|medium|16x9|dark": {
+      "calls": 340,
+      "triangles": 465268,
+      "ms": 1285,
+      "level": "medium",
+      "meshes": 94
+    },
+    "cabin|medium|16x9|dark": {
+      "calls": 307,
+      "triangles": 402456,
+      "ms": 1276,
+      "level": "medium",
+      "meshes": 88
+    },
+    "seaside|medium|16x9|dark": {
+      "calls": 190,
+      "triangles": 224872,
+      "ms": 1027,
+      "level": "medium",
+      "meshes": 60
+    },
+    "campfire|medium|16x9|dark": {
+      "calls": 248,
+      "triangles": 443910,
+      "ms": 1421,
+      "level": "medium",
+      "meshes": 72
+    },
+    "cafe|medium|16x9|dark": {
+      "calls": 294,
+      "triangles": 366096,
+      "ms": 1214,
+      "level": "medium",
+      "meshes": 96
+    },
+    "arcade|medium|16x9|dark": {
+      "calls": 245,
+      "triangles": 275200,
+      "ms": 1209,
+      "level": "medium",
+      "meshes": 94
+    },
+    "observatory|medium|16x9|dark": {
+      "calls": 269,
+      "triangles": 334998,
+      "ms": 1167,
+      "level": "medium",
+      "meshes": 81
+    },
+    "tatami|medium|16x9|dark": {
+      "calls": 275,
+      "triangles": 398764,
+      "ms": 1348,
+      "level": "medium",
+      "meshes": 99
+    },
+    "spaceship|medium|16x9|dark": {
+      "calls": 209,
+      "triangles": 309858,
+      "ms": 1337,
+      "level": "medium",
+      "meshes": 79
+    },
+    "space|medium|16x9|dark": {
+      "calls": 82,
+      "triangles": 102822,
+      "ms": 753,
+      "level": "medium",
+      "meshes": 21
+    },
+    "garden|medium|16x9|dark": {
+      "calls": 148,
+      "triangles": 325900,
+      "ms": 1255,
+      "level": "medium",
+      "meshes": 38
+    },
+    "city|medium|16x9|dark": {
+      "calls": 88,
+      "triangles": 126790,
+      "ms": 767,
+      "level": "medium",
+      "meshes": 39
+    },
+    "sky|medium|16x9|dark": {
+      "calls": 80,
+      "triangles": 102884,
+      "ms": 913,
+      "level": "medium",
+      "meshes": 21
+    },
+    "gradient|medium|16x9|dark": {
+      "calls": 79,
+      "triangles": 102820,
+      "ms": 598,
+      "level": "medium",
+      "meshes": 20
+    },
+    "photo|medium|16x9|dark": {
+      "calls": 79,
+      "triangles": 102820,
+      "ms": 1575,
+      "level": "medium",
+      "meshes": 20
+    },
+    "green|medium|16x9|dark": {
+      "calls": 30,
+      "triangles": 50993,
+      "ms": 471,
+      "level": "medium",
+      "meshes": 18
+    },
+    "blue|medium|16x9|dark": {
+      "calls": 30,
+      "triangles": 50993,
+      "ms": 476,
+      "level": "medium",
+      "meshes": 18
+    },
+    "creator_studio_desk|medium|16x9|dark": {
+      "calls": 313,
+      "triangles": 353170,
+      "ms": 942,
+      "level": "medium",
+      "meshes": 91
+    },
+    "cozy_study_corner|medium|16x9|dark": {
+      "calls": 268,
+      "triangles": 309736,
+      "ms": 909,
+      "level": "medium",
+      "meshes": 79
+    },
+    "minimalist_open_stage|medium|16x9|dark": {
+      "calls": 161,
+      "triangles": 190136,
+      "ms": 755,
+      "level": "medium",
+      "meshes": 52
+    },
+    "studio|high|16x9|dark": {
+      "calls": 138,
+      "triangles": 130990,
+      "ms": 786,
+      "level": "high",
+      "meshes": 40
+    },
+    "glow|high|16x9|dark": {
+      "calls": 135,
+      "triangles": 126958,
+      "ms": 782,
+      "level": "high",
+      "meshes": 40
+    },
+    "desk|high|16x9|dark": {
+      "calls": 331,
+      "triangles": 593876,
+      "ms": 1570,
+      "level": "high",
+      "meshes": 88
+    },
+    "podcast|high|16x9|dark": {
+      "calls": 344,
+      "triangles": 577830,
+      "ms": 1643,
+      "level": "high",
+      "meshes": 105
+    },
+    "lounge|high|16x9|dark": {
+      "calls": 389,
+      "triangles": 783228,
+      "ms": 2183,
+      "level": "high",
+      "meshes": 105
+    },
+    "bedroom|high|16x9|dark": {
+      "calls": 287,
+      "triangles": 527758,
+      "ms": 1837,
+      "level": "high",
+      "meshes": 87
+    },
+    "kitchen|high|16x9|dark": {
+      "calls": 262,
+      "triangles": 494530,
+      "ms": 1521,
+      "level": "high",
+      "meshes": 85
+    },
+    "library|high|16x9|dark": {
+      "calls": 297,
+      "triangles": 755992,
+      "ms": 2139,
+      "level": "high",
+      "meshes": 93
+    },
+    "greenhouse|high|16x9|dark": {
+      "calls": 216,
+      "triangles": 681890,
+      "ms": 1423,
+      "level": "high",
+      "meshes": 65
+    },
+    "rooftop|high|16x9|dark": {
+      "calls": 243,
+      "triangles": 647596,
+      "ms": 1798,
+      "level": "high",
+      "meshes": 77
+    },
+    "workshop|high|16x9|dark": {
+      "calls": 340,
+      "triangles": 615820,
+      "ms": 1511,
+      "level": "high",
+      "meshes": 94
+    },
+    "cabin|high|16x9|dark": {
+      "calls": 307,
+      "triangles": 570358,
+      "ms": 1503,
+      "level": "high",
+      "meshes": 88
+    },
+    "seaside|high|16x9|dark": {
+      "calls": 190,
+      "triangles": 303352,
+      "ms": 1212,
+      "level": "high",
+      "meshes": 60
+    },
+    "campfire|high|16x9|dark": {
+      "calls": 248,
+      "triangles": 640932,
+      "ms": 1724,
+      "level": "high",
+      "meshes": 72
+    },
+    "cafe|high|16x9|dark": {
+      "calls": 294,
+      "triangles": 518360,
+      "ms": 1443,
+      "level": "high",
+      "meshes": 96
+    },
+    "arcade|high|16x9|dark": {
+      "calls": 245,
+      "triangles": 347406,
+      "ms": 1419,
+      "level": "high",
+      "meshes": 94
+    },
+    "observatory|high|16x9|dark": {
+      "calls": 269,
+      "triangles": 479670,
+      "ms": 1531,
+      "level": "high",
+      "meshes": 81
+    },
+    "tatami|high|16x9|dark": {
+      "calls": 275,
+      "triangles": 541318,
+      "ms": 1576,
+      "level": "high",
+      "meshes": 99
+    },
+    "spaceship|high|16x9|dark": {
+      "calls": 209,
+      "triangles": 416898,
+      "ms": 2284,
+      "level": "high",
+      "meshes": 79
+    },
+    "space|high|16x9|dark": {
+      "calls": 82,
+      "triangles": 102822,
+      "ms": 712,
+      "level": "high",
+      "meshes": 21
+    },
+    "garden|high|16x9|dark": {
+      "calls": 148,
+      "triangles": 503404,
+      "ms": 1302,
+      "level": "high",
+      "meshes": 38
+    },
+    "city|high|16x9|dark": {
+      "calls": 88,
+      "triangles": 126790,
+      "ms": 750,
+      "level": "high",
+      "meshes": 39
+    },
+    "sky|high|16x9|dark": {
+      "calls": 80,
+      "triangles": 102884,
+      "ms": 1634,
+      "level": "high",
+      "meshes": 21
+    },
+    "gradient|high|16x9|dark": {
+      "calls": 79,
+      "triangles": 102820,
+      "ms": 737,
+      "level": "high",
+      "meshes": 20
+    },
+    "photo|high|16x9|dark": {
+      "calls": 79,
+      "triangles": 102820,
+      "ms": 1724,
+      "level": "high",
+      "meshes": 20
+    },
+    "green|high|16x9|dark": {
+      "calls": 30,
+      "triangles": 50993,
+      "ms": 585,
+      "level": "high",
+      "meshes": 18
+    },
+    "blue|high|16x9|dark": {
+      "calls": 30,
+      "triangles": 50993,
+      "ms": 585,
+      "level": "high",
+      "meshes": 18
+    },
+    "creator_studio_desk|high|16x9|dark": {
+      "calls": 329,
+      "triangles": 473682,
+      "ms": 1300,
+      "level": "high",
+      "meshes": 91
+    },
+    "cozy_study_corner|high|16x9|dark": {
+      "calls": 284,
+      "triangles": 400928,
+      "ms": 1081,
+      "level": "high",
+      "meshes": 79
+    },
+    "minimalist_open_stage|high|16x9|dark": {
+      "calls": 175,
+      "triangles": 233580,
+      "ms": 961,
+      "level": "high",
+      "meshes": 52
+    },
+    "studio|ultra|16x9|dark": {
+      "calls": 135,
+      "triangles": 126958,
+      "ms": 855,
+      "level": "ultra",
+      "meshes": 40
+    },
+    "glow|ultra|16x9|dark": {
+      "calls": 135,
+      "triangles": 126958,
+      "ms": 851,
+      "level": "ultra",
+      "meshes": 40
+    },
+    "desk|ultra|16x9|dark": {
+      "calls": 331,
+      "triangles": 739884,
+      "ms": 1901,
+      "level": "ultra",
+      "meshes": 88
+    },
+    "podcast|ultra|16x9|dark": {
+      "calls": 344,
+      "triangles": 741962,
+      "ms": 1956,
+      "level": "ultra",
+      "meshes": 105
+    },
+    "lounge|ultra|16x9|dark": {
+      "calls": 389,
+      "triangles": 980668,
+      "ms": 2433,
+      "level": "ultra",
+      "meshes": 105
+    },
+    "bedroom|ultra|16x9|dark": {
+      "calls": 287,
+      "triangles": 665334,
+      "ms": 2166,
+      "level": "ultra",
+      "meshes": 87
+    },
+    "kitchen|ultra|16x9|dark": {
+      "calls": 262,
+      "triangles": 628670,
+      "ms": 1726,
+      "level": "ultra",
+      "meshes": 85
+    },
+    "library|ultra|16x9|dark": {
+      "calls": 297,
+      "triangles": 918952,
+      "ms": 2429,
+      "level": "ultra",
+      "meshes": 93
+    },
+    "greenhouse|ultra|16x9|dark": {
+      "calls": 216,
+      "triangles": 919122,
+      "ms": 1545,
+      "level": "ultra",
+      "meshes": 65
+    },
+    "rooftop|ultra|16x9|dark": {
+      "calls": 243,
+      "triangles": 876828,
+      "ms": 1873,
+      "level": "ultra",
+      "meshes": 77
+    },
+    "workshop|ultra|16x9|dark": {
+      "calls": 337,
+      "triangles": 771520,
+      "ms": 1693,
+      "level": "ultra",
+      "meshes": 94
+    },
+    "cabin|ultra|16x9|dark": {
+      "calls": 307,
+      "triangles": 724106,
+      "ms": 1693,
+      "level": "ultra",
+      "meshes": 88
+    },
+    "seaside|ultra|16x9|dark": {
+      "calls": 190,
+      "triangles": 373820,
+      "ms": 1339,
+      "level": "ultra",
+      "meshes": 60
+    },
+    "campfire|ultra|16x9|dark": {
+      "calls": 248,
+      "triangles": 849136,
+      "ms": 1976,
+      "level": "ultra",
+      "meshes": 72
+    },
+    "cafe|ultra|16x9|dark": {
+      "calls": 294,
+      "triangles": 657738,
+      "ms": 1611,
+      "level": "ultra",
+      "meshes": 96
+    },
+    "arcade|ultra|16x9|dark": {
+      "calls": 245,
+      "triangles": 419936,
+      "ms": 1531,
+      "level": "ultra",
+      "meshes": 94
+    },
+    "observatory|ultra|16x9|dark": {
+      "calls": 269,
+      "triangles": 581134,
+      "ms": 3696,
+      "level": "ultra",
+      "meshes": 81
+    },
+    "tatami|ultra|16x9|dark": {
+      "calls": 275,
+      "triangles": 678850,
+      "ms": 1811,
+      "level": "ultra",
+      "meshes": 99
+    },
+    "spaceship|ultra|16x9|dark": {
+      "calls": 209,
+      "triangles": 525906,
+      "ms": 2011,
+      "level": "ultra",
+      "meshes": 79
+    },
+    "space|ultra|16x9|dark": {
+      "calls": 82,
+      "triangles": 102822,
+      "ms": 809,
+      "level": "ultra",
+      "meshes": 21
+    },
+    "garden|ultra|16x9|dark": {
+      "calls": 148,
+      "triangles": 682428,
+      "ms": 1469,
+      "level": "ultra",
+      "meshes": 38
+    },
+    "city|ultra|16x9|dark": {
+      "calls": 88,
+      "triangles": 126790,
+      "ms": 831,
+      "level": "ultra",
+      "meshes": 39
+    },
+    "sky|ultra|16x9|dark": {
+      "calls": 80,
+      "triangles": 102884,
+      "ms": 971,
+      "level": "ultra",
+      "meshes": 21
+    },
+    "gradient|ultra|16x9|dark": {
+      "calls": 79,
+      "triangles": 102820,
+      "ms": 754,
+      "level": "ultra",
+      "meshes": 20
+    },
+    "photo|ultra|16x9|dark": {
+      "calls": 79,
+      "triangles": 102820,
+      "ms": 763,
+      "level": "ultra",
+      "meshes": 20
+    },
+    "green|ultra|16x9|dark": {
+      "calls": 30,
+      "triangles": 50993,
+      "ms": 527,
+      "level": "ultra",
+      "meshes": 18
+    },
+    "blue|ultra|16x9|dark": {
+      "calls": 30,
+      "triangles": 50993,
+      "ms": 518,
+      "level": "ultra",
+      "meshes": 18
+    },
+    "creator_studio_desk|ultra|16x9|dark": {
+      "calls": 329,
+      "triangles": 580170,
+      "ms": 1288,
+      "level": "ultra",
+      "meshes": 91
+    },
+    "cozy_study_corner|ultra|16x9|dark": {
+      "calls": 284,
+      "triangles": 488424,
+      "ms": 1211,
+      "level": "ultra",
+      "meshes": 79
+    },
+    "minimalist_open_stage|ultra|16x9|dark": {
+      "calls": 177,
+      "triangles": 268752,
+      "ms": 983,
+      "level": "ultra",
+      "meshes": 52
+    }
+  },
+  "errors": []
+}

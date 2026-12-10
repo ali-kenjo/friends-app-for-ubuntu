@@ -9,9 +9,22 @@ Things that could not be verified here are listed under "Not verifiable here" at
 
 - **B1 Checks at the start** (branch point `cb75873`, 2026-12-10, Node 24.19, Ubuntu 26.04, Chrome present):
   `npm run check` ok; `npm test` 738/738 (141 suites); `npm run i18n` de 4822/4822, ar 4822/4822;
-  `npm run lint` clean. e2e and a11y: see below (filled in when the snapshot run finishes).
-- **B2 Draw calls / triangles per tier**: measured with `scripts/room-shots.js` (software WebGL, voice mode
-  1280 × 720, summed over every pass of one frame), see below.
+  `npm run lint` clean; `npm run test:e2e` 138/138 (run in a worktree snapshot of `f1ae92d`, which only adds
+  docs and the room-shots flags). a11y: see B3.
+- **B2 Draw calls / triangles per tier** at the start (`node scripts/room-shots.js baseline --release 1.3 --no-shots
+  --quality low,medium,high,ultra --aspects 16x9`; software WebGL, voice mode 1280 × 720, summed over every pass of
+  one frame; all 30 rooms in `docs/design/screenshots/1.3/baseline/rooms/stats.json`, no errors). Same as 1.1's R61
+  within a few calls:
+
+  | Room | Low | Medium | High | Ultra |
+  |---|---|---|---|---|
+  | Living room | 107 / 111k | 389 / 578k | 389 / 783k | 389 / 981k |
+  | Podcast studio | 91 / 74k | 344 / 419k | 344 / 578k | 344 / 742k |
+  | Library | 77 / 107k | 297 / 570k | 297 / 756k | 297 / 919k |
+  | Café | 78 / 62k | 294 / 366k | 294 / 518k | 294 / 658k |
+  | Spaceship | 57 / 69k | 209 / 310k | 209 / 417k | 209 / 526k |
+  | Desk | 91 / 74k | 331 / 418k | 331 / 594k | 331 / 740k |
+  | Creator studio desk | 80 / 66k | 313 / 353k | 329 / 474k | 329 / 580k |
 
 ---
 
