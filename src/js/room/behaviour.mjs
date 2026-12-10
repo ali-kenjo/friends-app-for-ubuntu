@@ -11,7 +11,7 @@
 import { effectiveRoom, inWindow, roomHour } from "./schedule.mjs";
 import { canDo, explain } from "./rules.mjs";
 import { thirst } from "./care.mjs";
-import { buildGrid, findPath, standPoint, zonesAt, pointInZone, whatBlocks, nearestFree, centreOf, reachFor } from "./nav.mjs";
+import { buildGrid, findPath, standPoint, zonesAt, pointInZone, whatBlocks, nearestFree, centreOf, reachFor, cellOf, isFree } from "./nav.mjs";
 import { entryFor } from "./catalog.mjs";
 import { worldTransform, displayName } from "./model.mjs";
 import { AUTONOMY_PRESETS, TIMES_OF_DAY, HOVER_HEIGHTS } from "./choices.mjs";
@@ -185,6 +185,30 @@ export class RoomBehaviour {
     this.sleeping = false;
   }
 
+  // Driven by you (1.3, D.3 drive mode): a step along [dx, dz] (any length; the direction counts) at its own speed,
+  // turning to where it goes; stopped by furniture, walls and no-go zones (the grid). Returns true when it moved.
+  drive(dx, dz, dt, { fast = false } = {}) {
+    const len = Math.hypot(dx, dz);
+    if (!this.room || !len || !(dt > 0)) return false;
+    const speed = (this.room.robot.movement.speed || 0.9) * (fast ? 1.8 : 1);
+    const step = Math.min(0.3, speed * dt);
+    const next = [this.pos[0] + (dx / len) * step, this.pos[1] + (dz / len) * step];
+    this.task = { kind: "hold", face: Math.atan2(dx, dz) / RAD };
+    this.why = "command";
+    this.driveUntil = this.t + 0.5; // its own ideas wait while you drive
+    this.paused = null;
+    this.letRun = null;
+    this.sleeping = false;
+    this.postureWant = null;
+    if (this.grid) {
+      const [i, j] = cellOf(this.grid, next[0], next[1]);
+      if (!isFree(this.grid, i, j)) return false;
+    }
+    this.pos = next;
+    this.speed = speed;
+    return true;
+  }
+
   // ---------- Commands (the AI, the voice dock, the editor's buttons) ----------
   // { kind: "home" } | { kind: "spot", id } | { kind: "asset", id, action, actor } | { kind: "route", id } | { kind: "stop" }
   // | { kind: "you" } | { kind: "point", pos: [x, z] } | { kind: "turn", by | toward: [x, z] } (1.3)
@@ -352,7 +376,7 @@ export class RoomBehaviour {
     }
 
     // ---- Decide (only when the current task allows it) ----
-    const commanded = (this.why === "command" || this.letRun) && this.task && this.task.kind !== "hold";
+    const commanded = ((this.why === "command" || this.letRun) && this.task && this.task.kind !== "hold") || this.t < (this.driveUntil || 0);
     if (!commanded) {
       if (filming) {
         if (this.task?.kind === "go" || this.task?.kind === "route") this.say("Staying put: filming");

@@ -85,3 +85,35 @@ describe("the body turns to the camera while it listens and talks", () => {
     assert.ok(Math.abs(out.yaw) < 3, `yaw ${out.yaw}`);
   });
 });
+
+describe("drive mode: you steer the robot", () => {
+  const model = require("../src/js/room/model.mjs");
+  const templates = require("../src/js/room/templates.mjs");
+  const ops = require("../src/js/room/editor/ops.mjs");
+  const { RoomBehaviour } = require("../src/js/room/behaviour.mjs");
+
+  test("it moves along the way you steer, turns to it, stops at furniture, and its own ideas wait", () => {
+    let r = templates.templateRoom("empty", { size: "medium", walls: "three" });
+    r = { ...r, size: { w: 6, d: 5, h: 2.7 }, robot: { ...r.robot, home: { pos: [0, 0, 0], facing: 0 }, autonomy: { ...r.robot.autonomy, preset: "curious" } } };
+    r = ops.addAsset(r, "bookcase", { pos: [1.2, 0, 0], rot: 90 }).room;
+    const b = new RoomBehaviour({ random: () => 0.5 });
+    b.setRoom(model.sanitizeRoom(r));
+    const ctx = { now: new Date(2026, 10, 16, 12), state: "idle" };
+    for (let i = 0; i < 20; i++) {
+      b.drive(0, -1, 0.05);
+      b.tick(0.05, ctx);
+    }
+    assert.ok(b.pos[1] < -0.5, `went back: ${b.pos}`);
+    assert.ok(Math.abs(Math.abs(b.out.yaw) - 180) < 30, `faces the way it goes: ${b.out.yaw}`);
+    // To the right, into the bookcase: it stops before it
+    for (let i = 0; i < 80; i++) {
+      b.drive(1, 0, 0.05);
+      b.tick(0.05, ctx);
+    }
+    assert.ok(b.pos[0] < 0.9, `stopped before the bookcase: ${b.pos}`);
+    // Let go: it stays (no wandering for a moment), then it's itself again
+    const at = [...b.pos];
+    b.tick(0.3, ctx);
+    assert.ok(Math.hypot(b.pos[0] - at[0], b.pos[1] - at[1]) < 0.05);
+  });
+});

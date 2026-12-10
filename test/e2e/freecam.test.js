@@ -278,6 +278,30 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.asset === "fireplace" || window.friendsRobot.engine.behaviour.why === "command", { timeout: 10000 });
   });
 
+  test("drive mode: G hands W A S D to the robot, the camera follows it; Escape gives them back without ending voice mode", async () => {
+    await page.focus("#voice-robot");
+    const p0 = await page.evaluate(() => [...window.friendsRobot.engine.behaviour.pos]);
+    await page.keyboard.press("KeyG");
+    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.driving && /Stop driving/.test(document.querySelector(".voice-freecam-chip").textContent));
+    await page.keyboard.down("KeyS");
+    await sleep(1500);
+    await page.keyboard.up("KeyS");
+    const p1 = await page.evaluate(() => [...window.friendsRobot.engine.behaviour.pos]);
+    assert.ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.1, `it moved: ${p0} → ${p1}`);
+    const target = await page.evaluate(() => window.friendsRobot.engine.freeCam.cam.goal.target);
+    assert.ok(Math.hypot(target[0] - p1[0], target[2] - p1[1]) < 0.3, "the camera keeps it in the middle");
+    await page.screenshot({ path: path.join(SHOTS, "drive-mode.png") });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.driving);
+    assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false, "voice mode stays open");
+    // The keys fly the camera again
+    const t0 = (await cam()).goal.target;
+    await page.keyboard.down("KeyW");
+    await sleep(800);
+    await page.keyboard.up("KeyW");
+    assert.notDeepStrictEqual((await cam()).goal.target, t0);
+  });
+
   test("no errors on the page", () => {
     assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
   });

@@ -5001,4 +5001,13 @@ export default {
   "Show it": "Zeigen",
   "Turn around": "Umdrehen",
   "Walk here": "Hierhin gehen",
+  "Click the floor": "Klick auf den Boden",
+  "Drive the robot with W A S D (G or Esc stops)": "Den Roboter mit W A S D steuern (G oder Esc beendet)",
+  "Driving the robot: W A S D steer it, G or Escape stops": "Du steuerst den Roboter: W A S D lenken, G oder Escape beendet",
+  "Right-click": "Rechtsklick",
+  "Stop driving": "Nicht mehr steuern",
+  "The keys move the camera again": "Die Tasten bewegen wieder die Kamera",
+  "The keys move the camera again (G)": "Die Tasten bewegen wieder die Kamera (G)",
+  "The robot goes there": "Der Roboter geht dorthin",
+  "What the robot can do with that thing": "Was der Roboter mit diesem Ding tun kann",
 };

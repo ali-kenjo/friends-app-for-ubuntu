@@ -10,6 +10,11 @@ import * as F from "../room/freecam.mjs";
 const reduceMotion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 const DEFAULTS = { free: true, sensitivity: 1, flySpeed: 1, invertY: false, invertZoom: false };
 
+// Where the camera stands behind something at [x, z], looking along yaw (the orbit convention of freecam.mjs)
+function positionBehind(pos, yaw, dist = 2.6, height = 1.5) {
+  return [pos[0] + Math.sin(yaw) * dist, height, pos[1] + Math.cos(yaw) * dist];
+}
+
 export class FreeCamHost {
   constructor(engine) {
     this.e = engine;
@@ -25,6 +30,7 @@ export class FreeCamHost {
     this.boundsKey = "";
     this.dirty = 0; // when the last input was (to remember the view once it stops)
     this.cutNext = false;
+    this.driving = false;
     this.v = new THREE.Vector3();
     this.v2 = new THREE.Vector3();
     this.box = new THREE.Box3();
@@ -61,6 +67,7 @@ export class FreeCamHost {
   // "Back to auto": the room's shot or the robot's own framing again; the room forgets the free view
   stop({ remember = true } = {}) {
     if (!this.on) return;
+    if (this.driving) this.setDriving(false);
     this.on = false;
     this.follow = null;
     this.drag = null;
@@ -270,6 +277,45 @@ export class FreeCamHost {
     return true;
   }
 
+  // Drive mode (1.3, D.3, the G key): W A S D steer the robot as the camera sees it, the camera follows behind it
+  setDriving(on) {
+    if (on) {
+      if (!this.e.behaving() || !this.start()) return false;
+      this.driving = true;
+      this.follow = null;
+      const b = this.e.behaviour;
+      const yaw = ((b.yaw || 0) * Math.PI) / 180 + Math.PI;
+      F.goTo(this.cam, positionBehind(b.pos, yaw), [b.pos[0], 0.75, b.pos[1]], 40, { cut: false });
+      this.jumped();
+    } else this.driving = false;
+    this.e.emit("drive", { on: Boolean(this.driving) });
+    return true;
+  }
+
+  drive(dt) {
+    const b = this.e.behaviour;
+    const k = this.keys;
+    const g = this.cam.goal;
+    if (k.forward || k.right) {
+      const sy = Math.sin(g.yaw);
+      const cy = Math.cos(g.yaw);
+      b.drive(-sy * k.forward + cy * k.right, -cy * k.forward - sy * k.right, dt, { fast: k.fast });
+    }
+    // The camera keeps the robot in the middle, and swings in behind it while it goes forward
+    g.target[0] = b.pos[0];
+    g.target[1] = 0.75;
+    g.target[2] = b.pos[1];
+    if (k.forward > 0 && !k.right) {
+      let d = (((b.yaw || 0) * Math.PI) / 180 + Math.PI - g.yaw) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      g.yaw += d * Math.min(1, dt * 2);
+    }
+    if (k.yaw || k.pitch) F.turn(this.cam, k.yaw * dt * 1.4, k.pitch * dt * 0.9);
+    F.applyBounds(this.cam);
+    this.touched();
+  }
+
   // Voice and the AI (1.3, C.2): closer/further by steps, round by radians, the ready-made views
   zoomBy(steps) {
     if (!this.start()) return false;
@@ -329,12 +375,14 @@ export class FreeCamHost {
     if (!this.on || !this.enabled()) return false;
     const k = this.keys;
     const p = this.prefs;
-    if (k.forward || k.right || k.up) {
+    if (this.driving && !this.e.behaving()) this.setDriving(false);
+    if (this.driving) this.drive(dt);
+    else if (k.forward || k.right || k.up) {
       if (this.follow) this.follow = null;
       F.fly(this.cam, k.forward, k.right, k.up, dt, { speed: p.flySpeed, fast: k.fast, slow: k.slow });
       this.touched();
     }
-    if (k.yaw || k.pitch) {
+    if ((k.yaw || k.pitch) && !this.driving) {
       F.turn(this.cam, k.yaw * dt * 1.4 * p.sensitivity, k.pitch * dt * 0.9 * p.sensitivity * (p.invertY ? -1 : 1));
       this.touched();
     }

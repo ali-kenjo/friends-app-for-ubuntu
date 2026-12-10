@@ -1,7 +1,7 @@
 // ---------- The free camera's keys, its chip and its hint in voice mode (1.3, C.1) ----------
 // W A S D fly, Q/E down/up (Page Down/Up too), Shift faster, Alt slower, the arrows turn, T looks at the robot,
 // Home goes back to the room's shot, 1–9 pick a saved shot, Ctrl+1–9 (or Shift+1–9) save the view into that slot,
-// C cycles the saved shots, V follows the robot. Only while the room has the focus (not a button, a field or a
+// C cycles the saved shots, V follows the robot, G drives the robot (W A S D steer it; G or Escape stops). Only while the room has the focus (not a button, a field or a
 // dialog), never keys voice mode already uses (DECISIONS D15). The engine side is robot/freecam-host.js.
 import { h } from "../h.js";
 import { t } from "../i18n.js";
@@ -119,6 +119,14 @@ document.addEventListener("keydown", (e) => {
     return sync(e);
   }
   if (e.repeat || e.altKey || e.shiftKey) return;
+  if (e.code === "KeyG" || (e.code === "Escape" && cam.driving)) {
+    // Drive mode: W A S D steer the robot; G or Escape gives the keys back to the camera (Escape doesn't end voice mode then)
+    e.preventDefault();
+    e.stopPropagation();
+    const on = e.code === "KeyG" ? !cam.driving : false;
+    if (cam.setDriving(on)) announce(on ? t("Driving the robot: W A S D steer it, G or Escape stops") : t("The keys move the camera again"));
+    return;
+  }
   if (e.code === "KeyT") {
     e.preventDefault();
     if (cam.focusRobot()) announce(t("Camera: the robot"));
@@ -157,14 +165,27 @@ stage.addEventListener("pointerdown", () => {
 // ---------- "Back to auto" ----------
 const chip = h("button", { type: "button", class: "voice-freecam-chip", hidden: true, title: t("Back to the room's shot (Home)") }, h("span", { text: t("Back to auto") }));
 chip.addEventListener("click", () => {
-  fc()?.stop();
-  announce(t("Camera: back to the room's shot"));
+  const cam = fc();
+  if (cam?.driving) {
+    cam.setDriving(false);
+    announce(t("The keys move the camera again"));
+  } else {
+    cam?.stop();
+    announce(t("Camera: back to the room's shot"));
+  }
   stage.focus({ preventScroll: true });
 });
 voiceMode.append(chip);
 document.addEventListener("friends:robot-freecam", (e) => {
   chip.hidden = !e.detail?.on;
   if (e.detail?.on) dismissHint();
+});
+// While driving, the chip stops driving
+document.addEventListener("friends:robot-drive", (e) => {
+  const on = Boolean(e.detail?.on);
+  chip.firstChild.textContent = on ? t("Stop driving") : t("Back to auto");
+  chip.title = on ? t("The keys move the camera again (G)") : t("Back to the room's shot (Home)");
+  chip.classList.toggle("driving", on);
 });
 
 // ---------- Shown once: how to look around ----------

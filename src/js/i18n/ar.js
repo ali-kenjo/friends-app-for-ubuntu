@@ -5001,4 +5001,13 @@ export default {
   "Show it": "اعرضه",
   "Turn around": "استدر",
   "Walk here": "امشِ إلى هنا",
+  "Click the floor": "انقر على الأرضية",
+  "Drive the robot with W A S D (G or Esc stops)": "قُد الروبوت بالمفاتيح W A S D (G أو Esc للإيقاف)",
+  "Driving the robot: W A S D steer it, G or Escape stops": "تقود الروبوت: W A S D للتوجيه، وG أو Escape للإيقاف",
+  "Right-click": "نقر بالزر الأيمن",
+  "Stop driving": "أوقف القيادة",
+  "The keys move the camera again": "المفاتيح تحرّك الكاميرا مجددًا",
+  "The keys move the camera again (G)": "المفاتيح تحرّك الكاميرا مجددًا (G)",
+  "The robot goes there": "يذهب الروبوت إلى هناك",
+  "What the robot can do with that thing": "ما يمكن للروبوت فعله بذلك الشيء",
 };

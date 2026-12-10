@@ -111,7 +111,8 @@ worktree snapshot (see Gotchas) so editing can go on.
       it off. Right-click (no drag) → `voice/room-menu.js`: on a thing Go to / Look at / its own actions / Show it, on the
       floor Walk here, on the robot Come here / Go home / Turn around; arrows, Enter, Escape (doesn't end voice mode).
       Browser test + screenshot (room-menu.png).
-- [ ] 7.2 Drive mode (`G`): WASD drives the robot, third-person follow camera; Esc/G back.
+- [x] 7.2 Drive mode (`G`, D29): behaviour `drive()` (+ unit test), the camera host's drive step (third person),
+      keys/chip/`?` sheet; browser test + screenshot (drive-mode.png).
 
 ## 8. A.5 Edit in place
 
@@ -168,14 +169,14 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 7.2 drive mode
+**Current step:** 8 A.5 Edit in place
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 7.1: in voice mode, a click on the floor (not a thing, not the robot, free camera not dragging)
-→ the robot walks there (`behaviour.command({ kind: "point", pos })`, exists) with a target marker (engine overlay);
-right-click on a thing → a small context menu (Go to / Look at / Use / Sit / Lean from the catalog's actions;
-Edit-in-place items come in step 8). 7.2: drive mode `G` (voice/freecam.js keys; WASD drive the robot through the
-behaviour engine, camera follows behind it; Esc/G back).
+**Next action:** 8.1: Edit in place in voice mode: a toolbar toggle + `E` tap (voice/freecam.js already sends
+`friends:edit-in-place-toggle`); click selects a thing (outline), gizmo pieces from room/editor/viewport.js (move on
+the floor, turn ring, size knob) or a simpler drag-on-floor + inspector buttons; Delete, Ctrl+D, Ctrl+Z/Ctrl+Shift+Z
+through one History shared with the Room Editor (editor/history.mjs; keep one instance per room on robot/index.js);
+every change through src/js/room/commands.mjs. While editing, clicks select instead of walking (D28).
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);

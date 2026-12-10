@@ -177,6 +177,16 @@ Things that could not be verified here are listed under "Not verifiable here" at
   contact the default, and the robot's own looks come from the behaviour engine. Chat and the other voice services
   keep `robot_look_at` as before.
 
+- **D28 Clicking in the room.** A click on the floor sends the robot there (a ring marks the spot and fades). A click
+  on a thing that switches (a lamp) still switches it, as in 1.2; a click on anything else sends the robot to it (a
+  rug counts as floor). While it talks, a tap only cuts it off, as before. A right-click without a drag opens the
+  menu; with a drag it moves the camera (D15), so both live on the right button.
+- **D29 Drive mode.** `G` hands W A S D to the robot, steering as the camera sees it (W is "away from me" on screen,
+  like third-person games); it turns to where it goes and stops at furniture, walls and no-go zones (the behaviour
+  engine's own grid, so it never ends up somewhere it couldn't walk). Its own ideas wait while you steer (0.5 s after
+  the last key). The camera keeps it in the middle and swings in behind it while it goes forward. `G`, `Escape` or the
+  chip end it; Escape then doesn't end the conversation. Shift is faster.
+
 ---
 
 ## Not verifiable here
