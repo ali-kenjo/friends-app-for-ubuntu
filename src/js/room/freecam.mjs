@@ -103,6 +103,9 @@ export function dolly(cam, steps, { toward = null, invertZoom = false, sensitivi
   }
   g.dist = after;
   applyBounds(cam);
+  // Against a wall (it can't back off) or as close as it goes: the lens widens or narrows instead
+  if (s > 0 && g.dist < before * 1.01) g.fov = clamp(g.fov * Math.pow(1.08, s), LIMITS.minFov, LIMITS.maxFov);
+  else if (s < 0 && after <= LIMITS.minDist + 1e-6) g.fov = clamp(g.fov * Math.pow(1.08, s), LIMITS.minFov, LIMITS.maxFov);
 }
 
 // A pinch: the ratio of the fingers' spread now to when it started

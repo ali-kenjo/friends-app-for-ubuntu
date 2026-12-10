@@ -20,8 +20,8 @@ worktree snapshot (see Gotchas) so editing can go on.
 - [x] 1.1 Branch `release/1.3-hands-on` from `cb75873`.
 - [x] 1.2 Pointer files `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` in the repo root and in the parent folder (6 identical copies).
 - [x] 1.3 `docs/release-1.3/` with `PROMPT.md` (copy), `PLAN.md`, `DECISIONS.md`.
-- [~] 1.4 Baseline in DECISIONS.md: B1 (unit 738, i18n, lint, e2e 138/138), B2 (draw calls/triangles per tier,
-      stats.json committed). Left: the a11y result (B3) when the snapshot run ends.
+- [x] 1.4 Baseline in DECISIONS.md: B1 (unit 738, i18n, lint, e2e 138/138), B2 (draw calls/triangles per tier,
+      stats.json committed), B3 (a11y: 674 views, no serious or critical violations).
 
 ## 2. A.1–A.3 Command layer, AI tools, gating (foundation)
 
@@ -92,12 +92,18 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 6. C.4 + C.2 + D.2 + D.3 voice parts
 
-- [ ] 6.1 `src/js/voice/intents.mjs`: local intent matcher en/de/ar (fillers, robot name, please,
-      mis-transcriptions), confidence; many unit tests per language.
-- [ ] 6.2 Wire to Live input transcription and the classic engine; quiet note to the model (46ad701 mechanism);
-      settings "Quick voice commands" + translated help list.
-- [ ] 6.3 Camera commands (C.2), gaze commands (D.2 "look at me" with eye-level framing), robot commands
-      (come here, go to, sit, charger, turn around, stop). Gaze AI fallback tested against the repeat scenario.
+- [x] 6.1 `src/js/voice/intents.mjs`: local intent matcher en/de/ar (fillers, robot name, please,
+      mis-transcriptions); whole short utterances only; `test/voice-intents.test.js` (≈150 phrasings, translated
+      help phrases checked to be the same commands).
+- [x] 6.2 Wired on the page (`voice/quick.js`): Studio/Instant before asking the AI, Live after a 650 ms pause in its
+      input transcription, typed text too (D23); the "quiet note" (D24: static prompt line + 8 s "already done" for a
+      repeated robot tool call, tested on the helper); Settings → Voice → Quick voice commands + "What you can say".
+- [~] 6.3 Camera commands (C.2), gaze commands (D.2 "look at me" turns to the camera and brings a far camera to eye
+      level), robot commands (come here, go to, sit, charger, home, turn around, stop) all done locally and verified
+      in the browser (typed path; `test/e2e/freecam.test.js`). Left: the AI fallback for the camera (`room_camera` view
+      ops: zoom/orbit/show/whole/above/eye/follow/reset/shot, gated by "The robot may move the camera" Off/Allowed in
+      Settings → Robot → Scene and camera, user requests always) and the gaze fallback in Live (robot_look_at stays
+      left out in Live unless it can be shown not to trigger the repeat; record the decision).
 
 ## 7. D.3 pointer parts + drive mode
 
@@ -159,18 +165,15 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 6 C.4 + C.2 + D.2 + D.3 voice parts (6.1 the local intent matcher first)
+**Current step:** 6.3 the AI fallbacks for camera and gaze
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 6.1: `src/js/voice/intents.mjs`: a pure matcher for short control phrases in en/de/ar (camera:
-zoom in/out a lot/a little, closer/further, orbit/move left/right/up/down, look at me, look at the robot, show me
-<thing>, the whole room, from above, eye level, follow the robot, stop following, go to shot <n/name>, save this view
-as <name>, reset the camera; gaze: look at me/<thing>/the window/the board/up/down; robot: come here, go to <thing>,
-sit down, go to your charger, turn around, stop), tolerant of fillers, the robot's name, "please", common
-mis-transcriptions; returns { intent, args, confidence }; many unit tests per language. Then 6.2 the wiring
-(Live input transcription in server/live.js + the classic engine), quiet note to the model (46ad701).
-**Known red / blocked:** the baseline a11y run (worktree `<scratch>/wt-baseline`) was still running; its result goes
-into DECISIONS B3 (if the worktree is gone, run `npm run test:a11y` on `f1ae92d` in a fresh worktree).
+**Next action:** 6.3: extend `room_camera` (server/room-tools.js) with view ops that become page actions
+(`roomAction` kind "view": zoom, orbit, robot, show, whole, above, eye, follow, reset, shot), executed in
+robot/index.js through `engine.freeCam` (reuse voice/quick.js carryOut by exporting it); setting
+`robot.camera.robotMoves` ("allowed" default? decide: Off/Allowed, the robot's own idea only when Allowed; the user's
+request always); decide and test robot_look_at in Live against the repeat scenario of test/live.test.js.
+**Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
   the owner wants **no** `Co-Authored-By` / "Generated with" lines in this repo's history (D1).

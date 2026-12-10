@@ -264,6 +264,44 @@ export class FreeCamHost {
     return true;
   }
 
+  // Voice and the AI (1.3, C.2): closer/further by steps, round by radians, the ready-made views
+  zoomBy(steps) {
+    if (!this.start()) return false;
+    F.dolly(this.cam, steps, {});
+    this.jumped();
+    return true;
+  }
+
+  orbitBy(yaw, pitch) {
+    if (!this.start()) return false;
+    // (orbit() takes pixels: 0.006 rad a pixel across, 0.004 up)
+    F.orbit(this.cam, -yaw / 0.006, pitch / 0.004, {});
+    this.jumped();
+    return true;
+  }
+
+  readyView(name) {
+    const doc = this.e.look.roomDoc;
+    if (!doc) return false;
+    if (name === "whole") return this.goTo(F.wholeRoom(doc));
+    if (name === "above") return this.goTo(F.fromAbove(doc));
+    // Eye level, in front of the robot (from the side the camera is on)
+    const root = this.e.robot?.root;
+    if (!root) return false;
+    root.getWorldPosition(this.v);
+    const cam = this.e.camera.position;
+    const facing = (Math.atan2(cam.x - this.v.x, cam.z - this.v.z) * 180) / Math.PI;
+    return this.goTo(F.eyeLevel([this.v.x, 0, this.v.z], facing));
+  }
+
+  // How far the camera is from the robot (for "look at me": a far camera comes to eye level)
+  robotDistance() {
+    const root = this.e.robot?.root;
+    if (!root) return 0;
+    root.getWorldPosition(this.v);
+    return this.e.camera.position.distanceTo(this.v);
+  }
+
   jumped() {
     this.cutNext = reduceMotion.matches;
     this.touched();

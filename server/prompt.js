@@ -183,7 +183,7 @@ function onAirSection(settings, user, character) {
 }
 
 // The robot body on screen: only when its tools are offered
-function bodySection(user, { voice, expressive = true }) {
+function bodySection(user, { voice, expressive = true, quick = false }) {
   const lines = [
     "",
     "# Your body",
@@ -199,6 +199,7 @@ function bodySection(user, { voice, expressive = true }) {
     lines.push(`- Move about or use things in your room only when ${user} asks you to or it clearly fits. Call the tool before you start speaking, never in the middle of a sentence.`);
   }
   lines.push("- Never mention these tools, and never describe or narrate your own expressions or gestures; just let them happen naturally alongside what you say.");
+  if (quick) lines.push(`- The app itself carries out short commands ${user} says to the camera and to you (zoom in, show me the sofa, look at me, come here, go to the desk, sit down, stop): when ${user} says one, it's already done; don't call a tool for it, just carry on or say a word.`);
   return lines;
 }
 
@@ -374,8 +375,9 @@ function build(settings, { voice = false, live = false, toolsOffered = [], summa
     lines.push(...voiceSection(settings, user, character, { live, style, drafts: offered.includes("write_draft"), search: live && aiControl.searchGrounding !== false }));
   }
   if (onAir) lines.push(...onAirSection(settings, user, character));
-  if (offered.includes("robot_mood") || offered.includes("robot_gesture")) lines.push(...bodySection(user, { voice }));
-  else if (offered.some((name) => name.startsWith("robot_"))) lines.push(...bodySection(user, { voice, expressive: false }));
+  const quick = voice && settings.voice?.quickCommands !== false;
+  if (offered.includes("robot_mood") || offered.includes("robot_gesture")) lines.push(...bodySection(user, { voice, quick }));
+  else if (offered.some((name) => name.startsWith("robot_"))) lines.push(...bodySection(user, { voice, expressive: false, quick }));
   if (offered.some((n) => n.startsWith("whiteboard_"))) lines.push(...whiteboardSection(settings, user, { voice, offered, board }));
   // The robot's room, when its body is on screen with its tools (server/core/ai/room-context.js)
   if (room && offered.some((n) => n.startsWith("robot_"))) lines.push("", "# Your room", room);

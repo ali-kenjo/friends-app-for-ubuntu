@@ -291,3 +291,36 @@ describe("The AI's room tools", () => {
     });
   });
 });
+
+describe("Live: a quick command the page already did isn't done again", () => {
+  test("a robot tool call for the same thing within 8 s is answered as done, without a robot event", () => {
+    const { EventEmitter } = require("node:events");
+    const live = require("../server/live");
+    const sent = [];
+    const client = Object.assign(new EventEmitter(), { readyState: 1, send: (d) => sent.push(String(d)) });
+    const session = new live.LiveSession(client);
+    session.toGemini = (msg) => sent.push(JSON.stringify({ gemini: msg }));
+    session.fromPage(Buffer.from(JSON.stringify({ type: "handled", intent: "robot.go", text: "go to the sofa" })), false);
+    assert.equal(session.alreadyHandled("robot_go_to"), true);
+    assert.equal(session.alreadyHandled("robot_use"), false);
+    session.answerRobot([{ id: "c1", name: "robot_go_to", args: { target: "sofa" } }]);
+    const answer = JSON.parse(sent.find((x) => x.includes('"gemini"'))).gemini.toolResponse.functionResponses[0];
+    assert.equal(answer.response.ok, true);
+    assert.match(answer.response.note, /already did this/);
+    assert.ok(!sent.some((x) => x.includes('"type":"robot"')), "no second move on the page");
+    // Later than 8 s: it's a new request
+    session.handled.at -= 9000;
+    assert.equal(session.alreadyHandled("robot_go_to"), false);
+    session.close?.();
+  });
+
+  test("the prompt tells the AI the app does the quick commands itself (when they're on)", () => {
+    const prompt = require("../server/prompt");
+    const s = require("../server/settings").get();
+    const offered = [{ name: "robot_go_to" }];
+    const on = prompt.build(s, { voice: true, live: true, toolsOffered: offered });
+    assert.match(on, /The app itself carries out short commands/);
+    const off = prompt.build({ ...s, voice: { ...s.voice, quickCommands: false } }, { voice: true, live: true, toolsOffered: offered });
+    assert.doesNotMatch(off, /The app itself carries out short commands/);
+  });
+});

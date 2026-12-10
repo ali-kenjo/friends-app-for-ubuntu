@@ -73,6 +73,19 @@ describe("free camera", () => {
     for (let i = 0; i < 3; i++) assert.ok(near(d0[i], d1[i], 1e-9));
   });
 
+  test("dolly against a wall or at the closest: the lens widens or narrows instead", () => {
+    const cam = F.createFreeCam();
+    F.setBounds(cam, { minX: -2, maxX: 2, minZ: -2, maxZ: 2, minY: 0.15, maxY: 3, radius: 0, span: 4 });
+    F.setFromView(cam, [0, 1, 1.995], [0, 1, 0], 34); // (its back to the wall)
+    const fov0 = cam.goal.fov;
+    F.dolly(cam, 2);
+    assert.ok(cam.goal.fov > fov0, "wider");
+    for (let i = 0; i < 40 && cam.goal.dist > F.LIMITS.minDist + 1e-6; i++) F.dolly(cam, -1);
+    const fov1 = cam.goal.fov;
+    F.dolly(cam, -2);
+    assert.ok(cam.goal.fov < fov1, "narrower");
+  });
+
   test("fly: forward is where the camera looks, along the floor; Shift faster, Alt slower; Q/E down and up", () => {
     const cam = F.createFreeCam();
     F.setFromView(cam, [0, 1, 4], [0, 1, 0], 30);

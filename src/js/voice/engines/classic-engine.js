@@ -15,6 +15,7 @@
 //   earClosed()     its voice (or the room's echo of it) may still be in the mic
 import { api } from "../../api.js";
 import { askFromVoice, greetFromVoice, stopReply } from "../../chat.js";
+import { quickCommand } from "../quick.js";
 import { voiceErrorText } from "../../personality.js";
 import { robot } from "../../robot/index.js";
 import { isOnAir } from "../../onair.js";
@@ -135,6 +136,8 @@ export class ClassicEngine {
       if (!text || text.trim().length < 2) return this.listen();
       // The mic caught the AI's own voice (speakers): answering that would make it repeat itself
       if (isEcho(text, spoken.text())) return this.listen();
+      // A quick command (zoom in, come here…) is done at once, without the AI (voice/quick.js)
+      if (quickCommand(text)) return this.listen();
       this.ask(text);
     } catch (err) {
       if (mine !== this.turn) return;

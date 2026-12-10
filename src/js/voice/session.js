@@ -43,6 +43,7 @@ import { hooks as stageHooks, stage, syncRobot, resizeCanvas, setVoiceTheme, isR
 import { status } from "./status.js";
 import { voiceDock } from "./dock.js";
 import { initFreecam } from "./freecam.js";
+import { quickCommand } from "./quick.js";
 
 export { setVoiceTheme };
 
@@ -188,6 +189,8 @@ function liveUnavailable(message) {
 // Something you typed or the app wants said. (Studio/Instant start themselves
 // when there's no engine, e.g. after an error, so typing always gets an answer.)
 export function askInVoice(text, opts) {
+  // Typed in voice mode: a quick command (zoom in, come here…) is done at once (voice/quick.js)
+  if (!opts?.greet && !opts?.note && quickCommand(text)) return Promise.resolve();
   if (!engine && !voiceMode.hidden) startClassic(engineChoice === "instant" ? "instant" : "studio");
   return engine?.ask(text, { doc: activeDoc, ...opts });
 }

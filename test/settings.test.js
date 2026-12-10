@@ -57,8 +57,8 @@ describe("Settings Management", () => {
 
   test("voice settings: a style, an interrupt key and how easily your voice cuts in", () => {
     const d = settings.sanitize({}).voice;
-    assert.deepStrictEqual(d, { style: "balanced", interruptKey: "Space", interruptSensitivity: "normal" });
-    assert.deepStrictEqual(settings.sanitize({ voice: { style: "listener", interruptKey: "KeyX", interruptSensitivity: "hard" } }).voice, { style: "listener", interruptKey: "KeyX", interruptSensitivity: "hard" });
+    assert.deepStrictEqual(d, { style: "balanced", interruptKey: "Space", interruptSensitivity: "normal", quickCommands: true });
+    assert.deepStrictEqual(settings.sanitize({ voice: { style: "listener", interruptKey: "KeyX", interruptSensitivity: "hard", quickCommands: false } }).voice, { style: "listener", interruptKey: "KeyX", interruptSensitivity: "hard", quickCommands: false });
     // unknown values and keys that voice mode already uses fall back; no key at all is allowed
     assert.deepStrictEqual(settings.sanitize({ voice: { style: "loud", interruptKey: "KeyM", interruptSensitivity: "max" } }).voice, d);
     assert.strictEqual(settings.sanitize({ voice: { interruptKey: "Escape" } }).voice.interruptKey, "Space");

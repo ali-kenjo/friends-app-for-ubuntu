@@ -25,6 +25,8 @@ Things that could not be verified here are listed under "Not verifiable here" at
   | Spaceship | 57 / 69k | 209 / 310k | 209 / 417k | 209 / 526k |
   | Desk | 91 / 74k | 331 / 418k | 331 / 594k | 331 / 740k |
   | Creator studio desk | 80 / 66k | 313 / 353k | 329 / 474k | 329 / 580k |
+- **B3 Accessibility at the start**: `npm run test:a11y` (page + Room Editor, en/de/ar, every theme pack in dark
+  and light): 674 views checked, no serious or critical violations.
 
 ---
 
@@ -142,6 +144,25 @@ Things that could not be verified here are listed under "Not verifiable here" at
   is using (`out.gaze.point`) still wins, and so does an explicit "look at …" (`lookAt`), the director's speech
   gestures are added on top as before. With `face`, the webcam face moves the look around the camera's direction;
   in `you` and `face` the camera wins over the pointer (the pointer still steers it in `natural`).
+
+- **D23 Where quick commands are recognised.** On the page, from both engines: Studio/Instant check the
+  transcribed utterance before asking the AI (a match isn't sent to the AI at all: the robot nods, a short note
+  says what was done); Gemini Live's input transcription is checked once it stops growing for 650 ms (once per
+  utterance); text typed in voice mode too. Only a whole, short utterance (≤ 9 words after fillers and the robot's
+  name) that fits a phrase counts; English, German and Arabic are all tried (the page's language first), so mixing
+  works. The phrases in Settings → Voice → "What you can say" are translated as phrases that work in that language
+  (a test checks every translated phrase is the same command).
+- **D24 The "quiet note" to Live.** Every text sent to Gemini Live is a turn it answers out loud, and a forced
+  session refresh per command would be a reconnect each time. So: (1) the voice system prompt always says that the
+  app carries out short commands itself and that it shouldn't call a tool for them (static, no extra turn), and
+  (2) the page tells the helper `{ type: "handled", intent }`; a robot tool call for the same kind of thing within
+  8 s is answered "already done" (`SILENT`) without moving the robot again. Camera commands have no Live tool at all,
+  so they can't be doubled. Live may still say a word ("sure"), which is fine.
+- **D25 Resolving what you named.** "The sofa", "das Sofa", "الكنبة" are matched against each thing's own name, its
+  catalog label, that label translated into the page's language, and its tags (plus spots by name). A command
+  whose thing isn't found isn't a quick command: the words go to the AI. A bare "stop"/"halt"/"توقف" only stops the
+  robot while it's going somewhere (otherwise it probably means "stop talking", which the interrupt handles);
+  "stop moving", "bleib stehen", "خليك مكانك" always do.
 
 ---
 

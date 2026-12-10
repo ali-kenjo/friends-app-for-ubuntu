@@ -200,6 +200,37 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.evaluate(() => window.friendsSettings.updateSettings((s) => void (s.robot.gaze = "you")));
   });
 
+  test("quick voice commands (typed here; spoken ones take the same way) are done at once, in any language", async () => {
+    const typeIt = async (text) => {
+      await page.evaluate(() => document.getElementById("voice-type-input")?.offsetParent || document.getElementById("voice-keyboard-btn")?.click());
+      await page.waitForSelector("#voice-type-input", { visible: true });
+      await page.$eval("#voice-type-input", (el) => (el.value = ""));
+      await page.type("#voice-type-input", text);
+      await page.keyboard.press("Enter");
+    };
+    const dist0 = (await cam()).goal.dist;
+    await typeIt("zoom in a lot");
+    await page.waitForFunction(() => /Camera: closer/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 10000 });
+    assert.ok((await cam()).goal.dist < dist0, "closer");
+    await page.screenshot({ path: path.join(SHOTS, "quick-command.png") });
+    await typeIt("zoom raus"); // German, on an English page
+    await page.waitForFunction(() => /Camera: further away/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 10000 });
+    await typeIt("go to the fireplace");
+    await page.waitForFunction(() => {
+      const b = window.friendsRobot.engine.behaviour;
+      return b.task && b.task.kind !== "hold" && /Going to the/.test(document.querySelector(".voice-quick-done")?.textContent || "");
+    }, { timeout: 10000 });
+    await typeIt("stop moving");
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 10000 });
+    await typeIt("show me the armchair");
+    await page.waitForFunction(() => /Camera: the/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 10000 });
+    // A thing that isn't in the room isn't a quick command (it goes to the AI, which isn't set up here)
+    await typeIt("show me the spaceship engine");
+    await sleep(800);
+    assert.doesNotMatch(await page.$eval(".voice-quick-done", (el) => el.textContent).catch(() => ""), /spaceship/);
+    await page.evaluate(() => document.getElementById("voice-type-input")?.blur());
+  });
+
   test("no errors on the page", () => {
     assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
   });

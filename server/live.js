@@ -163,6 +163,9 @@ class LiveSession {
     else if (msg.type === "role") this.sendRoleNote();
     else if (msg.type === "doc") this.setDoc(msg.doc || { name: msg.name, content: msg.content });
     else if (msg.type === "echo") this.turn.echo = true;
+    // The page did a quick command itself (voice/quick.js): a robot tool call for the same thing right after it is
+    // answered without doing it twice
+    else if (msg.type === "handled" && typeof msg.intent === "string") this.handled = { intent: msg.intent.slice(0, 40), at: Date.now() };
     // Something the app tells the AI (a reminder went off): it says it, and it isn't saved as yours
     else if (msg.type === "note" && typeof msg.text === "string" && msg.text.trim() && this.ready) {
       const noteText = msg.text.trim().slice(0, 1000);
@@ -770,9 +773,22 @@ class LiveSession {
 
   // Shows the move on the page and answers "SILENT": Gemini takes note and
   // carries on talking, without a new turn about it
+  // A robot tool call for what the page just did from a quick command (within 8 s): already done
+  alreadyHandled(name) {
+    const h = this.handled;
+    if (!h || Date.now() - h.at > 8000) return false;
+    const intent = h.intent;
+    const tool = { robot_go_to: ["robot.go", "robot.come", "robot.home", "robot.charge"], robot_posture: ["robot.sit", "robot.charge"], robot_look_at: ["gaze.me", "gaze.at", "gaze.dir"] }[name] || [];
+    return tool.includes(intent);
+  }
+
   answerRobot(calls) {
     const functionResponses = calls.map((call) => {
       let response;
+      if (this.alreadyHandled(call.name)) {
+        response = { ok: true, note: "The app already did this when the user said it.", scheduling: "SILENT" };
+        return call.id ? { id: call.id, name: call.name, response } : { name: call.name, response };
+      }
       try {
         if (!tools.robotAllowed(this.settings || settings.get(), call.name)) throw new Error("The user doesn't let you use that part of your body. Leave it be.");
         this.toPage({ type: "robot", ...tools.robotEvent(call.name, call.args || {}, this.settings || settings.get()) });

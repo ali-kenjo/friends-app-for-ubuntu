@@ -155,6 +155,7 @@ function serverStrings() {
   }
   // Voice mode's toolbar: its buttons, presets, moods and menu words
   for (const label of require(path.join(root, "src", "js", "voice", "dock-model.mjs")).labels()) out.add(label);
+  for (const label of require(path.join(root, "src", "js", "voice", "intents.mjs")).labels()) out.add(label);
   return out;
 }
 

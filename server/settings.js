@@ -88,6 +88,7 @@ const DEFAULTS = {
     style: "balanced", // VOICE.styles: how much it talks and how long it waits for you
     interruptKey: "Space", // a KeyboardEvent.code that cuts the AI off; "" = no key
     interruptSensitivity: "normal", // VOICE.sensitivities: how easily your voice cuts it off
+    quickCommands: true, // 1.3: short commands (zoom in, come here…) are done on the page at once (src/js/voice/intents.mjs)
   },
   // Tasks, reminders, habits and the journal (life.js), and the daily briefing
   life: {
@@ -516,6 +517,7 @@ function sanitize(input) {
   s.companion.interests = s.companion.interests.trim().slice(0, 1000);
   s.voice.style = VOICE.styles.includes(s.voice.style) ? s.voice.style : DEFAULTS.voice.style;
   s.voice.interruptSensitivity = VOICE.sensitivities.includes(s.voice.interruptSensitivity) ? s.voice.interruptSensitivity : DEFAULTS.voice.interruptSensitivity;
+  s.voice.quickCommands = s.voice.quickCommands !== false;
   // A key code like "Space" or "KeyX"; anything else (or a key voice mode uses already) is the default
   if (s.voice.interruptKey !== "") s.voice.interruptKey = /^[A-Za-z0-9]{1,20}$/.test(s.voice.interruptKey) && !VOICE.reservedKeys.includes(s.voice.interruptKey) ? s.voice.interruptKey : DEFAULTS.voice.interruptKey;
   if (!ON_AIR.formats.includes(s.onAir.format)) s.onAir.format = "podcast";

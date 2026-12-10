@@ -3,6 +3,26 @@
 import { t } from "./i18n.js";
 import { getSettings, onSettings, updateSettings } from "./store.js";
 import { keyLabel, RESERVED_KEYS } from "./barge.mjs";
+import { HELP } from "./voice/intents.mjs";
+
+// Quick voice commands: what you can say, in the language of the page (each phrase works as it's written)
+const helpList = document.getElementById("quick-help-list");
+if (helpList) {
+  for (const [title, phrases] of HELP) {
+    const group = document.createElement("div");
+    group.className = "quick-help-group";
+    const head = document.createElement("h4");
+    head.textContent = t(title);
+    const ul = document.createElement("ul");
+    for (const p of phrases) {
+      const li = document.createElement("li");
+      li.textContent = `“${t(p)}”`;
+      ul.append(li);
+    }
+    group.append(head, ul);
+    helpList.append(group);
+  }
+}
 
 const button = document.getElementById("interrupt-key-btn");
 const clear = document.getElementById("interrupt-key-clear");

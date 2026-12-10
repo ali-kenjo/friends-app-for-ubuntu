@@ -187,6 +187,7 @@ export class RoomBehaviour {
 
   // ---------- Commands (the AI, the voice dock, the editor's buttons) ----------
   // { kind: "home" } | { kind: "spot", id } | { kind: "asset", id, action, actor } | { kind: "route", id } | { kind: "stop" }
+  // | { kind: "you" } | { kind: "point", pos: [x, z] } | { kind: "turn", by | toward: [x, z] } (1.3)
   command(cmd, ctx = {}) {
     if (!this.room) return { ok: false, reason: "not_found", text: "" };
     if (cmd.kind === "stop") {
@@ -204,9 +205,26 @@ export class RoomBehaviour {
       return { ok: true };
     }
     if (cmd.kind === "you") {
+      // Towards you (the camera, 1.3), stopping about a metre and a half short, inside the room
       const y = this.you();
-      const goal = [this.pos[0] + (y[0] - this.pos[0]) * 0.3, Math.min(this.room.size.d / 2 - 0.45, this.pos[1] + 1)];
+      const { w, d } = this.room.size;
+      const dist = Math.hypot(y[0] - this.pos[0], y[1] - this.pos[1]) || 1;
+      const step = Math.max(0, dist - 1.5);
+      const goal = [clamp(this.pos[0] + ((y[0] - this.pos[0]) / dist) * step, -w / 2 + 0.45, w / 2 - 0.45), clamp(this.pos[1] + ((y[1] - this.pos[1]) / dist) * step, -d / 2 + 0.45, d / 2 - 0.45)];
       return this.goTo(goal, { why: "command", face: facingTo(goal, y), name: "you" }) ? { ok: true } : { ok: false, reason: "no_path" };
+    }
+    // A point on the floor (you clicked it, 1.3 D.3): there, facing where it was going
+    if (cmd.kind === "point" && Array.isArray(cmd.pos)) {
+      const goal = [Number(cmd.pos[0]), Number(cmd.pos[1])];
+      if (!goal.every(Number.isFinite)) return { ok: false, reason: "invalid" };
+      return this.goTo(goal, { why: "command", face: facingTo(this.pos, goal), name: "there" }) ? { ok: true } : { ok: false, reason: "no_path" };
+    }
+    // Turning where it stands: by degrees, or to face a point
+    if (cmd.kind === "turn") {
+      const face = Array.isArray(cmd.toward) ? facingTo(this.pos, cmd.toward) : this.yaw + (Number(cmd.by) || 180);
+      this.task = { kind: "hold", face };
+      this.why = "command";
+      return { ok: true };
     }
     if (cmd.kind === "direction") {
       const { w, d } = this.room.size;

@@ -10,6 +10,7 @@ import { LiveVoice } from "../../live.js";
 import { bargeProfile } from "../../barge.mjs";
 import { getSettings } from "../../store.js";
 import { robot } from "../../robot/index.js";
+import { liveHeard, liveTurnEnded } from "../quick.js";
 import { isOnAir } from "../../onair.js";
 import { addTranscript, addDraft, endTurn, discardLine } from "../../voice-drawer.js";
 import { isEcho } from "../../echo.mjs";
@@ -162,6 +163,8 @@ export class LiveEngine {
         robot.director.caption(role, text);
         if (role === "user") {
           this.userLine += text;
+          // A quick command is done here as soon as you pause; the helper is told, so Live doesn't do it again
+          liveHeard(this.userLine, (done) => this.voice?.send({ type: "handled", intent: done.intent, text: done.text.slice(0, 200) }));
           captions.show("You", this.userLine.trim(), true);
           if (status.state !== "speaking") {
             status.set("hearing");
@@ -189,6 +192,7 @@ export class LiveEngine {
         endTurn();
         robot.director.turnDone();
         this.userLine = "";
+        liveTurnEnded();
         this.aiLine = "";
         clearTimeout(this.thinkingTimer);
         if (status.state === "hearing" || status.state === "thinking") status.set("listening");
