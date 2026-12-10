@@ -25,7 +25,8 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 2. A.1–A.3 Command layer, AI tools, gating (foundation)
 
-- [ ] 2.1 `src/js/room/commands.mjs`: one pure command layer. `run(room, cmd, ctx)` → `{ ok, room | action,
+- [~] 2.1 `src/js/room/commands.mjs`: one pure command layer. Built and unit-tested (D3–D8); left: seeing it
+      work on screen through the AI tools (2.5), incl. a wall's own finish (`wallLooks`, drawn by architecture.js). `run(room, cmd, ctx)` → `{ ok, room | action,
       words: [{ key, vars }], text, error, reason, category }`; `labels()` for i18n. Extends `editor/ops.mjs`
       (no duplicates). Categories and ops:
       - things: add (catalog id/name, custom model), remove, duplicate, move (exact `[x,y,z]`, relative
@@ -39,7 +40,7 @@ worktree snapshot (see Gotchas) so editing can go on.
       - cameras: save view as shot, rename, delete, set default shot.
       - robot: home, gaze default, routes (wrap `editor/robot-ops.mjs`).
       - rooms: switch, new from template/empty, duplicate, rename (never delete by AI) → actions.
-- [ ] 2.2 Unit tests for every op (`test/room-commands.test.js`), incl. undo through `editor/history.mjs`.
+- [x] 2.2 Unit tests for every op (`test/room-commands.test.js`, 23 tests), incl. undo through `editor/history.mjs`.
 - [ ] 2.3 AI tools in `server/room-tools.js`: `room_things`, `room_architecture`, `room_atmosphere`,
       `room_lights`, `room_camera`, `room_robot`, `room_switch`, `room_describe`, `catalog_search`;
       `room_edit` kept as an alias (accepted, not offered) for one release. Token cost measured (D-entry).

@@ -206,7 +206,14 @@ function pointInPoly([x, z], poly, pad = 0) {
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) inside = !inside;
   }
   if (inside || !pad) return inside;
-  return poly.some(([px, pz]) => Math.hypot(px - x, pz - z) < pad);
+  // Near an edge (not only a corner): the robot's circle touches the footprint
+  return poly.some(([ax, az], i) => {
+    const [bx, bz] = poly[(i + 1) % poly.length];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(ax + t * dx - x, az + t * dz - z) < pad;
+  });
 }
 
 // The first spot near `near` (world x, z) where a floor thing of this type fits

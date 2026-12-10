@@ -124,6 +124,7 @@ export function defaultArchitecture() {
     thickness: 0.12,
     wall: { material: "plaster", color: "#e9e1d4", trim: true, trimColor: "#d9cdb9" },
     accentWall: null,
+    wallLooks: {}, // one wall's own finish: { back|left|right|front: { material, color } } (1.3)
     floor: { material: "oak_planks", color: "#b88457" },
     ceiling: { kind: "none", color: "#f1ece3" },
     outside: "none",
@@ -425,6 +426,15 @@ function cleanArchitecture(raw) {
     thickness: num(a.thickness, 0.05, 0.4, def.thickness, 0.01),
     wall: { material: wallMat, color: color(wall.color, C.WALL_MATERIALS.find((m) => m.id === wallMat).def), trim: bool(wall.trim, true), trimColor: color(wall.trimColor, def.wall.trimColor) },
     accentWall: acc && ["back", "left", "right", "front"].includes(acc.side) ? { side: acc.side, material: oneOf(C.WALL_MATERIALS, acc.material, "painted"), color: color(acc.color, "#c9744f") } : null,
+    wallLooks: Object.fromEntries(
+      ["back", "left", "right", "front"]
+        .filter((side) => obj(a.wallLooks)[side] && typeof obj(a.wallLooks)[side] === "object")
+        .map((side) => {
+          const l = obj(obj(a.wallLooks)[side]);
+          const mat = oneOf(C.WALL_MATERIALS, l.material, wallMat);
+          return [side, { material: mat, color: color(l.color, C.WALL_MATERIALS.find((m) => m.id === mat).def) }];
+        })
+    ),
     floor: { material: floorMat, color: color(fl.color, C.FLOOR_MATERIALS.find((m) => m.id === floorMat).def) },
     ceiling: { kind: oneOf(C.CEILINGS, ce.kind, "none"), color: color(ce.color, def.ceiling.color) },
     outside: oneOf(C.OUTSIDES, a.outside, "none"),

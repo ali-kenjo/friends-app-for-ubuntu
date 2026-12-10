@@ -156,7 +156,8 @@ export function buildArchitecture(room, { level = "high", hidden = new Set() } =
     }
     const geo = G.extrudeRounded(shape, t, Math.min(0.02, t * 0.25), { ...tier, curve: Math.max(16, tier.curve) });
     G.boxUV(geo, { along: "x" });
-    const accent = arch.accentWall?.side === side ? arch.accentWall : null;
+    // A wall's own finish (1.3), else the accent wall
+    const accent = arch.wallLooks?.[side] || (arch.accentWall?.side === side ? arch.accentWall : null);
     const spec = accent ? WALL_SPEC[accent.material] || wallSpec : wallSpec;
     const mesh = new THREE.Mesh(G.compact(withColor(geo), { tangents: level !== "low" }), material({ ...spec, seed: 3, env: 0.35 }, accent ? accent.color : arch.wall.color, level));
     placeWall(mesh, side, w, d, t);
