@@ -187,4 +187,5 @@ behaviour engine, camera follows behind it; Esc/G back).
 - In browser tests pick chat messages with `.msg.model.msg-new` (the settings pane has a hidden sample `.msg.model`).
 - The robot next to the chat needs a wide window (≥ ~1500 px with the sidebar) to show.
 - `node scripts/lib/add-translations.js --prune` removes translations nothing uses any more (after replacing UI text).
-**Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873.
+**Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873; ended at 3305434 (usage limit),
+steps 1–6 done, tree clean, nothing half-done. Session 2 starts with step 7.1.
