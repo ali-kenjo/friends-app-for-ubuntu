@@ -118,9 +118,11 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 - [ ] 8.1 Toggle button + `E`; select by click, gizmo (reuse `editor/viewport.js` pieces), Delete, Ctrl+D,
       Ctrl+Z / Ctrl+Shift+Z sharing history with the Room Editor.
-- [ ] 8.2 Floating inspector (colors, state, name), "Add thing" catalog popover, context menu.
-- [ ] 8.3 Keyboard path (Tab through things, arrows move, Shift+arrows rotate), announcements; drag the
-      robot → it walks there, "Set as home".
+- [x] 8.2 Inspector (name, colors per part, its switches, turn, size, copy, lock, remove), "Add thing" (catalog search,
+      added in front of the camera and picked), the right-click menu's editing items (Pick, Copy, Remove, Move … here).
+- [x] 8.3 Keyboard path (D32: Tab, arrows, Shift+arrows, +/−, Delete, Ctrl+D, Ctrl+Z, Escape), announcements; drag the
+      robot → it walks there; "Set as home" in its menu. Browser test (`freecam.test.js` "Edit in place") + screenshot.
+      (axe on the inspector and popover: with the gates in 14.2.)
 
 ## 9. B.1–B.2 Board in the room
 
@@ -169,14 +171,14 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 8 A.5 Edit in place
+**Current step:** 9 B.1–B.2 the board in the room
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 8.1: Edit in place in voice mode: a toolbar toggle + `E` tap (voice/freecam.js already sends
-`friends:edit-in-place-toggle`); click selects a thing (outline), gizmo pieces from room/editor/viewport.js (move on
-the floor, turn ring, size knob) or a simpler drag-on-floor + inspector buttons; Delete, Ctrl+D, Ctrl+Z/Ctrl+Shift+Z
-through one History shared with the Room Editor (editor/history.mjs; keep one instance per room on robot/index.js);
-every change through src/js/room/commands.mjs. While editing, clicks select instead of walking (D28).
+**Next action:** 9.1: in voice mode never show the floating whiteboard (`whiteboard/float.js`, voice wiring in
+`src/js/voice/*` and `whiteboard/panel.js` voicePanel) or its toggle; the toolbar's whiteboard key/button (`toggle_whiteboard`,
+B) becomes "show me the board" (board focus, step 10; until then it frames the board asset with the free camera). Then 9.2:
+room doc `boards: { assetId: boardId }` (schema 2, migrate), "This is my whiteboard" in the asset's settings, mirroring on
+by default in voice mode, the privacy face.
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);

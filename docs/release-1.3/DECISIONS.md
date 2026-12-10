@@ -187,6 +187,23 @@ Things that could not be verified here are listed under "Not verifiable here" at
   the last key). The camera keeps it in the middle and swings in behind it while it goes forward. `G`, `Escape` or the
   chip end it; Escape then doesn't end the conversation. Shift is faster.
 
+- **D30 Edit in place is its own light layer, not the Room Editor's viewport.** The editor's viewport owns its
+  camera and every pointer gesture of its host; dropped into voice mode it would fight the free camera (both orbit
+  on a drag). So `robot/edit-host.js` does only what editing in place needs: picking (outline), dragging a picked
+  thing (floor things across the floor, things on furniture along their surface, wall things along their wall), a
+  ring to turn floor things (15° steps, Shift for 1°), and the robot dragged → it walks there. Size, colors, switches,
+  copy, lock and remove are in the small inspector and on keys; the Room Editor keeps its full handles (lift, size
+  knob, snapping, guides). A drag shows live without saving and is checked on release like any move (a place that
+  isn't free becomes the nearest one that is, or it goes back with a sentence), then becomes one history step.
+- **D31 One history per room.** `robot.history(roomId)` is shared by Edit in place, the Room Editor (which used to
+  make its own and clear it when switching rooms) and the AI's changes (each one a step), so Ctrl+Z anywhere takes
+  back the last change, whoever made it.
+- **D32 Keys while editing.** With the room focused and editing on: Tab / Shift+Tab pick the next/previous thing
+  (past the ends Tab leaves the room as usual: no trap), arrows move the picked thing 10 cm (Alt: 1 cm), Shift+arrows
+  turn it, + and − size it, Delete removes, Ctrl+D copies, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo/redo, Escape lets go and
+  a second Escape ends editing (it never ends voice mode while editing). With nothing picked, the arrows turn the
+  camera as usual. `E`: a tap toggles editing (D16).
+
 ---
 
 ## Not verifiable here

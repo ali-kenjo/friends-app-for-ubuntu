@@ -302,6 +302,95 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     assert.notDeepStrictEqual((await cam()).goal.target, t0);
   });
 
+  test("Edit in place: E, Tab picks a thing, arrows move it, Shift+arrows turn it, Delete, undo and redo, drag, Add thing", async () => {
+    await page.evaluate(() => {
+      window.friendsRobot.engine.freeCam.setDriving?.(false);
+      window.friendsRobot.engine.behaviour.command({ kind: "home" });
+    });
+    await page.focus("#voice-robot");
+    await page.keyboard.press("KeyE"); // a tap
+    await page.waitForFunction(() => window.friendsRobot.engine.edit.on && document.querySelector(".voice-edit-toggle").getAttribute("aria-pressed") === "true", { timeout: 5000 });
+    const asset = (id) => page.evaluate((x) => window.friendsRobot.room.assets.find((a) => a.id === x), id);
+    // Tab: the first thing is picked, the inspector shows it
+    await page.keyboard.press("Tab");
+    const picked = await page.evaluate(() => window.friendsRobot.engine.edit.selected);
+    assert.ok(picked);
+    await page.waitForSelector(".voice-edit-inspector:not([hidden])");
+    // Pick the armchair (a floor thing) through the room's own list order
+    while ((await page.evaluate(() => window.friendsRobot.engine.edit.selected)) !== "armchair") await page.keyboard.press("Tab");
+    const a0 = await asset("armchair");
+    await page.keyboard.press("ArrowRight");
+    let a1 = await asset("armchair");
+    assert.ok(Math.abs(a1.pos[0] - a0.pos[0] - 0.1) < 0.011, `moved 10 cm: ${a0.pos[0]} → ${a1.pos[0]}`);
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.up("Shift");
+    a1 = await asset("armchair");
+    assert.ok(a1.rot !== a0.rot, "turned");
+    await page.keyboard.down("Control");
+    await page.keyboard.press("KeyZ");
+    await page.keyboard.press("KeyZ");
+    await page.keyboard.up("Control");
+    assert.deepStrictEqual((await asset("armchair")).pos, a0.pos, "undone twice: back where it was");
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("KeyZ");
+    await page.keyboard.up("Shift");
+    await page.keyboard.up("Control");
+    assert.ok(Math.abs((await asset("armchair")).pos[0] - a0.pos[0] - 0.1) < 0.011, "redone");
+    await page.screenshot({ path: path.join(SHOTS, "edit-in-place.png") });
+    // Delete, and back
+    await page.keyboard.press("Delete");
+    assert.strictEqual(await asset("armchair"), undefined);
+    await page.keyboard.down("Control");
+    await page.keyboard.press("KeyZ");
+    await page.keyboard.up("Control");
+    assert.ok(await asset("armchair"), "back after undo");
+    // The inspector: a color
+    await page.evaluate(() => window.friendsRobot.engine.edit.select("armchair"));
+    await page.waitForSelector(".voice-edit-inspector input[type=color]");
+    await page.$eval(".voice-edit-inspector input[type=color]", (el) => {
+      el.value = "#224466";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    assert.strictEqual((await asset("armchair")).colors.c1, "#224466");
+    // Drag it with the mouse
+    const before = (await asset("armchair")).pos;
+    const at = await page.evaluate(() => {
+      const e = window.friendsRobot.engine;
+      const a = window.friendsRobot.room.assets.find((x) => x.id === "armchair");
+      const v = e.camera.position.clone().set(a.pos[0], 0.45, a.pos[2]).project(e.camera);
+      const r = document.getElementById("voice-robot").getBoundingClientRect();
+      return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+    });
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + i * 8, at.y + i * 3);
+    await page.mouse.up();
+    await page.waitForFunction((b) => {
+      const a = window.friendsRobot.room.assets.find((x) => x.id === "armchair");
+      return Math.hypot(a.pos[0] - b[0], a.pos[2] - b[2]) > 0.05;
+    }, { timeout: 10000 }, before);
+    // Add thing: the catalog, searched; the new thing is picked
+    await page.click(".voice-edit-add");
+    await page.waitForSelector(".voice-edit-addpop input");
+    await page.type(".voice-edit-addpop input", "pouf");
+    await page.waitForFunction(() => document.querySelectorAll(".voice-edit-results button").length > 0);
+    const count = (await page.evaluate(() => window.friendsRobot.room.assets.length));
+    await page.click(".voice-edit-results button");
+    await page.waitForFunction((n) => window.friendsRobot.room.assets.length === n + 1, {}, count);
+    assert.match(await page.evaluate(() => window.friendsRobot.engine.edit.selected), /pouf/);
+    // Escape lets go, a second Escape ends editing; voice mode stays
+    await page.focus("#voice-robot");
+    await page.keyboard.press("Escape");
+    assert.strictEqual(await page.evaluate(() => window.friendsRobot.engine.edit.selected), null);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !window.friendsRobot.engine.edit.on);
+    assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false);
+    // It was saved
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.assets.some((a) => /pouf/.test(a.id))), { timeout: 15000, polling: 400 }, roomId);
+  });
+
   test("no errors on the page", () => {
     assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
   });

@@ -61,7 +61,7 @@ class RoomEditor {
     this.room = sanitizeRoom(JSON.parse(JSON.stringify(room)));
     this.opened = JSON.parse(JSON.stringify(this.room));
     this.selected = [];
-    this.history = new History();
+    this.history = robot.history ? robot.history(this.room.id) : new History(); // shared with Edit in place (1.3)
     this.clipboard = null;
     this.saveState = "saved";
     this.leftTab = "catalog";
@@ -463,7 +463,7 @@ class RoomEditor {
     const doc = await res.json();
     this.room = doc;
     this.opened = JSON.parse(JSON.stringify(doc));
-    this.history.clear();
+    this.history = robot.history ? robot.history(doc.id) : new History();
     this.selected = [];
     robot.setRoom(doc, { save: false });
     this.vp.frameRoom();

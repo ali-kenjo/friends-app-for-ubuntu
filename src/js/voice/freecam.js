@@ -9,6 +9,7 @@ import { announce } from "../a11y.js";
 import { robot } from "../robot/index.js";
 import { run as runCommand } from "../room/commands.mjs";
 import { voiceMode, store } from "./dom.js";
+import { editKey } from "./edit-in-place.js";
 
 const stage = document.getElementById("voice-robot");
 const FLY = { KeyW: ["forward", 1], KeyS: ["forward", -1], KeyA: ["right", -1], KeyD: ["right", 1], KeyQ: ["up", -1], PageDown: ["up", -1], PageUp: ["up", 1], KeyE: ["up", 1] };
@@ -84,6 +85,8 @@ function cycleShot() {
 // ---------- Keys ----------
 document.addEventListener("keydown", (e) => {
   if (!ours(e)) return;
+  // Editing the room in place takes its keys first (Tab, arrows, Delete, Ctrl+Z…; voice/edit-in-place.js)
+  if (editKey(e)) return;
   const cam = fc();
   const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
   if (digit && (e.ctrlKey || e.shiftKey) && !e.altKey) {

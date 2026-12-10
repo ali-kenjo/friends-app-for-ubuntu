@@ -10,6 +10,7 @@ import { robot } from "../robot/index.js";
 import { entryFor } from "../room/catalog.mjs";
 import { ACTIONS } from "../room/choices.mjs";
 import { voiceMode } from "./dom.js";
+import { editing, pickedId, applyEdit, pick } from "./edit-in-place.js";
 
 let menu = null;
 let returnFocus = null;
@@ -33,11 +34,14 @@ export function itemsFor(detail) {
   const room = robot.room;
   if (!b?.room || !room) return [];
   if (detail.robot) {
-    return [
+    const items = [
       { text: t("Come here"), run: () => b.command({ kind: "you" }).ok && say(t("Coming")) },
       { text: t("Go home"), run: () => (b.command({ kind: "home" }), say(t("Going home"))) },
       { text: t("Turn around"), run: () => (b.command({ kind: "turn", by: 180 }), say(t("Turning around"))) },
     ];
+    // Editing: where it stands now becomes its home
+    if (editing()) items.push({ text: t("Set as home"), run: () => applyEdit({ category: "robot", op: "home", x: b.pos[0], z: b.pos[1], facing: Math.round(b.yaw) }) });
+    return items;
   }
   const a = detail.asset && room.assets.find((x) => x.id === detail.asset);
   if (a) {
@@ -54,11 +58,20 @@ export function itemsFor(detail) {
       items.push({ text: t(label), run: () => run().ok !== false && say(`${t(label)}: ${name}`) });
     }
     items.push({ text: t("Show it"), run: () => robot.engine?.freeCam?.focusAsset(a.id) && say(t("Camera: the {name}", { name })) });
+    // Editing: pick it, copy it, remove it
+    if (editing()) {
+      items.unshift({ text: t("Pick"), run: () => pick(a.id) });
+      items.push({ text: t("Copy"), run: () => applyEdit({ op: "duplicate", target: a.id }) }, { text: t("Remove"), run: () => applyEdit({ op: "remove", target: a.id }) });
+    }
     return items.map((x) => ({ ...x, title: name }));
   }
   if (detail.floor) {
     const [x, z] = detail.floor;
-    return [{ text: t("Walk here"), run: () => robot.engine?.walkTo({ x, z }) && say(t("Going there")) }];
+    const items = [{ text: t("Walk here"), run: () => robot.engine?.walkTo({ x, z }) && say(t("Going there")) }];
+    // Editing with a thing picked: it can be moved here
+    const picked = editing() && pickedId() && room.assets.find((x2) => x2.id === pickedId());
+    if (picked) items.unshift({ text: t("Move the {name} here", { name: picked.name || t(entryFor(picked.type)?.label || picked.type) }), run: () => applyEdit({ op: "move", target: picked.id, x, z }) });
+    return items;
   }
   return [];
 }

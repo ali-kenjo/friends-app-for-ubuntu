@@ -15,6 +15,7 @@ import { water as waterPlant } from "../room/care.mjs";
 import { loadCustomModels } from "../room/custom.js";
 import { canDo } from "../room/rules.mjs";
 import { run as runCommand } from "../room/commands.mjs";
+import { History } from "../room/editor/history.mjs";
 import { standPoint } from "../room/nav.mjs";
 
 export const animator = new Animator();
@@ -93,6 +94,8 @@ function goToBoard() {
 async function roomChangedByAI({ id, done = [], category = "", byUser = false } = {}) {
   const before = roomDoc && roomDoc.id === id ? JSON.parse(JSON.stringify(roomDoc)) : null;
   await loadRoom(id);
+  // (one step of the room's history too: Ctrl+Z in Edit in place or the Room Editor takes it back)
+  if (before && roomDoc?.id === id) roomHistory(id).push(done.map((d) => (typeof d === "string" ? d : d.key)).join(", ") || "AI", before, roomDoc);
   document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id, done, category, byUser, undo: before ? () => setRoom(before) : null } }));
 }
 
@@ -123,6 +126,13 @@ function roomActionByAI(action = {}) {
     setRoom(res.room);
     document.dispatchEvent(new CustomEvent("friends:robot-room-edited", { detail: { id: roomDoc.id, done: res.words, category: "cameras", undo: () => setRoom(before) } }));
   }
+}
+
+// One undo history per room, shared by the Room Editor, Edit in place and the AI's changes (1.3, D3)
+const histories = new Map();
+function roomHistory(id) {
+  if (!histories.has(id)) histories.set(id, new History());
+  return histories.get(id);
 }
 
 let engine = null;
@@ -454,6 +464,7 @@ export const robot = {
     return roomDoc;
   },
   setRoom,
+  history: roomHistory,
   ready: () => loadEngine(),
   get engine() {
     return engine;

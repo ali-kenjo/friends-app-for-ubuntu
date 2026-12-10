@@ -12,6 +12,7 @@
 // tone mapping, and chroma keys get no shadow and no glow.
 import * as THREE from "three";
 import { FreeCamHost } from "./freecam-host.js";
+import { EditHost } from "./edit-host.js";
 import { relativeAngles, toAnimator, usesCamera, youOnFloor } from "./gaze.mjs";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
@@ -340,6 +341,8 @@ export class RobotEngine {
     this.listening = null;
     // The free camera in the live and voice view (1.3): orbit, pan, zoom, fly (freecam-host.js)
     this.freeCam = new FreeCamHost(this);
+    // Edit in place in the live view (1.3): pick, move and turn things (edit-host.js, voice/edit-in-place.js)
+    this.edit = new EditHost(this);
 
     this.sceneTarget = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
     // Only what glows blooms: a second, smaller render where everything else is black
@@ -692,6 +695,7 @@ export class RobotEngine {
     }
     else this.rooms.configure({ ...this.look.room, place }, { light: this.look.accent, level: this.level });
     this.applyPhoto();
+    this.edit.refresh();
     this.glowingFor = null;
     // Shaders for the new room are compiled ahead, so the first frame with it (or a dropped thing) doesn't hitch
     this.renderer.compileAsync?.(this.stage.scene, this.camera).catch(() => {});
@@ -1499,6 +1503,10 @@ export class RobotEngine {
       this.freeCam.move(e);
       return;
     }
+    if (p.down && p.editing) {
+      this.edit.move(e);
+      return;
+    }
     if (p.down) {
       const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
       p.moved = Math.max(p.moved, moved);
@@ -1554,7 +1562,13 @@ export class RobotEngine {
     }
     const p = this.pointer;
     const { hit, rel, zone } = this.trackPointer(e);
-    Object.assign(p, { down: true, onRobot: hit, moved: 0, held: false, draggingRobot: false, sx: e.clientX, sy: e.clientY, rel: rel.x, zone, floor0: null, base0: null, dropped: null, free: false });
+    Object.assign(p, { down: true, onRobot: hit, moved: 0, held: false, draggingRobot: false, sx: e.clientX, sy: e.clientY, rel: rel.x, zone, floor0: null, base0: null, dropped: null, free: false, editing: false });
+    // Edit in place: a press on a thing picks or moves it, on its ring turns it, on the robot sends it somewhere
+    if (this.behaving() && this.edit.down(e, hit)) {
+      p.editing = true;
+      this.listening.el.setPointerCapture?.(e.pointerId);
+      return;
+    }
     // On the empty room, dragging turns the free camera (when it's on; otherwise the view peeks and eases back)
     if (!hit) p.free = this.freeCam.down(e);
     this.listening.el.setPointerCapture?.(e.pointerId);
@@ -1581,6 +1595,13 @@ export class RobotEngine {
       return;
     }
     if (!p.down) return;
+    if (p.editing) {
+      p.down = false;
+      p.editing = false;
+      this.listening?.el.releasePointerCapture?.(e.pointerId);
+      this.edit.up(e);
+      return;
+    }
     if (freeDragged) {
       p.down = false;
       this.listening?.el.releasePointerCapture?.(e.pointerId);
@@ -1602,6 +1623,11 @@ export class RobotEngine {
       this.animator.touchZone(zone, { x: p.rel });
       this.hooks.onTouch?.(zone, { x: p.rel });
     } else if (!p.onRobot && p.moved < 10) {
+      // Editing: a click on the empty room lets go of the picked thing
+      if (this.edit.on) {
+        this.edit.select(null);
+        return;
+      }
       const propId = this.hitInteractiveProp();
       const def = propId && this.rooms.mode === "doc" ? this.rooms.instances?.get(propId)?.def : null;
       // (1.3) In its room: a thing that switches (a lamp) is switched; a rug is floor (it walks there); anything
