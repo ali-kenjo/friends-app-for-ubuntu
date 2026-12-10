@@ -199,6 +199,9 @@ class DockPanel extends Panel {
 }
 
 // ---------- In voice mode ----------
+// (1.3, B.1) With the robot shown, voice mode has no floating board: your board is on the room's board
+// (voice/board-room.js). This panel is the 2D board for voice mode without the 3D room (the other styles, no WebGL).
+const robotStyle = () => Boolean(document.getElementById("voice-mode")?.classList.contains("robot-style"));
 class VoicePanel extends Panel {
   constructor(layer, voiceMode) {
     super(layer, "voice", { inset: 10 });
@@ -317,7 +320,7 @@ export const voicePanel = voiceMode ? (() => {
 })() : null;
 
 for (const id of ["home-wb-toggle-btn", "robot-dock-wb-btn"]) document.getElementById(id)?.addEventListener("click", () => dock?.toggle());
-document.getElementById("voice-board-btn")?.addEventListener("click", () => voicePanel?.toggle());
+document.getElementById("voice-board-btn")?.addEventListener("click", () => (robotStyle() ? document.dispatchEvent(new CustomEvent("friends:board-show")) : voicePanel?.toggle()));
 document.addEventListener("friends:whiteboard-dock", (e) => dock?.setOpen(e.detail?.open !== false));
 
 onSettings(() => {
@@ -340,7 +343,8 @@ board.on("remote", (r) => {
   const wb = wbSettings();
   const inVoice = voiceMode && !voiceMode.hidden;
   if (inVoice) {
-    if (wb.voiceOpen !== "manual" && wb.voiceAllowed !== false) voicePanel?.setOpen(true);
+    // (with the robot shown it writes on the board in the room: voice/board-room.js, the board performer)
+    if (!robotStyle() && wb.voiceOpen !== "manual" && wb.voiceAllowed !== false) voicePanel?.setOpen(true);
   } else if (document.body.dataset.view === "home" && wb.autoOpenOnDraw !== false && wb.chatAllowed !== false) dock?.setOpen(true);
 });
 
@@ -348,6 +352,10 @@ board.on("remote", (r) => {
 board.on("cue", (cue) => {
   if (cue.type !== "show") return;
   const inVoice = voiceMode && !voiceMode.hidden;
+  if (inVoice && robotStyle()) {
+    if (cue.open !== false) document.dispatchEvent(new CustomEvent("friends:board-show", { detail: { quiet: true } }));
+    return;
+  }
   (inVoice ? voicePanel : dock)?.setOpen(cue.open !== false);
 });
 
@@ -356,7 +364,7 @@ board.on("cue", (cue) => {
 if (voiceMode) {
   let wasFilming = false;
   new MutationObserver(() => {
-    if (voiceMode.hidden && voicePanel?.open) voicePanel.setOpen(false);
+    if ((voiceMode.hidden || robotStyle()) && voicePanel?.open) voicePanel.setOpen(false);
     const filming = voiceMode.classList.contains("filming");
     if (filming !== wasFilming) {
       wasFilming = filming;

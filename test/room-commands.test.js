@@ -396,3 +396,27 @@ describe("running several, undo, describing", () => {
     for (const s of samples) for (const w of s.words) assert.ok(keys.has(w.key), w.key);
   });
 });
+
+describe("wall things find a free place on their wall", () => {
+  test("a picture added on the back wall doesn't cover the clock or the other pictures", () => {
+    const r0 = lounge();
+    const res = ok(C.run(r0, { op: "add", type: "frame_picture", wall: "back" }));
+    const pic = asset(res.room, res.id);
+    const def0 = ops.defOf(pic);
+    for (const id of ["clock", "frame_a", "frame_b", "window"]) {
+      const o = asset(res.room, id);
+      const def = ops.defOf(o);
+      const sameHeight = o.pos[1] < pic.pos[1] + def0.height && o.pos[1] + def.height > pic.pos[1];
+      assert.ok(!sameHeight || Math.abs(o.pos[0] - pic.pos[0]) >= (def0.footprint.w + def.footprint.w) / 2, `clear of the ${id}`);
+    }
+  });
+
+  test("a whiteboard against the back wall stands on the floor, its back to the wall, clear of everything", () => {
+    const r0 = lounge();
+    const res = ok(C.run(r0, { op: "add", type: "whiteboard", near: "back", relation: "against_wall", wallSide: "back" }));
+    const wb = asset(res.room, res.id);
+    assert.equal(wb.slot, "floor");
+    assert.equal(wb.rot, 0);
+    assert.equal(ops.placementCheck(res.room, res.id).level, "ok");
+  });
+});

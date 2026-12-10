@@ -10,7 +10,7 @@ import { FaceTracker } from "./facetrack.js";
 import { robotSound } from "./sound.js";
 import { getSettings, onSettings, updateSettings } from "../store.js";
 import { onHello, onServerEvent } from "../events.js";
-import { personalTexture } from "../room/personal.js";
+import { personalTexture, hiddenBoardTexture } from "../room/personal.js";
 import { water as waterPlant } from "../room/care.mjs";
 import { loadCustomModels } from "../room/custom.js";
 import { canDo } from "../room/rules.mjs";
@@ -234,6 +234,7 @@ export function loadEngine() {
     engine = e;
     e.setPower(power);
     e.personalSource = personalTexture;
+    e.hiddenBoardSource = hiddenBoardTexture;
     e.setLook({ recording });
     applySettings(getSettings());
     for (const [name, h] of hosts) {

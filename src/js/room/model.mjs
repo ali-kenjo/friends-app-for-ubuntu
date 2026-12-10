@@ -13,8 +13,9 @@
 import * as C from "./choices.mjs";
 import { CATALOG_BY_ID, CATEGORIES, entryFor, customEntries } from "./catalog.mjs";
 import { cleanCare } from "./care.mjs";
+import { cleanBoards } from "./boards.mjs";
 
-export const SCHEMA = 2; // 2 (1.3): a wall's own finish, the remembered free camera view
+export const SCHEMA = 2; // 2 (1.3): a wall's own finish, the remembered free camera view, the room's boards
 export const LIMITS = { rooms: 64, assets: 300, zones: 64, routes: 16, routePoints: 64, cameras: 32, scenes: 16, spots: 32, zonePoints: 32, name: 60, text: 120 };
 export const ID_RE = /^[\w-]{1,40}$/;
 export const HEX = /^#[0-9a-f]{6}$/i;
@@ -158,6 +159,9 @@ export function emptyRoom({ id = "room", name = "My room", size = { w: 5, d: 4, 
     activeScene: "auto",
     backdrop: { layer: "full", keep: [], color: "#14161f" },
     freeView: null, // where the free camera was left in this room (1.3): { pos, target, fov }
+    mainBoard: null, // the board voice mode shows your whiteboard on (1.3, room/boards.mjs)
+    boards: {}, // which board document each board-like thing shows: { assetId: boardId } (1.3)
+    noBoard: false, // you said no to the robot putting a board here (1.3): it won't ask again
     legacy: null,
     notes: [],
   };
@@ -576,6 +580,8 @@ export function sanitizeRoom(input, { custom = null, notes = [], now = Date.now(
   const sceneSeen = new Set();
   out.scenes = arr(r.scenes).map(cleanScene).filter((s) => s && !sceneSeen.has(s.id) && sceneSeen.add(s.id)).slice(0, LIMITS.scenes);
   out.activeScene = r.activeScene === "auto" || r.activeScene === "none" || sceneSeen.has(r.activeScene) ? r.activeScene || "auto" : "auto";
+  Object.assign(out, cleanBoards(r, out.assets));
+  out.noBoard = r.noBoard === true;
   const bd = obj(r.backdrop);
   out.backdrop = { layer: oneOf(C.BACKDROP_LAYERS, bd.layer, "full"), keep: arr(bd.keep).map(cleanId).filter((x) => x && byId.has(x)).slice(0, LIMITS.assets), color: color(bd.color, base.backdrop.color) };
   // Things a spot, zone, route, gaze or posture names must exist
@@ -618,7 +624,7 @@ export function migrateRoom(raw) {
   if (schema > SCHEMA) return { ...r, notes: [...arr(r.notes), "This room was made by a newer Friends; some parts may be missing"] };
   let out = { ...r };
   // 1 → 2 (1.3): no wall has its own finish yet, and there's no remembered free view
-  if (schema < 2) out = { ...out, architecture: { ...obj(out.architecture), wallLooks: obj(obj(out.architecture).wallLooks) }, freeView: null };
+  if (schema < 2) out = { ...out, architecture: { ...obj(out.architecture), wallLooks: obj(obj(out.architecture).wallLooks) }, freeView: null, mainBoard: null, boards: {} };
   return { ...out, schema: SCHEMA };
 }
 

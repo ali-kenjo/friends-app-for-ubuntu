@@ -13,6 +13,7 @@ const commands = require("../src/js/room/commands.mjs");
 const permissions = require("../src/js/room/permissions.mjs");
 const catalog = require("../src/js/room/catalog.mjs");
 const C = require("../src/js/room/choices.mjs");
+const boards = require("../src/js/room/boards.mjs");
 
 const str = (description) => ({ type: "STRING", description });
 const num = (description) => ({ type: "NUMBER", description });
@@ -353,6 +354,51 @@ function moveView(args, ctx, settings) {
   return { ok: true, done: `camera: ${view.op.replace(/_/g, " ")}` };
 }
 
+// ---------- A board in the room for the robot to write on (1.3, B.2) ----------
+// The AI writes on the whiteboard in voice mode, the robot is shown, and its room has no board-like thing: one is put
+// on a free spot (the back wall, else the floor), under Settings → Robot → What the robot may change → Whiteboard.
+// "Ask first" asks once; a no is remembered for that room (room.noBoard) and never asked again there.
+const boardPending = new Set(); // rooms where the question is open (one at a time)
+async function ensureBoard(ctx) {
+  const settings = ctx.settings || settingsStore.get();
+  if (ctx.source !== "voice" || ctx.onScreen !== true) return null;
+  const room = liveRoom(settings);
+  if (!room || boards.mainBoard(room) || room.noBoard || boardPending.has(room.id)) return null;
+  boardPending.add(room.id);
+  try {
+    return await addBoard(room, settings, ctx);
+  } finally {
+    boardPending.delete(room.id);
+  }
+}
+
+async function addBoard(room, settings, ctx) {
+  const byUser = permissions.looksLikeRequest(ctx.userText);
+  const mode = permissions.decide(settings, "whiteboard", { byUser });
+  if (mode === "off") return null;
+  // (a whiteboard has its own stand: on the floor, its back to the back wall, else anywhere free towards the back)
+  let res = room.architecture.walls.back ? commands.run(room, { op: "add", type: "whiteboard", near: "back", relation: "against_wall", wallSide: "back" }) : { ok: false };
+  if (!res.ok) res = commands.run(room, { op: "add", type: "whiteboard", near: "back" });
+  if (!res.ok) return null;
+  const next = boards.chooseBoard(res.room, res.id);
+  if (mode === "ask") {
+    ctx.onRobot?.({ roomPreview: { room: next } });
+    let answer = false;
+    try {
+      answer = await ctx.confirm?.("The robot would like to put a whiteboard in the room to write on.", { type: "room", category: "whiteboard", byUser: false, changes: [res.words] });
+    } finally {
+      ctx.onRobot?.({ roomPreview: { end: true } });
+    }
+    if (!answer) {
+      rooms.save(room.id, { ...room, noBoard: true });
+      return null;
+    }
+  }
+  const saved = rooms.save(room.id, next);
+  ctx.onRobot?.({ roomChanged: { id: saved.id, done: res.words, category: "whiteboard", byUser } });
+  return res.id;
+}
+
 // The page's answer to "may it change the room?": yes, no, or some of the changes ({ approved: [indices] })
 function confirmAnswer(allow, approved) {
   if (allow !== true) return false;
@@ -360,4 +406,4 @@ function confirmAnswer(allow, approved) {
   return { approved: [...new Set(approved.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < 100))] };
 }
 
-module.exports = { declarations, run, isRoomTool, toCommands, confirmAnswer, TOOLS, CATEGORY_OF_TOOL };
+module.exports = { declarations, run, isRoomTool, toCommands, confirmAnswer, ensureBoard, TOOLS, CATEGORY_OF_TOOL };

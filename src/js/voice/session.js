@@ -45,6 +45,7 @@ import { voiceDock } from "./dock.js";
 import { initFreecam } from "./freecam.js";
 import { quickCommand } from "./quick.js";
 import "./room-menu.js";
+import "./board-room.js";
 
 export { setVoiceTheme };
 

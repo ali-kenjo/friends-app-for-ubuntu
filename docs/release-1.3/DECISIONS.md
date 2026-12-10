@@ -204,6 +204,26 @@ Things that could not be verified here are listed under "Not verifiable here" at
   a second Escape ends editing (it never ends voice mode while editing). With nothing picked, the arrows turn the
   camera as usual. `E`: a tap toggles editing (D16).
 
+- **D33 Where the floating board goes (B.1).** With the robot shown (the Robot style), voice mode never shows the
+  floating board or opens it: the Whiteboard button (B), "show me the board" and the AI's "show" cue take the camera to
+  the room's board, and the robot's writing is played on that board (B.3). The voice-mode board panel stays only as
+  the 2D board for voice mode *without* a 3D room (the other visual styles, no WebGL), which is B.3's "2D fallback
+  board view"; the chat's and the Robot page's boards are unchanged.
+- **D34 The room's board (B.2).** Board-like things: the whiteboard (its styles already include chalk, cork, paper,
+  glass, dark, neon), the chalkboard, the easel and the pinboard; the last three got a drawable surface (their
+  decorations are left off while they show your board). `room.mainBoard` is the one you chose ("This is my
+  whiteboard", in the Room Editor's and Edit in place's inspectors, and the `my_board` command), else the first that
+  shows your board, else the first board-like thing; it always shows your board (privacy rules apply: while hidden it
+  shows "Board hidden while filming"). The first time voice mode needs it, it's chosen for real (mirroring on), as
+  the brief says ("mirroring is on for the chosen board by default"). `room.boards` maps a board-like thing to a
+  board document; without one it shows the open board. Boards can be added by the AI although they're "personal" things
+  (the board is shared with the AI anyway); inbox, notes, photos and calendar things still can't.
+- **D35 A board when the robot needs one (B.2).** When the AI writes on the whiteboard in voice mode with the robot
+  shown and the room has no board-like thing, a whiteboard is put on the back wall (else on the floor towards the
+  back) and made the room's board, under the "Whiteboard" row: Allowed → done; Ask first → asked once, a no stored in
+  the room (`noBoard`) so it's never asked again there; Off → not done. The writing itself always goes to the board
+  document (the board stays usable from the chat or the Robot page).
+
 ---
 
 ## Not verifiable here

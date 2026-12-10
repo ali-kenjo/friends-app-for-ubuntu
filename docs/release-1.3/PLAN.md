@@ -126,11 +126,14 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 9. B.1–B.2 Board in the room
 
-- [ ] 9.1 Voice mode never shows the floating board (`float.js`) or its toggle; other pages unchanged.
+- [x] 9.1 With the robot shown, voice mode never shows or opens the floating board; the Whiteboard button (B), "show me
+      the board" and the AI's show cue go to the room's board (`voice/board-room.js`); the panel stays only as the 2D board
+      for voice mode without a 3D room (D33). Other pages unchanged. Browser test (no `.wb-win-voice` in the Robot style).
 - [ ] 9.2 Room document: asset id → board id mapping (schema bump + `room/migrate.mjs`), "This is my
       whiteboard" in the asset's settings, mirroring on by default in voice mode, privacy face.
-- [ ] 9.3 Auto-add a board when whiteboard tools are used and the room has none (Whiteboard permission;
-      ask once per room, remembered).
+- [x] 9.3 A whiteboard is put in the room (against the back wall, free spot) when the AI writes in voice mode and the
+      room has none, under the Whiteboard row; Ask first asks once, a no is remembered (`room.noBoard`) (D35). Tests in
+      `room-tools.test.js`; screenshot board-in-room.png. Wall things now find a free place along their wall.
 
 ## 10. B.4 Board focus
 
@@ -171,14 +174,15 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 9 B.1–B.2 the board in the room
+**Current step:** 10 B.4 board focus
 **Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
 **In progress:** nothing half-done in the tree.
-**Next action:** 9.1: in voice mode never show the floating whiteboard (`whiteboard/float.js`, voice wiring in
-`src/js/voice/*` and `whiteboard/panel.js` voicePanel) or its toggle; the toolbar's whiteboard key/button (`toggle_whiteboard`,
-B) becomes "show me the board" (board focus, step 10; until then it frames the board asset with the free camera). Then 9.2:
-room doc `boards: { assetId: boardId }` (schema 2, migrate), "This is my whiteboard" in the asset's settings, mirroring on
-by default in voice mode, the privacy face.
+**Next action:** 10.1: board focus mode (voice/board-room.js): the board button/B/click on the board → camera flies
+to a frontal close-up (from the asset's transform and its display mesh's size; `freeCam.goTo`), a "board focus" state
+(Esc/"back" returns to the previous camera). 10.2: drawing on the 3D surface: raycast the display mesh → uv → board
+coordinates (1600 × 1000 region as personal.js draws it), feeding whiteboard/editor.js / tools.mjs (look at how
+whiteboard/view.js turns pointer events into ops), a compact toolbar docked beside the board (reuse
+whiteboard/controls.js), pages, zoom/pan within the board, keyboard + screen reader (the board editor's keyboard model).
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);

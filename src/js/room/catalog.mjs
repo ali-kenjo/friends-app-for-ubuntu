@@ -44,7 +44,7 @@ export const CATEGORIES = [
 // Search words, translated with the rest (an English tag finds the German and Arabic labels too)
 export const TAGS = [
   "table", "desk", "work", "chair", "seat", "sofa", "soft", "bed", "sleep", "shelf", "books", "storage", "plant", "green",
-  "flower", "lamp", "light", "glow", "screen", "music", "game", "toy", "kid", "art", "picture", "wall", "window", "door",
+  "flower", "lamp", "light", "glow", "screen", "music", "game", "toy", "kid", "art", "picture", "wall", "window", "door", "board",
   "rug", "floor", "kitchen", "drink", "food", "sport", "outdoor", "garden", "study", "science", "space", "cozy", "retro",
   "animal", "water", "fire", "winter", "summer", "neon", "wood", "metal", "glass", "paper", "personal", "tv", "tech",
 ];
@@ -251,7 +251,8 @@ export const CATALOG = [
     hero: true, tags: ["picture", "art", "wall"], builder: ["framed_trio"], extra: { mount: 1.4 }, scale: [0.5, 2.2],
   }),
   wall("pinboard", "Pinboard", "wall", 0.9, 0.035, 0.62, [["Cork", "#c49a6c"], ["Frame", WOOD]], {
-    hero: true, tags: ["wall", "work", "paper"], builder: ["cork_board"], extra: { mount: 1.2 }, scale: [0.6, 1.6],
+    hero: true, tags: ["wall", "work", "paper", "board"], builder: ["cork_board"], extra: { mount: 1.2 }, scale: [0.6, 1.6],
+    actions: ["look", "go", "point", "write"], personalData: true, states: { mirror: false },
   }),
   floor("plush_bear", "Teddy bear", "toys", 0.32, 0.26, 0.36, [["Fur", "#a3743f"], ["Snout", "#f0ccb6"]], {
     hero: true, slots: ["floor", "surface"], tags: ["toy", "soft", "kid", "cozy"], blocksPath: false, movable: true,
@@ -349,7 +350,7 @@ export const CATALOG = [
   floor("fish_tank", "Fish tank", "tech", 0.7, 0.35, 0.9, [["Stand", WOOD], ["Water", "#6fc3e6"]], { tags: ["animal", "water", "glass"], fragile: true, actions: ["look", "go", "touch"] }),
 
   // ===== Art & sculptures =====
-  floor("easel", "Painter's easel", "decor", 0.7, 0.6, 1.7, [["Wood", "#c89b6e"], ["Painting", "#f08a73"]], { builder: ["easel_canvas"], tags: ["art", "picture", "wood"], actions: ["look", "go", "touch", "write"], anchors: { canvas: [0, 1.15, 0.12] } }),
+  floor("easel", "Painter's easel", "decor", 0.7, 0.6, 1.7, [["Wood", "#c89b6e"], ["Painting", "#f08a73"]], { builder: ["easel_canvas"], tags: ["art", "picture", "wood", "board"], actions: ["look", "go", "touch", "write"], personalData: true, states: { mirror: false }, anchors: { canvas: [0, 1.15, 0.12] } }),
   surface("sculpture_loop", "Brass loop sculpture", "decor", 0.24, 0.16, 0.4, [["Brass", BRASS], ["Base", DARK]], { builder: ["abstract_sculpture"], tags: ["art", "metal"] }),
   floor("amphora", "Hand-thrown vase", "decor", 0.4, 0.4, 0.75, [["Glaze", TERRACOTTA], ["Band", "#f4efe6"]], { builder: ["ceramic_amphora"], tags: ["art"], fragile: true }),
   ceiling("mobile_kinetic", "Kinetic mobile", "decor", 0.9, 0.9, 0.8, [["Shapes", "#f2c14e"], ["Accents", "#e05a47"]], { builder: ["kinetic_mobile"], tags: ["art", "kid"] }),
@@ -370,7 +371,7 @@ export const CATALOG = [
   wall("scroll_hanging", "Hanging calligraphy", "wall", 0.45, 0.03, 1.2, [["Paper", "#f1e7cf"], ["Rod", "#6b4a34"]], { tags: ["art", "paper", "wall"], extra: { mount: 0.8 } }),
   wall("posters", "Retro posters", "wall", 1.2, 0.02, 0.8, [["Poster A", "#f472b6"], ["Poster B", "#5eead4"]], { tags: ["art", "retro", "wall"], extra: { mount: 1.2 } }),
   wall("star_chart", "Glowing star chart", "wall", 1.0, 0.03, 0.7, [["Chart", "#1c2140"], ["Stars", "#d9b25a"]], { tags: ["space", "study", "glow"], states: { on: true }, extra: { mount: 1.3 } }),
-  wall("chalkboard", "Menu chalkboard", "wall", 0.8, 0.04, 1.0, [["Board", "#2f3b33"], ["Frame", WOOD]], { slots: ["wall", "floor"], tags: ["kitchen", "paper", "wall"], actions: ["look", "go", "point", "write"], extra: { mount: 1.0 } }),
+  wall("chalkboard", "Menu chalkboard", "wall", 0.8, 0.04, 1.0, [["Board", "#2f3b33"], ["Frame", WOOD]], { slots: ["wall", "floor"], tags: ["kitchen", "paper", "wall", "board"], actions: ["look", "go", "point", "write"], personalData: true, states: { mirror: false }, extra: { mount: 1.0 } }),
   wall("pegboard", "Tool pegboard", "wall", 1.4, 0.05, 0.9, [["Board", "#c49a6c"], ["Tools", "#e5484d"]], { tags: ["work", "wall"], extra: { mount: 1.0 } }),
   wall("hoop_basketball", "Mini wall hoop", "sports", 0.5, 0.4, 0.45, [["Board", "#f8f5ee"], ["Rim", "#e8453c"]], { builder: ["basketball_hoop"], tags: ["sport", "game", "wall"], actions: ["look", "go", "play"], extra: { mount: 1.9 } }),
   wall("surfboard", "Striped surfboard", "sports", 0.55, 0.08, 2.0, [["Board", "#f6e08a"], ["Stripe", "#3b9be0"]], { slots: ["wall", "floor"], builder: ["surfboard_lean"], tags: ["sport", "summer"], extra: { mount: 0.05 } }),

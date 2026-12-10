@@ -360,3 +360,63 @@ describe("the AI moves the camera (room_camera view ops)", () => {
     setMoves("allowed");
   });
 });
+
+describe("a board for the robot to write on (B.2)", () => {
+  const settings = require("../server/settings");
+  const rooms = require("../server/rooms");
+  const tools = require("../server/tools");
+  const setPerm = (whiteboard) => {
+    const s = settings.get();
+    settings.set({ ...s, robot: { ...s.robot, permissions: { ...s.robot.permissions, whiteboard } } });
+  };
+  const emptyRoom = () => {
+    const doc = rooms.create({ template: "empty", name: "Bare" });
+    const s = settings.get();
+    settings.set({ ...s, robot: { ...s.robot, room: { layoutId: doc.id } } });
+    return doc.id;
+  };
+  // (the board is put in alongside the writing: ensureBoard is awaited here to see what it did)
+  const write = async (extra = {}) => {
+    const events = [];
+    const ctx = { settings: settings.get(), source: "voice", onScreen: true, userText: "tell me something", onRobot: (e) => events.push(e), onActivity: () => {}, onWhiteboard: () => {}, ...extra };
+    const result = await tools.run("whiteboard_write_text", { text: "Hello" }, ctx);
+    await require("../server/room-tools").ensureBoard(ctx);
+    return { result, events };
+  };
+
+  test("allowed: a whiteboard is put in the room (on the back wall) and is its board", async () => {
+    const id = emptyRoom();
+    setPerm("allowed");
+    const r = await write();
+    const room = rooms.get(id);
+    const wb = room.assets.find((a) => a.type === "whiteboard");
+    assert.ok(wb, JSON.stringify(r.result));
+    assert.equal(room.mainBoard, wb.id);
+    assert.equal(wb.state.mirror, true);
+    assert.ok(r.events.some((e) => e.roomChanged?.category === "whiteboard"));
+    // A second write adds nothing
+    await write();
+    assert.equal(rooms.get(id).assets.filter((a) => a.type === "whiteboard").length, 1);
+  });
+
+  test("ask first: asked once; a no is remembered for the room; off: nothing; chat or no robot: nothing", async () => {
+    let id = emptyRoom();
+    setPerm("ask");
+    let asked = 0;
+    await write({ confirm: async () => (asked++, false) });
+    assert.equal(asked, 1);
+    assert.equal(rooms.get(id).noBoard, true);
+    await write({ confirm: async () => (asked++, true) });
+    assert.equal(asked, 1, "not asked again in that room");
+    assert.equal(rooms.get(id).assets.length, 0);
+    id = emptyRoom();
+    setPerm("off");
+    await write();
+    assert.equal(rooms.get(id).assets.length, 0);
+    setPerm("allowed");
+    await write({ source: "chat" });
+    await write({ onScreen: false });
+    assert.equal(rooms.get(id).assets.length, 0);
+    setPerm("ask");
+  });
+});

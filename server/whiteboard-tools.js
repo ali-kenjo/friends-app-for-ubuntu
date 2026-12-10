@@ -950,6 +950,7 @@ module.exports = {
   WHITEBOARD_TOOLS_LOCAL,
   ESSENTIAL_WHITEBOARD_TOOLS,
   isWhiteboardTool,
+  READ_ONLY,
   declarations,
   awareness,
   permitted,

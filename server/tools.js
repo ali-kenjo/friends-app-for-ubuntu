@@ -588,6 +588,9 @@ async function run(name, args, ctx) {
     // Whiteboard tools
     if (whiteboardTools.isWhiteboardTool(name)) {
       if (!whiteboardTools.permitted(ctx.settings, { source: ctx.source || "chat" })) throw new Error("The whiteboard is switched off for this in Settings → Robot → Whiteboard.");
+      // Writing in voice mode with the robot shown: its room gets a board to write on, if it has none (B.2)
+      // (alongside: asking first never holds up the writing; the board appears when it's added)
+      if (!whiteboardTools.READ_ONLY.has(name)) roomTools.ensureBoard(ctx).catch(() => null);
       return await whiteboardTools.run(name, args, ctx);
     }
 

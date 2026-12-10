@@ -391,6 +391,30 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.assets.some((a) => /pouf/.test(a.id))), { timeout: 15000, polling: 400 }, roomId);
   });
 
+  test("the board in the room: no floating board with the robot shown; the Whiteboard button goes to the room's board", async () => {
+    const shown = () => page.evaluate(() => Boolean([...document.querySelectorAll(".wb-win-voice")].find((el) => el.offsetParent)));
+    await page.evaluate(() => document.getElementById("voice-board-btn").click());
+    await sleep(600);
+    assert.strictEqual(await shown(), false, "no floating board in the robot's view");
+    // Put a whiteboard on the back wall (as the robot would), then the button frames it and it shows your board
+    await page.evaluate(async () => {
+      const { run } = await import("/js/room/commands.mjs");
+      const res = run(window.friendsRobot.room, { op: "add", type: "whiteboard", near: "back", relation: "against_wall", wallSide: "back" });
+      window.friendsRobot.setRoom(res.room);
+    });
+    await page.waitForFunction(() => window.friendsRobot.room.assets.some((a) => a.type === "whiteboard"));
+    await page.evaluate(() => document.getElementById("voice-board-btn").click());
+    await page.waitForFunction(() => {
+      const r = window.friendsRobot.room;
+      const wb = r.assets.find((a) => a.type === "whiteboard");
+      const g = window.friendsRobot.engine.freeCam.cam.goal.target;
+      return r.mainBoard === wb.id && wb.state.mirror && Math.hypot(g[0] - wb.pos[0], g[2] - wb.pos[2]) < 0.6;
+    }, { timeout: 15000 });
+    assert.strictEqual(await shown(), false);
+    await sleep(1500);
+    await page.screenshot({ path: path.join(SHOTS, "board-in-room.png") });
+  });
+
   test("no errors on the page", () => {
     assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
   });

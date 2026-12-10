@@ -12,6 +12,7 @@ import { match } from "./intents.mjs";
 import { run as runCommand } from "../room/commands.mjs";
 import { entryFor } from "../room/catalog.mjs";
 import { voiceMode } from "./dom.js";
+import { showBoard } from "./board-room.js";
 import { relativeAngles, toAnimator } from "../robot/gaze.mjs";
 
 const enabled = () => getSettings()?.voice?.quickCommands !== false && !voiceMode.hidden;
@@ -95,6 +96,13 @@ function carryOut({ intent, args }) {
     case "camera.robot":
       return Boolean(cam?.focusRobot()) && (done(t("Camera: the robot")), true);
     case "camera.show": {
+      // "Show me the board": the room's own board (voice/board-room.js)
+      if (/^(board|whiteboard|tafel|السبوره|اللوح|لوح|سبوره)$/.test(String(args.target).toLowerCase())) {
+        // (no board in the room: the AI hears it and can put one there)
+        if (!showBoard({ quiet: true })) return false;
+        done(t("Camera: the board"));
+        return true;
+      }
       const thing = findThing(args.target);
       if (thing?.kind !== "asset" || !cam?.focusAsset(thing.id)) return false;
       done(t("Camera: the {name}", { name: thing.name }));

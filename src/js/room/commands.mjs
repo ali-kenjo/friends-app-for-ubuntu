@@ -27,6 +27,7 @@ import * as rops from "./editor/robot-ops.mjs";
 import { WALL_FACING, nearestWall, wallOfPoint } from "./editor/walls.mjs";
 import { resolve } from "./ai.mjs";
 import { TEMPLATES, TEMPLATE_BY_ID } from "./templates.mjs";
+import { isBoard, chooseBoard, BOARD_TYPES } from "./boards.mjs";
 
 export const COMMAND_CATEGORIES = ["things", "architecture", "atmosphere", "lights", "cameras", "robot", "rooms"];
 const SIDES = ["back", "left", "right", "front"];
@@ -258,6 +259,27 @@ function onWall(room, asset, side, along = 0, height = null) {
   return { pos: pos.map(r3), rot: WALL_FACING[side] };
 }
 
+// A free place along a wall for a wall thing (not over another wall thing, a window or a picture there):
+// the wanted place first, then further and further to either side. Returns u (along the wall) or null.
+function freeAlongWall(room, side, u0, y, width, height, exclude = null) {
+  const { w, d } = room.size;
+  const len = side === "back" || side === "front" ? w : d;
+  const others = room.assets
+    .filter((a) => a.slot === "wall" && !a.parent && a.id !== exclude && !a.hidden)
+    .map((a) => {
+      const t = worldTransform(room, a);
+      if (wallOfPoint(room, t.x, t.z) !== side) return null;
+      const def = defOf(a);
+      const k = a.scale || 1;
+      const u = side === "back" ? t.x : side === "front" ? -t.x : side === "left" ? -t.z : t.z;
+      return { u, half: ((def?.footprint?.w ?? 0.5) * k) / 2, y0: t.y, y1: t.y + (def?.height ?? 0.5) * k };
+    })
+    .filter(Boolean);
+  const fits = (u) => Math.abs(u) + width / 2 <= len / 2 - 0.05 && !others.some((o) => Math.abs(o.u - u) < o.half + width / 2 + 0.05 && o.y0 < y + height && o.y1 > y);
+  for (let step = 0; step <= len; step += 0.1) for (const u of step ? [u0 + step, u0 - step] : [u0]) if (fits(u)) return Math.round(u * 1000) / 1000;
+  return null;
+}
+
 // The free place on a thing's top for a small thing (away from what already stands there)
 function onSurface(room, parent, moving) {
   const pdef = defOf(parent);
@@ -398,6 +420,10 @@ function thingCmd(room, cmd, ctx) {
       if (bad.length || !Object.keys(want).length) return fail(cat, keys.length ? `The ${name} has these settings: ${keys.join(", ")}.` : `The ${name} has nothing to switch.`, "unsupported");
       return done(cat, ops.updateAsset(room, a.id, { state: next }), "changed the {name}", { name });
     }
+    // "This is my whiteboard": the room's main board (and which board document it shows, when given)
+    case "my_board":
+      if (!isBoard(a)) return fail(cat, `The ${name} can't show a whiteboard. Boards: whiteboard, chalkboard, easel, pinboard.`, "unsupported");
+      return done(cat, chooseBoard(room, a.id, cmd.board), "the {name} is your whiteboard now", { name });
     case "group": {
       if (list.length < 2) return fail(cat, "Name two things or more to group.");
       return done(cat, ops.group(room, list.map((x) => x.id)).room, "grouped {n} things", { n: list.length });
@@ -411,7 +437,8 @@ function thingCmd(room, cmd, ctx) {
 function addThing(room, cmd, ctx, cat) {
   const def = findEntry(cmd.type ?? cmd.what, cmd.lampsOnly ? { filter: (e) => Boolean(e.light) } : {});
   if (!def) return fail(cat, `There's no "${String(cmd.type ?? "").slice(0, 60)}" in the catalog. Search it with catalog_search.`, "not_found");
-  if (def.personalData && cmd.allowPersonal !== true) return fail(cat, `The ${def.label} shows the user's own things; they add it themselves in the Room Editor.`, "personal");
+  // (boards are the exception: the whiteboard is shared with the AI anyway, B.2)
+  if (def.personalData && !BOARD_TYPES.includes(def.id) && cmd.allowPersonal !== true) return fail(cat, `The ${def.label} shows the user's own things; they add it themselves in the Room Editor.`, "personal");
   if (room.assets.length >= LIMITS.assets) return fail(cat, `The room is full (${LIMITS.assets} things).`, "full");
   const colors = {};
   for (const [k, v] of Object.entries(cmd.colors && typeof cmd.colors === "object" ? cmd.colors : {})) {
@@ -438,8 +465,14 @@ function addThing(room, cmd, ctx, cat) {
     const side = cmd.wall ? wallSide(room, cmd.wall, near[0], near[1]) : nearestWall(room, near[0], near[1]);
     if (!side || !room.architecture.walls[side]) return fail(cat, `The room has no ${side || ""} wall for a ${def.label}; add the wall first, or pick another.`.replace("  ", " "), "no_wall");
     const probe = ops.addAsset(room, def.id, { pos: [0, 1, 0], slot: "wall" });
-    const along = finite(cmd.along) ? Number(cmd.along) : side === "back" ? near[0] : side === "front" ? -near[0] : side === "left" ? -near[1] : near[1];
-    const at = onWall(room, probe.room.assets.find((x) => x.id === probe.id), side, along, cmd.height);
+    const probed = probe.room.assets.find((x) => x.id === probe.id);
+    let along = finite(cmd.along) ? Number(cmd.along) : side === "back" ? near[0] : side === "front" ? -near[0] : side === "left" ? -near[1] : near[1];
+    // Not over another wall thing (a free place along the wall, at the height it hangs)
+    const y = onWall(room, probed, side, along, cmd.height).pos[1];
+    const free = freeAlongWall(room, side, along, y, def.footprint.w, def.height);
+    if (free === null) return fail(cat, `There's no free place on the ${side} wall for a ${def.label}.`, "blocked");
+    along = free;
+    const at = onWall(room, probed, side, along, cmd.height);
     const res = ops.addAsset(room, def.id, { pos: at.pos, rot: at.rot, slot: "wall", colors, name });
     return done(cat, res.room, "added a {name}", { name: def.label }, { id: res.id });
   }
@@ -1038,7 +1071,7 @@ export function describeRoom(room, { maxChars = 6000, rooms = [] } = {}) {
 // ---------- Searching the catalog ----------
 export function searchCatalog(query = "", { category = null, slot = null, limit = 12 } = {}) {
   const words = norm(query).split(" ").filter((w) => w.length > 1);
-  const list = CATALOG.filter((e) => !e.pending && !e.personalData && (!category || e.category === category) && (!slot || e.slots.includes(slot)));
+  const list = CATALOG.filter((e) => !e.pending && (!e.personalData || BOARD_TYPES.includes(e.id)) && (!category || e.category === category) && (!slot || e.slots.includes(slot)));
   const scored = list
     .map((e) => {
       const hay = norm([e.label, e.id.replace(/_/g, " "), ...e.tags, e.category].join(" "));
@@ -1064,7 +1097,7 @@ export function labels() {
   return [
     "removed {n} things", "removed the {name}", "made a copy of the {name}", "turned the {name}", "resized the {name}", "recolored the {name}",
     "named the {name} {new}", "took the name off the {name}", "hid the {name}", "showed the {name}", "locked the {name}", "unlocked the {name}",
-    "changed the {name}", "grouped {n} things", "ungrouped the {name}", "added a {name} on the {parent}", "added a {name}", "put the {name} on the {parent}",
+    "changed the {name}", "grouped {n} things", "the {name} is your whiteboard now", "ungrouped the {name}", "added a {name} on the {parent}", "added a {name}", "put the {name} on the {parent}",
     "moved the {name}", "made the room {w} × {d} m", "changed the walls", "changed how the walls fade", "changed the walls' look", "changed the floor",
     "changed the ceiling", "the {side} wall looks like the others again", "changed the {side} wall", "changed the skirting board",
     "the view outside is now {what}", "the light is now {what}", "the time of day: {what}", "the season: {what}", "in the air: {what}",

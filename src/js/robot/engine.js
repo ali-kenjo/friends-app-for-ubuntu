@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { FreeCamHost } from "./freecam-host.js";
 import { EditHost } from "./edit-host.js";
+import { mainBoard, boardFor } from "../room/boards.mjs";
 import { relativeAngles, toAnimator, usesCamera, youOnFloor } from "./gaze.mjs";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
@@ -690,7 +691,11 @@ export class RobotEngine {
     const detail = { geometry: g.geometry, textures: g.textures, lights: g.lights, contact: g.contact, shadows: g.shadows, shadowSize: g.shadowSize, reflections: g.reflections, sway: g.sway, key: buildKey(g) };
     if (place === "dock") this.rooms.configureDock();
     else if (this.look.roomDoc && place?.startsWith("room:")) {
-      this.rooms.configure(this.look.roomDoc, { light: this.look.accent, level: this.level, filming: this.look.cameraFriendly, detail, personal: { source: this.personalSource || null, blank: Boolean(this.look.filming || this.look.recording) && !this.look.personalInFilming } });
+      // The room's main board always shows your board (1.3, room/boards.mjs); each board-like thing its own board document
+      const doc = this.look.roomDoc;
+      const main = mainBoard(doc)?.id || null;
+      const source = this.personalSource ? (a) => this.personalSource(a, { mainBoard: main, boardId: boardFor(doc, a.id) }) : null;
+      this.rooms.configure(doc, { light: this.look.accent, level: this.level, filming: this.look.cameraFriendly, detail, personal: { source, blank: Boolean(this.look.filming || this.look.recording) && !this.look.personalInFilming, mainBoard: main, hiddenBoard: this.hiddenBoardSource || null } });
       this.behaviour.setRoom(this.look.roomDoc, { filming: Boolean(this.look.filming) });
     }
     else this.rooms.configure({ ...this.look.room, place }, { light: this.look.accent, level: this.level });

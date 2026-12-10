@@ -629,7 +629,11 @@ export function chalkboard(b) {
   const outer = b.rrect(W, H, 0.025);
   outer.holes.push(new THREE.Path(b.rrect(W - 0.07, H - 0.07, 0.012).getPoints(16).reverse()));
   b.part("c2", at(b.extrude(outer, 0.04, 0.012), 0, H / 2, 0), WOOD);
-  b.part("c1", at(b.box(W - 0.07, H - 0.07, 0.01, 0.004), 0, H / 2, 0.008), { family: "clay", rough: 0.95, map: "plaster", scale: 1.5 });
+  // The slate is its own mesh, so your board can be drawn onto it (1.3, room/boards.mjs); its menu only without it
+  const slate = b.moving("c1", b.box(W - 0.07, H - 0.07, 0.01, 0.004), { family: "clay", rough: 0.95, map: "plaster", scale: 1.5 }, "canvas");
+  slate.position.set(0, H / 2, 0.008);
+  b.named.display = slate;
+  if (b.state.mirror) return;
   // Chalk marks: a heading and a few lines, like a menu
   const tex = drawn("chalk-menu", 256, 320, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);

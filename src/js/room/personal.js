@@ -233,10 +233,51 @@ document.addEventListener("friends:language-ready", () => {
   for (const e of textures.values()) redraw(e);
 });
 
-export function personalTexture(asset) {
-  const kind = personalKind(asset);
+// A board document that isn't the open one (a board-like thing mapped to it, room.boards): fetched, its first page
+const otherBoards = new Map(); // id → { doc, entry }
+function otherBoard(id) {
+  let o = otherBoards.get(id);
+  if (!o) {
+    o = { doc: null };
+    otherBoards.set(id, o);
+    o.entry = entry(`board:${id}`, "board", (ctx, w, h) => {
+      ctx.fillStyle = "#fbfbf8";
+      ctx.fillRect(0, 0, w, h);
+      const page = o.doc?.pages?.[0];
+      if (page) renderPageTo(ctx.canvas, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
+    });
+    fetch(`/api/whiteboards/${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((doc) => {
+        o.doc = doc;
+        redraw(o.entry);
+      })
+      .catch(() => {});
+  }
+  return o.entry.tex;
+}
+board.on?.("boards", () => {
+  for (const [id, o] of otherBoards) fetch(`/api/whiteboards/${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : null)).then((doc) => doc && ((o.doc = doc), redraw(o.entry))).catch(() => {});
+});
+
+// While filming or recording (unless "Show them while filming" is on): a neutral face instead of the board
+export function hiddenBoardTexture() {
+  return entry("board-hidden", "board", (ctx, w, h) => {
+    ctx.fillStyle = "#eceae4";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#8a8780";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = font(Math.round(h / 12), 600);
+    ctx.fillText(t("Board hidden while filming"), w / 2, h / 2);
+  }).tex;
+}
+
+// opts: { mainBoard: the room's main board id (it always shows your board), boardId: the board document it shows }
+export function personalTexture(asset, { mainBoard = null, boardId = null } = {}) {
+  const kind = asset?.id && asset.id === mainBoard ? "board" : personalKind(asset);
   if (!kind) return null;
-  if (kind === "board") return entry("board", kind, drawBoard).tex;
+  if (kind === "board") return boardId && boardId !== board.doc?.id ? otherBoard(boardId) : entry("board", kind, drawBoard).tex;
   if (kind === "photo") {
     const id = asset.state?.photo || "";
     return entry(`photo:${id}`, kind, photoDraw(id)).tex;

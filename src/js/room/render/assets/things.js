@@ -335,7 +335,11 @@ export function pinboard(b) {
   const outer = b.rrect(W, H, 0.025);
   outer.holes.push(new THREE.Path(b.rrect(W - 0.05, H - 0.05, 0.012).getPoints(24).reverse()));
   b.part("c2", at(b.extrude(outer, 0.03, 0.01), 0, H / 2, 0), WOOD);
-  b.part("c1", at(b.box(W - 0.05, H - 0.05, 0.016, 0.004), 0, H / 2, 0.006), { family: "clay", map: "sand", scale: 3, rough: 0.9 });
+  // The cork is its own mesh, so your board can be drawn onto it (1.3, room/boards.mjs); the notes only without it
+  const cork = b.moving("c1", b.box(W - 0.05, H - 0.05, 0.016, 0.004), { family: "clay", map: "sand", scale: 3, rough: 0.9 }, "canvas");
+  cork.position.set(0, H / 2, 0.006);
+  b.named.display = cork;
+  if (b.state.mirror) return;
   const notes = [[-0.25, 0.42, 0.18, 0.14, "#fff3b0", 0.08], [0.0, 0.38, 0.2, 0.22, "#ffffff", -0.04], [0.26, 0.4, 0.16, 0.16, "#c9e7ff", 0.1], [-0.18, 0.18, 0.22, 0.12, "#ffd6e0", -0.06], [0.2, 0.17, 0.16, 0.12, "#d6f5d6", 0.05]];
   const pins = ["#e5484d", "#3e7bfa", "#f5a524", "#30a46c", "#7c66dc"];
   notes.forEach(([x, y, w, h, c, r], i) => {

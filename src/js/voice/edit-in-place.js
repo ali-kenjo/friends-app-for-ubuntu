@@ -12,6 +12,7 @@ import { robot } from "../robot/index.js";
 import { run as runCommand, searchCatalog } from "../room/commands.mjs";
 import * as ops from "../room/editor/ops.mjs";
 import { entryFor } from "../room/catalog.mjs";
+import { isBoard, mainBoard } from "../room/boards.mjs";
 import { voiceMode } from "./dom.js";
 
 const engine = () => robot.engine;
@@ -234,6 +235,8 @@ function renderInspector() {
     box.addEventListener("change", () => apply({ op: "state", target: a.id, state: { [k]: box.checked } }));
     inspector.append(h("label", { class: "voice-edit-switch" }, h("span", { text: stateWords()[k] || k }), box));
   }
+  // A board-like thing: it can be the room's whiteboard (the one voice mode shows your board on)
+  if (isBoard(a) && mainBoard(room())?.id !== a.id) inspector.append(button(t("This is my whiteboard"), () => apply({ op: "my_board", target: a.id })));
   const actions = h("div", { class: "voice-edit-row" });
   if (a.slot === "floor" && !a.parent) actions.append(button(t("Turn left"), () => apply({ op: "rotate", target: a.id, by: 15 })), button(t("Turn right"), () => apply({ op: "rotate", target: a.id, by: -15 })));
   actions.append(
@@ -248,7 +251,8 @@ function renderInspector() {
   );
   inspector.append(actions);
 }
-const stateWords = () => ({ on: t("On"), open: t("Opened"), curtains: t("Curtains closed"), steam: t("Steam"), mirror: t("Show my whiteboard on it"), asleep: t("Asleep"), down: t("Down"), showPhotos: t("Show my photos"), showEvents: t("Show my calendar"), showInbox: t("Show my inbox"), showNotes: t("Show my notes") });
+// (the same words as the Room Editor's)
+const stateWords = () => ({ on: t("Switched on"), curtains: t("Curtains drawn"), open: t("Open"), steam: t("Steam"), asleep: t("Asleep"), down: t("Screen down"), mirror: t("Show my whiteboard on it (your own things)"), showNotes: t("Show my notes (your own things)"), showPhotos: t("Show my photos (your own things)"), showEvents: t("Show my calendar (your own things)"), showInbox: t("Show my inbox (your own things)") });
 
 document.addEventListener("friends:robot-edit-select", renderInspector);
 document.addEventListener("friends:robot-room", () => isOn() && renderInspector());

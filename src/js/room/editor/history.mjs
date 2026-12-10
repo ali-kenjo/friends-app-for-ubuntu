@@ -3,7 +3,7 @@
 // order, and the top-level parts that differ), so a long history stays small. A drag is one step:
 // pushes with the same `coalesce` key a moment apart merge into the step before.
 
-const TOP = ["name", "size", "architecture", "atmosphere", "robot", "cameras", "defaultCamera", "scenes", "activeScene", "backdrop"];
+const TOP = ["name", "size", "architecture", "atmosphere", "robot", "cameras", "defaultCamera", "scenes", "activeScene", "backdrop", "mainBoard", "boards", "noBoard"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 

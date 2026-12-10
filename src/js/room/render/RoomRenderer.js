@@ -376,7 +376,9 @@ export class RoomRenderer {
       const display = this.instances.get(a.id)?.built?.named?.display;
       if (!display) continue;
       const def = entryFor(a.type);
-      const tex = def?.personalData && !personal.blank && !this.hidden.has(a.id) ? personal.source?.(a) || null : null;
+      let tex = def?.personalData && !personal.blank && !this.hidden.has(a.id) ? personal.source?.(a) || null : null;
+      // A board that would show your board while it's hidden (filming): a neutral face that says so
+      if (!tex && personal.blank && !this.hidden.has(a.id) && personal.hiddenBoard && (a.id === personal.mainBoard || a.state?.mirror)) tex = personal.hiddenBoard();
       const ud = display.userData;
       if (tex) {
         ud.ownMaterial ||= display.material;

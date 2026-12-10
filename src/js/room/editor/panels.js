@@ -18,6 +18,7 @@ import * as SC from "./scenes.mjs";
 import { robotPanel } from "./robot-panel.js";
 import { thumbFor } from "./thumbs.js";
 import { unreachable, standPoint, whatBlocks } from "../nav.mjs";
+import { isBoard, mainBoard, chooseBoard } from "../boards.mjs";
 
 const PALETTE = ["#f4efe6", "#ede4d6", "#d9c29c", "#c89b6e", "#b07a4a", "#8a5a33", "#5a3d2b", "#2d3038", "#c47a5a", "#e05a47", "#f2c14e", "#4d8a62", "#5b8fa8", "#6f9cf5", "#7c66dc", "#c98bb8"];
 // Made when shown (the words are in the interface language)
@@ -448,6 +449,11 @@ function lookTab(ed, a, def, commit) {
     else if (k === "text") states.push(textField({ label: t("Words on the sign"), max: 16, value: a.state?.text ?? v, onChange: (val) => commit((x) => ({ state: { ...x.state, text: val } }), t("Sign")) }).el);
     else if (k === "photo") states.push(photoPicker(ed, a, commit));
     else if (k === "style") states.push(tiles({ label: t("Style"), items: boardStyles().map(([id, label]) => ({ id, label })), value: a.state?.style ?? v, compact: true, columns: 4, onChange: (s) => commit((x) => ({ state: { ...x.state, style: s } }), t("Style")) }).el);
+  }
+  // A board-like thing can be the room's whiteboard (1.3: the one voice mode shows your board on, room/boards.mjs)
+  if (isBoard(a)) {
+    const mine = mainBoard(ed.room)?.id === a.id;
+    states.push(mine ? hint(t("This is your whiteboard: voice mode shows your board on it, and the robot writes on it.")) : h("div", { class: "rs-actions" }, button(t("This is my whiteboard"), () => ed.commit(chooseBoard(ed.room, a.id), t("This is my whiteboard")))));
   }
   if (states.length) out.push(section(t("How it is"), ...states));
   if (def.light) {

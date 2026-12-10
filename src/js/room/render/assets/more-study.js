@@ -22,7 +22,11 @@ export function easel(b) {
   b.part("c1", b.tube([[0, 0, -0.28], [0, 1.5, -0.04]], 0.018), WOOD);
   b.part("c1", at(b.box(0.6, 0.04, 0.07, 0.014), 0, 0.72, 0.1), WOOD);
   b.part("c1", at(b.box(0.5, 0.03, 0.04, 0.012), 0, 1.3, 0.035), WOOD);
-  b.part("#f6f2ea", at(turn(b.box(0.56, 0.56, 0.03, 0.008), -0.09, 0, 0), 0, 1.03, 0.085), { family: "fabric", scale: 4 });
+  // The canvas is its own mesh, so your board can be drawn onto it (1.3, room/boards.mjs); the painting only without it
+  const canvas = b.moving("#f6f2ea", turn(b.box(0.56, 0.56, 0.03, 0.008), -0.09, 0, 0), { family: "fabric", scale: 4 }, "canvas");
+  canvas.position.set(0, 1.03, 0.085);
+  b.named.display = canvas;
+  if (b.state.mirror) return;
   const blobs = [[-0.1, 1.1, 0.13, "#ffffff"], [0.09, 0.98, 0.1, "#ffe9b0"], [0.02, 1.16, 0.07, "#cfe0ff"], [-0.12, 0.9, 0.08, "#ffd0d8"]];
   for (const [x, y, r, tint] of blobs) b.part("c2", at(turn(b.cyl(r, r, 0.004, 0.0015), Math.PI / 2 - 0.09, 0, 0), x, y, 0.101 - (y - 1.03) * 0.09), { family: "clay", rough: 0.7, map: false }, { tint });
 }
