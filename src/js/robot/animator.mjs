@@ -583,7 +583,8 @@ export class Animator {
     p.gesture = g ? g.name : "";
     p.viseme = this.shape?.viseme || "rest";
     p.idleKind = this.idleActivity.isNapping ? "nap" : this.idleActivity.kind;
-    p.heldOverride = this.idleActivity.heldOverride || "";
+    // (writing on a board: a marker in its hand, 1.3)
+    p.heldOverride = this.idleActivity.heldOverride || (this.board && this.board.mode === "write" && this.t < this.board.until ? "marker" : "");
     p.t = this.t;
     return p;
   }

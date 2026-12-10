@@ -150,7 +150,7 @@ export function dress(robot, design, { make, group }) {
   // Pre-build idle temporary held items if the user didn't equip a permanent held item
   const idleHeldMap = {};
   if (!design.outfit?.held || design.outfit.held.item === "none") {
-    for (const [id, c1, c2] of [["book", "#8b3a3a", "#f5eedc"], ["mug", "#f4efe6", "#d97736"], ["tablet", "#242936", "#5eead4"], ["wrench", "#9aa5b4", "#d9435b"]]) {
+    for (const [id, c1, c2] of [["book", "#8b3a3a", "#f5eedc"], ["mug", "#f4efe6", "#d97736"], ["tablet", "#242936", "#5eead4"], ["wrench", "#9aa5b4", "#d9435b"], ["marker", "#f4f4f2", "#2f5bd3"]]) {
       const entry = makeSlotItem("held", { item: id, c1, c2, pattern: "solid" });
       if (entry) {
         tint(entry, { outfit: { held: { item: id, c1, c2 } } }, robot.light);

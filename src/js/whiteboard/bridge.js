@@ -20,6 +20,8 @@ const panelBeside = () => (voicePanel?.sideOfRobot() || 0) !== 0 && robot.engine
 function sideOfBoard() {
   const e = robot.engine;
   if (panelBeside()) return voicePanel.sideOfRobot();
+  // At the board in the room (1.3): it writes with its right hand, where the marker is
+  if (e?.behaving?.() && robot.room?.mainBoard) return -1;
   const host = e?.active?.name;
   return host === "board" ? -1 : 1;
 }
@@ -50,12 +52,24 @@ board.on("reveal", (r) => {
 
 // What it does when somebody else changes the board
 board.on("remote", (r) => {
-  if (wb().robotArm === false) return;
-  const cleared = (r.briefs || []).some((b) => b.verb === "cleared" || b.verb === "removed");
-  if (cleared && r.actor !== "user") {
+  if (wb().robotArm === false || r.actor === "user") return;
+  const ops = r.ops || [];
+  const cleared = ops.some((o) => o.op === "clear") || (r.briefs || []).some((b) => b.verb === "cleared");
+  const removed = !cleared && (ops.some((o) => o.op === "remove") || (r.briefs || []).some((b) => b.verb === "removed"));
+  if (cleared || removed) {
+    // A wipe; clearing the whole page is a long sweep across it (1.3)
     robot.director.boardSide(sideOfBoard());
-    robot.director.boardWork(-0.1, 0.1, "erase");
+    robot.animator.workBoard({ x: -0.1, y: 0.1, mode: "erase", duration: cleared ? 2.2 : 1.2 });
     if (wb().sound !== false) robot.sound.play("eraser");
+    return;
+  }
+  // Moving something: it reaches to where it went (pick and drag, 1.3)
+  const move = ops.find((o) => o.op === "translate" || (o.op === "update" && o.set && ("x" in o.set || "y" in o.set)));
+  const item = move && board.itemById(move.id || move.ids?.[0]);
+  if (item) {
+    const n = norm({ x: (item.x ?? 800) + (item.width || 0) / 2, y: (item.y ?? 500) + (item.height || 0) / 2 });
+    robot.director.boardSide(sideOfBoard());
+    robot.animator.workBoard({ x: n.x, y: n.y, mode: "point", duration: 1.2 });
   }
 });
 

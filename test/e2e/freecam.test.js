@@ -234,6 +234,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
   test("a click on the floor sends the robot there (with a ring), a right-click on a thing opens its menu", async () => {
     await page.evaluate(() => window.friendsRobot.engine.freeCam.stop());
     await page.evaluate(() => window.friendsRobot.engine.animator.setState("idle"));
+    await sleep(600);
     // A free floor point, on screen
     const at = await page.evaluate(async () => {
       const e = window.friendsRobot.engine;
@@ -252,9 +253,12 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     assert.ok(at, "a free spot on screen");
     await page.mouse.click(at.x, at.y);
     await page.waitForFunction(() => window.friendsRobot.engine.targetMarker?.parent && window.friendsRobot.engine.behaviour.why === "command", { timeout: 10000 });
-    // A right-click on the fireplace: its menu at the pointer
+    // A right-click on the fireplace: its menu at the pointer (ensure it's framed on screen)
     const fire = await page.evaluate(() => {
       const e = window.friendsRobot.engine;
+      e.freeCam.focusAsset("fireplace");
+      e.freeCam.cam.cur = JSON.parse(JSON.stringify(e.freeCam.cam.goal));
+      e.renderNow();
       const a = window.friendsRobot.room.assets.find((x) => x.id === "fireplace");
       const v = e.camera.position.clone().set(a.pos[0], 0.6, a.pos[2]).project(e.camera);
       const r = document.getElementById("voice-robot").getBoundingClientRect();
@@ -279,6 +283,11 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
   });
 
   test("drive mode: G hands W A S D to the robot, the camera follows it; Escape gives them back without ending voice mode", async () => {
+    await page.evaluate(() => {
+      const e = window.friendsRobot.engine;
+      const h = window.friendsRobot.room.robot.home.pos;
+      e.behaviour.place(h[0], h[2]);
+    });
     await page.focus("#voice-robot");
     const p0 = await page.evaluate(() => [...window.friendsRobot.engine.behaviour.pos]);
     await page.keyboard.press("KeyG");
@@ -443,6 +452,109 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.waitForFunction(() => !document.querySelector(".board-focus"));
     assert.strictEqual(await page.evaluate(() => window.friendsRobot.engine.freeCam.locked), false);
     assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false, "voice mode stays");
+  });
+
+  test("the robot writes on the board in the room: it goes there, the board fills in as it writes, the camera frames it; Escape shows the rest", async () => {
+    const whiteboards = require("../../server/whiteboard");
+    // (this file runs on Low graphics, where it doesn't walk to the board: Medium for this one)
+    await page.evaluate(async () => {
+      const { updateSettings } = await import("/js/store.js");
+      // (and Slow writing, half the resolution and none of the heavy effects but ambient occlusion: the test's
+      // software rendering is slow at Medium)
+      updateSettings((st) => void ((st.robot.quality = "medium"), (st.whiteboard.writingSpeed = "slow"), Object.assign(st.robot.graphics, { renderScale: 50, aa: "off", shadows: "off", ao: "low", bloom: 0, particles: 0, reflections: false, contactShadows: false, sway: false })));
+    });
+    await page.waitForFunction(() => window.friendsRobot.engine.level === "medium", { timeout: 20000 });
+    // It starts away from the board (home, or a free spot > 1 m away if the board landed near home)
+    await page.evaluate(async () => {
+      const { standPoint } = await import("/js/room/nav.mjs");
+      const { freeSpots } = await import("/js/room/commands.mjs");
+      const r = window.friendsRobot.room;
+      const wb = r.assets.find((a) => a.id === r.mainBoard);
+      const at = standPoint(r, wb);
+      const b = window.friendsRobot.engine.behaviour;
+      const h = r.robot.home.pos;
+      if (Math.hypot(h[0] - at[0], h[2] - at[1]) > 0.8) b.command({ kind: "home" });
+      else {
+        const far = freeSpots(r, 12).sort((a, c) => Math.hypot(c[0] - at[0], c[1] - at[1]) - Math.hypot(a[0] - at[0], a[1] - at[1]))[0];
+        if (far) b.place(far[0], far[1]);
+      }
+    });
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 20000 });
+    const info = await page.evaluate(async () => {
+      const { board } = await import("/js/whiteboard/store.js");
+      const { standPoint } = await import("/js/room/nav.mjs");
+      const r = window.friendsRobot.room;
+      const wb = r.assets.find((a) => a.id === r.mainBoard);
+      const at = standPoint(r, wb);
+      const b = window.friendsRobot.engine.behaviour;
+      return { id: board.doc.id, page: board.page.id, mainBoard: r.mainBoard, dist: Math.hypot(b.pos[0] - at[0], b.pos[1] - at[1]), wasOn: window.friendsRobot.engine.freeCam.on };
+    });
+    assert.ok(info.dist > 0.5, `away from the board (${info.dist.toFixed(2)} m)`);
+    // (seen from inside the page: the test's software rendering draws only a few frames a second)
+    await page.evaluate(async () => {
+      const { board } = await import("/js/whiteboard/store.js");
+      window.__midWriting = false;
+      board.on("frame", (f) => f.progress > 0.05 && f.progress < 0.97 && (window.__midWriting = true));
+    });
+    // The AI writes a line (as its whiteboard tools do)
+    whiteboards.apply(info.id, [{ op: "add", page: info.page, item: { id: `ai${Date.now().toString(36)}`, type: "text", x: 160, y: 380, width: 1200, height: 90, fontSize: 64, text: "The robot writes this one so you can watch it" } }], { actor: "ai" });
+    // It sets off for the board; the camera shows the board meanwhile
+    await page.waitForFunction((id) => window.friendsRobot.engine.behaviour.task?.asset === id, { timeout: 10000 }, info.mainBoard);
+    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on, { timeout: 10000 });
+    // The writing waits for it to get there, then the text appears bit by bit on the 3D board
+    await page.waitForFunction(() => window.__midWriting, { timeout: 30000 });
+    const close = await page.evaluate(async () => {
+      const { standPoint } = await import("/js/room/nav.mjs");
+      const r = window.friendsRobot.room;
+      const at = standPoint(r, r.assets.find((a) => a.id === r.mainBoard));
+      const b = window.friendsRobot.engine.behaviour;
+      return Math.hypot(b.pos[0] - at[0], b.pos[1] - at[1]);
+    });
+    assert.ok(close < 0.6, `at the board while it writes (${close.toFixed(2)} m)`);
+    await page.screenshot({ path: path.join(SHOTS, "board-performer.png") });
+    // Escape while it writes (a longer batch, at the board already): the rest at once; voice mode stays
+    await page.waitForFunction(async () => !(await import("/js/whiteboard/store.js")).board.writing, { timeout: 30000 });
+    whiteboards.apply(info.id, [0, 1, 2, 3].map((i) => ({ op: "add", page: info.page, item: { id: `ai${i}${Date.now().toString(36)}`, type: "text", x: 160, y: 520 + i * 100, width: 1200, height: 80, text: `Line ${i + 1} of a longer answer that takes a while to write` } })), { actor: "ai" });
+    await page.waitForFunction(async () => (await import("/js/whiteboard/store.js")).board.writing, { timeout: 10000, polling: 50 });
+    await page.focus("#voice-robot");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(async () => {
+      const { board } = await import("/js/whiteboard/store.js");
+      return !board.writing && board.reveal.size === 0;
+    }, { timeout: 5000 });
+    assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false, "voice mode stays");
+    // The camera goes back to what it was
+    await page.waitForFunction((on) => window.friendsRobot.engine.freeCam.on === on, { timeout: 10000 }, info.wasOn);
+  });
+
+  test("the robot writes on the board on Low graphics, set to Never: no walk, the camera stays, the writing still appears bit by bit", async () => {
+    const whiteboards = require("../../server/whiteboard");
+    await page.evaluate(async () => {
+      const { updateSettings } = await import("/js/store.js");
+      updateSettings((st) => void ((st.robot.quality = "low"), (st.whiteboard.lookWhileWriting = "never"), (st.whiteboard.writingSpeed = "normal"), Object.assign(st.robot.graphics, { renderScale: 100, aa: "msaa", shadows: "auto", ao: "auto", bloom: 100, particles: 100, reflections: true, contactShadows: true, sway: true })));
+    });
+    await page.waitForFunction(() => window.friendsRobot.engine.level === "low", { timeout: 20000 });
+    await page.evaluate(() => window.friendsRobot.engine.behaviour.command({ kind: "home" }));
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 20000 });
+    const info = await page.evaluate(async () => {
+      const { board } = await import("/js/whiteboard/store.js");
+      return { id: board.doc.id, page: board.page.id, wasOn: window.friendsRobot.engine.freeCam.on, mainBoard: window.friendsRobot.room.mainBoard };
+    });
+    await page.evaluate(async () => {
+      const { board } = await import("/js/whiteboard/store.js");
+      window.__midWriting = false;
+      board.on("frame", (f) => f.progress > 0.05 && f.progress < 0.97 && (window.__midWriting = true));
+    });
+    whiteboards.apply(info.id, [{ op: "add", page: info.page, item: { id: `ai${Date.now().toString(36)}`, type: "text", x: 160, y: 560, width: 1200, height: 90, text: "And this one, written where it stands" } }], { actor: "ai" });
+    await page.waitForFunction(() => window.__midWriting, { timeout: 15000 });
+    const now = await page.evaluate(() => ({ on: window.friendsRobot.engine.freeCam.on, asset: window.friendsRobot.engine.behaviour.task?.asset || "" }));
+    assert.strictEqual(now.on, info.wasOn, "the camera stays");
+    assert.notStrictEqual(now.asset, info.mainBoard, "no walk to the board");
+    await page.waitForFunction(async () => !(await import("/js/whiteboard/store.js")).board.writing, { timeout: 20000 });
+    await page.evaluate(async () => {
+      const { updateSettings } = await import("/js/store.js");
+      updateSettings((st) => void (st.whiteboard.lookWhileWriting = "auto"));
+    });
   });
 
   test("no errors on the page", () => {

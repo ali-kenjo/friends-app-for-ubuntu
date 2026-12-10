@@ -5041,4 +5041,7 @@ export default {
   "Board tools": "Tafel-Werkzeuge",
   "The board, up close": "Die Tafel, aus der Nähe",
   "The board, up close: draw and write on it. Escape goes back.": "Die Tafel aus der Nähe: zeichne und schreibe darauf. Escape geht zurück.",
+  "In voice mode the camera shows the board and the robot, then goes back. Not when you're moving the camera yourself": "Im Sprachmodus zeigt die Kamera die Tafel und den Roboter und geht dann zurück. Nicht, wenn du die Kamera gerade selbst bewegst",
+  "Look at the board while the robot writes": "Beim Schreiben des Roboters auf die Tafel schauen",
+  "The rest is on the board.": "Der Rest steht jetzt auf der Tafel.",
 };

@@ -12,6 +12,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 // How long the robot takes to write something, in ms, by kind of thing and the "writing speed" setting
 const SPEED = { slow: 2.1, normal: 1, fast: 0.45 };
+// The longest the writing waits for the robot to get to the board (it's in the data already; only the display waits)
+export const REVEAL_HOLD_MAX = 8000;
 export function revealDuration(item, speed = "normal") {
   const k = SPEED[speed] || 1;
   switch (item.type) {
@@ -19,7 +21,8 @@ export function revealDuration(item, speed = "normal") {
       return Math.min(2500, 250 + (item.points?.length || 2) * 14) * k;
     case "text": {
       const n = Array.from(item.text || "").length;
-      return Math.min(5000, 300 + n * (item.format === "plain" || !item.format ? 38 : 22)) * k;
+      // (a long text is written in at most 2.5 s at the usual speed: 1.3 B.3)
+      return Math.min(2500, 300 + n * (item.format === "plain" || !item.format ? 38 : 22)) * k;
     }
     case "sticky":
       return (420 + Math.min(1500, Array.from(item.text || "").length * 14)) * k;
@@ -94,6 +97,7 @@ export class BoardStore {
     this.gapTimer = null;
     this.loadSeq = 0;
     this.revealDelay = null; // () → ms to wait before the robot starts writing (voice mode: until its speech has caught up)
+    this.revealHold = null; // () → true while the writing should wait (1.3: the robot is still on its way to the board), REVEAL_HOLD_MAX at most
   }
 
   // ---------- Tiny event emitter ----------
@@ -347,9 +351,11 @@ export class BoardStore {
     const squeeze = total > 6000 ? 6000 / total : 1;
     const lead = Math.min(6000, Math.max(0, Number(this.revealDelay?.()) || 0));
     const notBefore = this.io.now() + lead;
+    const holdUntil = this.io.now() + REVEAL_HOLD_MAX;
     for (const p of planned) {
       p.ms = Math.max(120, p.ms * squeeze);
       p.notBefore = notBefore;
+      p.holdUntil = holdUntil;
       this.reveal.set(p.id, 0);
       this.revealQueue.push(p);
     }
@@ -362,8 +368,9 @@ export class BoardStore {
     this.pumping = true;
     const step = () => {
       const now = this.io.now();
-      if (!this.revealing && this.revealQueue.length && this.revealQueue[0].notBefore > now) {
-        // Waiting for the speech to reach this point
+      const next = this.revealQueue[0];
+      if (!this.revealing && next && (next.notBefore > now || (now < next.holdUntil && this.revealHold?.()))) {
+        // Waiting for the speech to reach this point (or for the robot to get to the board)
         this.rafId = this.io.raf(step);
         return;
       }

@@ -17,6 +17,7 @@ import { canDo } from "../room/rules.mjs";
 import { run as runCommand } from "../room/commands.mjs";
 import { History } from "../room/editor/history.mjs";
 import { standPoint } from "../room/nav.mjs";
+import { mainBoard } from "../room/boards.mjs";
 
 export const animator = new Animator();
 animator.onSound = (kind, sub) => {
@@ -80,7 +81,8 @@ let boardTrip = 0;
 function goToBoard() {
   const b = engine?.behaviour;
   if (!b?.room || !roomDoc || performance.now() - boardTrip < 4000) return;
-  const board = roomDoc.assets.find((a) => !a.hidden && (a.type === "whiteboard" || a.type === "chalkboard"));
+  // (the room's main board, 1.3: room/boards.mjs)
+  const board = mainBoard(roomDoc);
   if (!board || b.task?.asset === board.id) return;
   if (!canDo(roomDoc, "ai", board.id, "write", { ai: getSettings()?.robot?.ai }).ok) return;
   boardTrip = performance.now();

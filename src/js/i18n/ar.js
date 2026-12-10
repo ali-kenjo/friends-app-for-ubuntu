@@ -5041,4 +5041,7 @@ export default {
   "Board tools": "أدوات اللوح",
   "The board, up close": "اللوح عن قرب",
   "The board, up close: draw and write on it. Escape goes back.": "اللوح عن قرب: ارسم واكتب عليه. Escape للعودة.",
+  "In voice mode the camera shows the board and the robot, then goes back. Not when you're moving the camera yourself": "في وضع الصوت تعرض الكاميرا اللوح والروبوت ثم تعود. ليس عندما تحرّك الكاميرا بنفسك",
+  "Look at the board while the robot writes": "انظر إلى اللوح بينما يكتب الروبوت",
+  "The rest is on the board.": "الباقي على اللوح الآن.",
 };

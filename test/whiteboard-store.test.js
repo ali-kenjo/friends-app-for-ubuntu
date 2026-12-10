@@ -230,6 +230,33 @@ describe("The page's copy of the board", async () => {
     p.stop();
   });
 
+  test("the writing waits while the robot is on its way to the board (1.3), but not for ever", async () => {
+    const { REVEAL_HOLD_MAX } = await import("../src/js/whiteboard/board-store.mjs");
+    const p = page();
+    await p.store.init();
+    let walking = true;
+    p.store.revealHold = () => walking;
+    whiteboard.apply(p.store.doc.id, { op: "add", item: { type: "text", text: "Waits for the robot" } }, { actor: "ai" });
+    const [a] = p.store.page.items;
+    p.tick(16);
+    p.tick(1500);
+    assert.strictEqual(p.store.reveal.get(a.id), 0, "not yet: still walking");
+    walking = false;
+    p.tick(16);
+    p.tick(300);
+    assert.ok(p.store.reveal.get(a.id) > 0, "there: it writes");
+    for (let i = 0; i < 40; i++) p.tick(250);
+    // Never there: it writes anyway after a while
+    walking = true;
+    whiteboard.apply(p.store.doc.id, { op: "add", item: { type: "text", text: "Stuck" } }, { actor: "ai" });
+    const b = p.store.page.items.at(-1);
+    for (let t = 0; t < REVEAL_HOLD_MAX; t += 500) p.tick(500);
+    p.tick(16);
+    p.tick(200);
+    assert.ok(p.store.reveal.get(b.id) > 0 || !p.store.reveal.has(b.id), "written after the longest wait");
+    p.stop();
+  });
+
   test("with the animation off, or skipped, everything is just there", async () => {
     const off = page({ settings: { animate: false } });
     await off.store.init();

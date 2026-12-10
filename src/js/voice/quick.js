@@ -13,6 +13,8 @@ import { run as runCommand } from "../room/commands.mjs";
 import { entryFor } from "../room/catalog.mjs";
 import { voiceMode } from "./dom.js";
 import { mainBoard } from "../room/boards.mjs";
+import { isSkip } from "../room/board-performer.mjs";
+import { skipWriting } from "./board-performer.js";
 import { relativeAngles, toAnimator } from "../robot/gaze.mjs";
 
 const enabled = () => getSettings()?.voice?.quickCommands !== false && !voiceMode.hidden;
@@ -246,6 +248,8 @@ document.addEventListener("friends:camera-view", (e) => {
 // Something you said or typed: true when it was a quick command and it was done
 export function quickCommand(text) {
   if (!enabled()) return false;
+  // "Skip" while the robot writes: the rest is on the board at once (voice/board-performer.js)
+  if (isSkip(text) && skipWriting()) return true;
   const m = match(text, { names: names(), lang: (document.documentElement.lang || "en").slice(0, 2) });
   if (!m) return false;
   try {
@@ -266,6 +270,10 @@ export function liveHeard(line, tell) {
   if (!text || text === liveDone) return;
   liveTimer = setTimeout(() => {
     if (text === liveDone) return;
+    if (enabled() && isSkip(text) && skipWriting()) {
+      liveDone = text;
+      return;
+    }
     const m = enabled() && match(text, { names: names(), lang: (document.documentElement.lang || "en").slice(0, 2) });
     if (!m) return;
     liveDone = text;

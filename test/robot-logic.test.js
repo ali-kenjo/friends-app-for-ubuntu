@@ -747,6 +747,16 @@ describe("The robot at the whiteboard", () => {
     assert.ok(a.board.until <= a.t + 0.35 + 1e-9);
   });
 
+  test("a marker is in its hand while it writes (1.3), not while it wipes or once it's done", () => {
+    const { a } = make();
+    a.workBoard({ x: 0, y: 0, mode: "write", duration: 1 });
+    assert.strictEqual(a.update(0.016).heldOverride, "marker");
+    for (let i = 0; i < 80; i++) a.update(0.016);
+    assert.strictEqual(a.update(0.016).heldOverride, "");
+    a.workBoard({ mode: "erase", duration: 1 });
+    assert.strictEqual(a.update(0.016).heldOverride, "");
+  });
+
   test("wiping and pointing are told apart, anything else is writing", () => {
     const { a } = make();
     assert.strictEqual(a.workBoard({ mode: "erase" }).mode, "erase");

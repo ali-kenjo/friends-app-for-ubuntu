@@ -1812,6 +1812,13 @@
             <div><div class="row-label">Watch it write</div><div class="row-desc">Things appear as they are being written, not all at once</div></div>
             <input type="checkbox" class="toggle" data-setting="whiteboard.animate">
           </label>
+          <div class="row">
+            <div><div class="row-label" id="wb-look-writing-label">Look at the board while the robot writes</div><div class="row-desc">In voice mode the camera shows the board and the robot, then goes back. Not when you're moving the camera yourself</div></div>
+            <select class="field" data-setting="whiteboard.lookWhileWriting" aria-labelledby="wb-look-writing-label">
+              <option value="auto">Auto</option>
+              <option value="never">Never</option>
+            </select>
+          </div>
           <label class="row">
             <div><div class="row-label">The robot reaches to the board</div><div class="row-desc">In the 3D robot: its arm follows its pen and it looks at what it writes</div></div>
             <input type="checkbox" class="toggle" data-setting="whiteboard.robotArm">

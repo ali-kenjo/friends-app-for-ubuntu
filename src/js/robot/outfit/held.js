@@ -71,6 +71,22 @@ const pen = (c) => {
   return { object: g, parent: "Arm_R" };
 };
 
+// A whiteboard marker: held while it writes on a board (1.3, B.3; not one of the outfit's items)
+const marker = (c) => {
+  const g = handRoot(c, { y: -0.03, z: 0.06, rx: 0.5, rz: 0.25 });
+  const body = c.paint(1, { roughness: 0.45 });
+  const cap = c.paint(2, { roughness: 0.4 });
+  g.add(c.make(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 16), body));
+  const end = c.make(new THREE.CylinderGeometry(0.013, 0.013, 0.03, 16), cap);
+  end.position.y = 0.065;
+  g.add(end);
+  const nib = c.make(new THREE.ConeGeometry(0.008, 0.022, 12), cap);
+  nib.rotation.x = Math.PI;
+  nib.position.y = -0.071;
+  g.add(nib);
+  return { object: g, parent: "Arm_R" };
+};
+
 const wrench = (c) => {
   const g = handRoot(c, { y: -0.03, z: 0.06, rx: 0.3 });
   const steel = c.paint(1, { roughness: 0.3, metalness: 0.8 });
@@ -249,6 +265,7 @@ export default {
   book,
   tablet,
   pen,
+  marker,
   wrench,
   wand,
   microphone,

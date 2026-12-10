@@ -233,6 +233,27 @@ Things that could not be verified here are listed under "Not verifiable here" at
   (or below it); Escape, "Back" or the B key return to the camera you had (your free view, else the room's shot). A
   click on the room's board, the B key and "show me the board" open focus; the AI's "show" cue only frames the board.
 
+- **D37 The board performer: the store's reveal, played in the room; the writing waits for the robot, not a guess.**
+  The board store already wrote the AI's items out one by one (its reveal, with the pen tip). In voice mode with the
+  robot shown, `voice/board-performer.js` sends the robot to the main board's stand point when a reveal starts and the
+  store *holds* the writing while it's on its way (or finishing a walk you asked for), at most 8 s
+  (`REVEAL_HOLD_MAX`); a time estimate was wrong on slow machines, where the walk takes longer than the clock says.
+  The room's board texture is redrawn about 12 times a second while it writes (not every frame). It holds a marker
+  (outfit/held.js) in its right hand while writing, wipes for removals (a long sweep for clearing), reaches to where
+  a moved thing went. Text is capped at 2.5 s at Normal (was 5 s). Escape, interrupting it or "skip"/"überspringen"/
+  "تخطى" show the rest at once. Camera: "Look at the board while the robot writes" Auto (frames board and robot, then
+  back to your camera; not while you're moving it, driving or in board focus) / Never. Low graphics and reduced motion:
+  no walk, the writing still appears bit by bit on the room's board; no WebGL: voice mode is Sunset with the 2D board
+  panel, which reveals as before. Room boards are at most ~1.8 m wide, so it doesn't step sideways: the reach covers it.
+- **D38 Hand-drawn feel: the Writing style setting, no stroke jitter.** The board already has Writing style
+  (Marker, Chalk, Print, Cursive, Plain) for the robot's text; that stays the hand-drawn option (default Marker). Strokes
+  are not jittered: the board is also read back by the AI, exported and edited, and a wobble would make shapes
+  harder to read and to line up. Nothing new to bundle.
+- **D39 Screens showing your things take part in ambient occlusion.** The AO composite multiplies shading into every
+  pixel; things left out of the AO pass (unlit materials) got the shading of whatever is behind them. Pre-1.3 this
+  was barely visible (small screens); the white room board next to a wall showed the wall's AO like a grey photo
+  (seen at Medium). Personal displays are flat solid surfaces, so they now render into the AO depth/normals.
+
 ---
 
 ## Not verifiable here

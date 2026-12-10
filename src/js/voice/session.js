@@ -46,6 +46,7 @@ import { initFreecam } from "./freecam.js";
 import { quickCommand } from "./quick.js";
 import "./room-menu.js";
 import "./board-room.js";
+import "./board-performer.js";
 
 export { setVoiceTheme };
 
@@ -197,7 +198,11 @@ export function askInVoice(text, opts) {
   return engine?.ask(text, { doc: activeDoc, ...opts });
 }
 
-const interrupt = () => engine?.interrupt();
+// (cutting it off also shows the rest of what it was writing on the board at once: voice/board-performer.js)
+const interrupt = () => {
+  document.dispatchEvent(new CustomEvent("friends:voice-interrupted"));
+  return engine?.interrupt();
+};
 
 // ---------- The microphone ----------
 async function startMic() {

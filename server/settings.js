@@ -218,6 +218,7 @@ const DEFAULTS = {
     voiceAutoHide: 0, // seconds without anyone touching it before it folds away in voice mode (0 = never)
     writingStyle: "marker", // marker | chalk | print | cursive | plain
     writingSpeed: "normal", // slow | normal | fast
+    lookWhileWriting: "auto", // 1.3: in voice mode the camera frames the board while the robot writes: auto | never
     markerColor: "#2563eb",
     markerSize: 3,
     askBeforeDrawOverUser: true,
@@ -604,6 +605,7 @@ function sanitize(input) {
   wb.voiceAutoHide = WHITEBOARD.voiceAutoHides.reduce((best, d) => (Math.abs(d - Number(wb.voiceAutoHide || 0)) < Math.abs(best - Number(wb.voiceAutoHide || 0)) ? d : best), 0);
   wb.writingStyle = WHITEBOARD.writingStyles.includes(wb.writingStyle) ? wb.writingStyle : DEFAULTS.whiteboard.writingStyle;
   wb.writingSpeed = WHITEBOARD.writingSpeeds.includes(wb.writingSpeed) ? wb.writingSpeed : DEFAULTS.whiteboard.writingSpeed;
+  wb.lookWhileWriting = wb.lookWhileWriting === "never" ? "never" : "auto";
   if (!/^#[0-9a-f]{6}$/i.test(wb.markerColor)) wb.markerColor = DEFAULTS.whiteboard.markerColor;
   wb.markerSize = whole(wb.markerSize ?? DEFAULTS.whiteboard.markerSize, 1, 32);
   wb.askBeforeDrawOverUser = wb.askBeforeDrawOverUser !== false;

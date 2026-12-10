@@ -882,12 +882,14 @@ export class RobotEngine {
       this.ao.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: level === 2 ? 16 : 8, screenSpaceRadius: false });
       this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: level === 2 ? 16 : 8 });
     }
-    // Only solid, unlit-from-within things shape the occlusion
+    // Only solid, unlit-from-within things shape the occlusion. (Screens and boards showing your things are flat
+    // solid surfaces: they take part, or the shading of what's behind them would be laid over them, 1.3)
     const hidden = this.aoHidden;
     const glowing = this.glowing || new Set();
     this.stage.scene.traverseVisible((o) => {
       if (!o.isMesh && !o.isPoints && !o.isSprite) return;
       const m = o.material;
+      if (o.isMesh && m.userData?.personal && !m.transparent) return;
       if (!o.isMesh || m.transparent || m.isShadowMaterial || glowing.has(m) || m.userData?.glow || m.isMeshBasicMaterial || m.isShaderMaterial) {
         o.visible = false;
         hidden.push(o);

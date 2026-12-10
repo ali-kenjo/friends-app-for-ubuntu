@@ -116,8 +116,8 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 8. A.5 Edit in place
 
-- [ ] 8.1 Toggle button + `E`; select by click, gizmo (reuse `editor/viewport.js` pieces), Delete, Ctrl+D,
-      Ctrl+Z / Ctrl+Shift+Z sharing history with the Room Editor.
+- [x] 8.1 Toggle button + `E`; select by click, light drag/turn gizmo (`robot/edit-host.js`, D30), Delete, Ctrl+D,
+      Ctrl+Z / Ctrl+Shift+Z sharing one history per room with the Room Editor and AI (D31).
 - [x] 8.2 Inspector (name, colors per part, its switches, turn, size, copy, lock, remove), "Add thing" (catalog search,
       added in front of the camera and picked), the right-click menu's editing items (Pick, Copy, Remove, Move … here).
 - [x] 8.3 Keyboard path (D32: Tab, arrows, Shift+arrows, +/−, Delete, Ctrl+D, Ctrl+Z, Escape), announcements; drag the
@@ -129,8 +129,9 @@ worktree snapshot (see Gotchas) so editing can go on.
 - [x] 9.1 With the robot shown, voice mode never shows or opens the floating board; the Whiteboard button (B), "show me
       the board" and the AI's show cue go to the room's board (`voice/board-room.js`); the panel stays only as the 2D board
       for voice mode without a 3D room (D33). Other pages unchanged. Browser test (no `.wb-win-voice` in the Robot style).
-- [ ] 9.2 Room document: asset id → board id mapping (schema bump + `room/migrate.mjs`), "This is my
-      whiteboard" in the asset's settings, mirroring on by default in voice mode, privacy face.
+- [x] 9.2 Room document: asset id → board id mapping (`room.mainBoard`, `room.boards`, schema 2, `room/boards.mjs`),
+      "This is my whiteboard" in the Room Editor and Edit in place inspectors, mirroring on by default in voice mode,
+      privacy face ("Board hidden while filming") (D34).
 - [x] 9.3 A whiteboard is put in the room (against the back wall, free spot) when the AI writes in voice mode and the
       room has none, under the Whiteboard row; Ask first asks once, a no is remembered (`room.noBoard`) (D35). Tests in
       `room-tools.test.js`; screenshot board-in-room.png. Wall things now find a free place along their wall.
@@ -144,11 +145,15 @@ worktree snapshot (see Gotchas) so editing can go on.
 
 ## 11. B.3 Board performer
 
-- [ ] 11.1 Pure planner (`src/js/room/board-performer.mjs`): queue of board ops → walk/face/write/wipe steps,
-      timing (Slow/Natural/Fast, caps), skip.
-- [ ] 11.2 Playback: walk to stand point, marker prop, hand follows strokes, progressive reveal (text, strokes,
-      stickies, images), erase/move/clear gestures; data updated at once; camera framing setting.
-- [ ] 11.3 Hand-drawn option (jitter, handwriting font decision), low tier / no WebGL 2D fallback.
+- [x] 11.1 Pure planner `src/js/room/board-performer.mjs` (stand point, facing, walk or not: Low / reduced motion /
+      there / busy → after; pen tip → hand; skip words en/de/ar) + `test/room-board-performer.test.js`.
+- [x] 11.2 Playback `voice/board-performer.js`: the store holds the writing while the robot walks (`revealHold`,
+      ≤ 8 s, unit test in whiteboard-store.test.js), keeps it at the board while writing, the 3D board redraws as it
+      writes, marker prop (held.js, animator test), wipe/sweep/reach gestures (bridge.js), camera framing setting
+      (Settings → Whiteboard), Escape / interrupt / "skip". Browser tests (`freecam.test.js` "the robot writes …").
+      Found on the way: AO laid the wall's shading over the board (D39).
+- [x] 11.3 Hand-drawn: the Writing style setting, no jitter (D38). Low: no walk, reveal on the room's board; no WebGL:
+      Sunset + the 2D panel (D37).
 
 ## 12. A.6 "Show it doing it"
 
@@ -175,16 +180,10 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** 11 B.3 the board performer
-**Last good commit:** see `git log -1` (779 unit tests, check, lint, i18n 4899/4899; hands-on e2e 4/4)
-**In progress:** nothing half-done in the tree.
-**Next action:** 11.1: the board store already reveals the robot's writing progressively (board-store.mjs startReveal /
-pump / "frame" events with the pen tip, and whiteboard/bridge.js makes the robot's arm follow the pen). Build on it: a pure
-planner `src/js/room/board-performer.mjs` (ops → steps: walk to the board's stand point, face it, write/erase/move, speed
-Slow/Natural/Fast with caps, skip), and in voice mode with the robot shown: the robot walks to the main board's stand
-point when a reveal starts, faces it, its hand follows the tip on the 3D surface (tip x/y → board-local point), the 3D
-texture redraws as the reveal goes (throttled), Esc/"skip" finishes; setting "Look at the board while the robot writes"
-(Auto/Never) and the writing speed (Settings → Robot → Whiteboard).
+**Current step:** 12 A.6 "Show it doing it"
+**Last good commit:** see `git log -1` (844 unit tests, check, lint, i18n 5044/5044; targeted freecam e2e 6/6)
+**In progress:** 12.1 pure planner (`src/js/room/change-show.mjs`, `test/room-change-show.test.js`) ready; next: setting (`robot.changeStyle`), playback (`src/js/voice/change-show.js` / engine hooks), skip (Esc / "just do it"), e2e + screenshot.
+**Next action:** Wire A.6 "Show it doing it" (step 12.1): add `robot.changeStyle` (`show` | `instant`, default `show`) in `server/settings.js` + Settings → Robot → Behaviour, build playback over `change-show.mjs` (walk to floor thing, carry/push pose, point/wave + highlight/fade, queue, skip on Esc / "just do it", reduced motion → instant with highlight), test in browser + screenshot.
 **Known red / blocked:** none.
 **Gotchas for the next session:**
 - Commits: author `ali-kenjo <285495463+ali-kenjo@users.noreply.github.com>` (the repo's local git config);
@@ -201,5 +200,7 @@ texture redraws as the reveal goes (throttled), Esc/"skip" finishes; setting "Lo
 - The robot next to the chat needs a wide window (≥ ~1500 px with the sidebar) to show.
 - `node scripts/lib/add-translations.js --prune` removes translations nothing uses any more (after replacing UI text).
 **Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873; ended at 3305434 (usage limit),
-steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12-10): started at 4ab8cf5
-(826 unit tests green).
+steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12-10): started at 4ab8cf5, finished
+steps 7–11 (hit usage limit before committing step 11, after starting 12.1 planner). Session 3 (Antigravity,
+2026-12-10 19:45): started at 6c512d4 (fixed board-performer camera framing and freecam e2e setup, committing step 11
+and continuing steps 12–14).

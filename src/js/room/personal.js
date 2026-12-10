@@ -66,7 +66,8 @@ function drawBoard(ctx, w, h) {
   const page = board.page;
   ctx.fillStyle = "#fbfbf8";
   ctx.fillRect(0, 0, w, h);
-  if (page) renderPageTo(ctx.canvas, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
+  // (while the robot writes, each item shows as far as it's written: the store's reveal, 1.3 B.3)
+  if (page) renderPageTo(ctx.canvas, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true, reveal: board.reveal });
 }
 
 function drawNotes(ctx, w, h) {
@@ -229,6 +230,17 @@ for (const ev of ["doc", "page", "change"]) {
     if (e) redraw(e);
   });
 }
+// While the robot writes: redrawn as the writing goes, about 12 times a second (not every frame), and once at the end
+let lastFrame = 0;
+board.on("frame", (f) => {
+  const e = textures.get("board");
+  if (!e) return;
+  const now = performance.now();
+  if (f?.tip && now - lastFrame < 80) return;
+  lastFrame = now;
+  redraw(e);
+});
+board.on("reveal", (r) => r?.done && textures.get("board") && redraw(textures.get("board")));
 document.addEventListener("friends:language-ready", () => {
   for (const e of textures.values()) redraw(e);
 });
