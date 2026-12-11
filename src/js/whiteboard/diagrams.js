@@ -2,7 +2,7 @@
 // Mermaid, kept as a picture, and shown on the canvas. Without foreignObject labels (those would make the canvas
 // unusable for exports and the 3D board), and only when Mermaid can read the text.
 let mermaidPromise = null;
-const cache = new Map(); // key → { img } | { failed: true } | { pending: true }
+const cache = new Map(); // key → { done, img } | { done, failed: true } | { done } (still being drawn)
 let count = 0;
 
 async function loadMermaid(dark) {
@@ -19,18 +19,16 @@ async function loadMermaid(dark) {
   return mermaid;
 }
 
-// A picture for the diagram if it's ready; otherwise null and a redraw is asked for when it is
-export function diagramImage(item, dark, onReady) {
-  const key = `${dark ? "d" : "l"}|${item.code}`;
-  const hit = cache.get(key);
-  if (hit?.img) return hit.img;
-  if (hit) return null;
-  cache.set(key, { pending: true });
-  if (cache.size > 60) cache.delete(cache.keys().next().value);
-  (async () => {
+const keyOf = (item, dark) => `${dark ? "d" : "l"}|${item.code}`;
+
+// Draws a diagram once: its entry is { done: Promise → img | null }, plus img when drawn or failed when it can't be
+function start(key, item, dark) {
+  const entry = {};
+  entry.done = (async () => {
+    const id = `wb-diagram-${++count}`;
     try {
       const mermaid = await loadMermaid(dark);
-      const { svg } = await mermaid.render(`wb-diagram-${++count}`, item.code);
+      const { svg } = await mermaid.render(id, item.code);
       if (/<foreignObject/i.test(svg)) throw new Error("This diagram needs HTML labels.");
       const img = new Image();
       await new Promise((resolve, reject) => {
@@ -38,12 +36,36 @@ export function diagramImage(item, dark, onReady) {
         img.onerror = () => reject(new Error("The diagram couldn't be drawn."));
         img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
       });
-      cache.set(key, { img });
+      entry.img = img;
     } catch {
-      cache.set(key, { failed: true });
-      document.getElementById(`dwb-diagram-${count}`)?.remove(); // Mermaid's leftover error box
+      entry.failed = true;
+      document.getElementById(`d${id}`)?.remove(); // Mermaid's leftover error box
     }
-    onReady?.();
+    return entry.img || null;
   })();
+  cache.set(key, entry);
+  if (cache.size > 60) cache.delete(cache.keys().next().value);
+  return entry;
+}
+
+// A picture for the diagram if it's ready; otherwise null and a redraw is asked for when it is
+export function diagramImage(item, dark, onReady) {
+  const key = keyOf(item, dark);
+  const hit = cache.get(key);
+  if (hit) return hit.img || null;
+  start(key, item, dark).done.then(() => onReady?.());
   return null;
+}
+
+// Where a diagram's picture is: "ready", "failed", "pending" (being drawn) or "" (not asked for)
+export function diagramState(item, dark) {
+  const hit = cache.get(keyOf(item, dark));
+  return !hit ? "" : hit.img ? "ready" : hit.failed ? "failed" : "pending";
+}
+
+// The diagram's picture once it's drawn (null when it can't be): for a picture of a page made off screen
+// (the whiteboard folder's page pictures), which has to wait for it
+export function diagramReady(item, dark) {
+  const key = keyOf(item, dark);
+  return (cache.get(key) || start(key, item, dark)).done;
 }

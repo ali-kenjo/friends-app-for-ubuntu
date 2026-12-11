@@ -100,3 +100,19 @@ test("a page that couldn't be drawn is sent empty and tried again on the next sa
   assert.equal(fixed.drawn, 1);
   assert.deepEqual(fixed.pngs, ["png:x"]);
 });
+
+test("a page drawn while a picture or diagram on it was still loading is drawn again once it's there", async () => {
+  const { createPagePictures } = await load();
+  const pics = createPagePictures();
+  const d = drawer();
+  const pages = [page("art", "With a picture"), page("plain", "Text only")];
+  let loaded = "-";
+  const variant = (pg) => (pg.id === "art" ? loaded : "");
+  assert.equal(pics.take(pages, { png: true, draw: d.draw, variant }).drawn, 2);
+  assert.equal(pics.take(pages, { png: true, draw: d.draw, variant }).drawn, 0, "still loading: nothing new to draw");
+  loaded = "1";
+  const now = pics.take(pages, { png: true, draw: d.draw, variant });
+  assert.equal(now.drawn, 1, "the page with the picture, now loaded");
+  assert.deepEqual(d.calls.slice(2).map((c) => c.id), ["art"]);
+  assert.equal(pics.take(pages, { png: true, draw: d.draw, variant }).drawn, 0);
+});

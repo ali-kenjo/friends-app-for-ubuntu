@@ -7,7 +7,8 @@ import { announce } from "../a11y.js";
 import { getSettings, onSettings } from "../store.js";
 import { onServerEvent } from "../events.js";
 import { board } from "./store.js";
-import { renderPageTo } from "./render.mjs";
+import { renderPageTo, themeOf } from "./render.mjs";
+import { diagramImage, diagramReady, diagramState } from "./diagrams.js";
 import { pageNeedsPicture } from "./pdf.mjs";
 import { createPagePictures } from "./page-pictures.mjs";
 
@@ -16,25 +17,93 @@ const AUTO_DEBOUNCE_MS = 5000;
 let dirty = false;
 let saveTimer = 0;
 let saving = false;
+const queued = new Map(); // board id ("" = the one shown) → quiet: saves asked for while one runs
 let lastStatus = null;
 let offscreen = null;
+
+// The board's pictures and diagrams, loaded before its pages are drawn, so the page pictures show them (render.mjs asks
+// images.get(src) and diagram(item)). They are all on this computer (data: or /api/whiteboards/assets/, model.mjs
+// IMAGE_SRC; Mermaid is in /vendor), so loading them sends nothing anywhere. Only one save's pictures are kept.
+const ART_WAIT_MS = 15000;
+const PICTURE_THEME = "classic";
+let loadedImages = new Map(); // src → { img, failed, done }
+const images = {
+  get(src) {
+    const e = loadedImages.get(src);
+    return e?.img || (e?.failed ? "failed" : null);
+  },
+};
+function imageEntry(src) {
+  const e = { img: null, failed: false };
+  e.done = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve((e.img = img));
+    img.onerror = () => resolve((e.failed = true));
+    img.src = src;
+  });
+  return e;
+}
+const artItems = (page) => (page?.items || []).filter((it) => (it.type === "image" && it.src) || (it.type === "diagram" && it.code));
+const dark = () => Boolean(themeOf(PICTURE_THEME).dark);
+
+// Starts loading every picture and diagram on these pages and waits for them (at most ART_WAIT_MS). Something
+// still loading after that is drawn as a placeholder, and the board is saved again once it's there.
+async function loadArt(doc, pages) {
+  const next = new Map();
+  const waits = [];
+  for (const it of pages.flatMap(artItems)) {
+    if (it.type === "image") {
+      const e = next.get(it.src) || loadedImages.get(it.src) || imageEntry(it.src);
+      next.set(it.src, e);
+      waits.push(e.done);
+    } else waits.push(diagramReady(it, dark()));
+  }
+  loadedImages = next;
+  if (!waits.length) return;
+  const all = Promise.allSettled(waits);
+  const late = await Promise.race([all.then(() => false), new Promise((resolve) => setTimeout(() => resolve(true), ART_WAIT_MS))]);
+  if (late) all.then(() => board.doc?.id === doc.id && scheduleAutoSave());
+}
+
+// How far a page's pictures and diagrams were loaded: part of what decides its picture (page-pictures.mjs variant)
+function artLoaded(page) {
+  return artItems(page)
+    .map((it) => {
+      if (it.type === "diagram") return { ready: "1", failed: "x" }[diagramState(it, dark())] || "-";
+      const e = loadedImages.get(it.src);
+      return e?.img ? "1" : e?.failed ? "x" : "-";
+    })
+    .join("");
+}
 
 // The pictures of the pages: a PNG of each page (when wanted) and, for the PDF, a JPEG of each page whose writing the
 // PDF's own fonts can't show (Arabic, Cyrillic, emoji…: pdf.mjs pageNeedsPicture). A page is drawn once, and only when
 // it changed since the last save (page-pictures.mjs), so auto-save after a small change doesn't redraw the board.
 const pictures = createPagePictures();
-function renderPages(doc, { png = true, pdf = true } = {}) {
+async function renderPages(doc, { png = true, pdf = true } = {}) {
   if (!doc?.pages?.length || typeof document === "undefined") return { pngs: [], pdfPictures: [], drawn: 0 };
   if (!offscreen) {
     offscreen = document.createElement("canvas");
     offscreen.width = 1600;
     offscreen.height = 1000;
   }
-  return pictures.take(doc.pages.slice(0, 50), {
+  const pages = doc.pages.slice(0, 50);
+  const picture = (page) => pdf && pageNeedsPicture(page);
+  // (only the pages that get a picture need their art)
+  await loadArt(doc, pages.filter((page) => png || picture(page)));
+  return pictures.take(pages, {
     png,
-    picture: (page) => pdf && pageNeedsPicture(page),
+    picture,
+    variant: artLoaded,
     draw(page, want) {
-      renderPageTo(offscreen, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
+      renderPageTo(offscreen, page, {
+        region: { x: 0, y: 0, width: 1600, height: 1000 },
+        theme: PICTURE_THEME,
+        pattern: "none",
+        background: true,
+        images,
+        diagram: (item, th) => diagramImage(item, Boolean(th?.dark)),
+      });
       return {
         png: want.png ? offscreen.toDataURL("image/png") : "",
         jpeg: want.jpeg ? offscreen.toDataURL("image/jpeg", 0.9) : "",
@@ -45,7 +114,11 @@ function renderPages(doc, { png = true, pdf = true } = {}) {
 
 // Saves a board's files: the one shown, or the one asked for (the AI's whiteboard_save_files may name another)
 export async function saveBoardFiles({ id = "", quiet = false } = {}) {
-  if (saving) return null;
+  // One save at a time; one asked for meanwhile (the AI's, or auto-save after a change) follows it
+  if (saving) {
+    queued.set(id, (queued.get(id) ?? true) && quiet);
+    return null;
+  }
   saving = true;
   clearTimeout(saveTimer);
   saveTimer = 0;
@@ -58,7 +131,7 @@ export async function saveBoardFiles({ id = "", quiet = false } = {}) {
     }
     if (!doc?.id) return null;
     const wb = getSettings()?.whiteboard || {};
-    const { pngs, pdfPictures, drawn } = renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
+    const { pngs, pdfPictures, drawn } = await renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
     const res = await fetch(`/api/whiteboards/${encodeURIComponent(doc.id)}/files/save`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -77,6 +150,11 @@ export async function saveBoardFiles({ id = "", quiet = false } = {}) {
     return null;
   } finally {
     saving = false;
+    const [nextId, nextQuiet] = queued.entries().next().value || [];
+    if (queued.size) {
+      queued.delete(nextId);
+      saveBoardFiles({ id: nextId, quiet: nextQuiet });
+    }
   }
 }
 

@@ -2,8 +2,8 @@
 // Saving a board sends a PNG of every page (and, for the PDF, a JPEG of each page its fonts can't show). Drawing a
 // page and encoding it is the slow part of a save, and auto-save runs a few seconds after every change, so the
 // pictures are remembered by what the page holds: a save draws only the pages that changed since the last one.
-// Pure (no page needed): the drawing itself is passed in. The page pictures are drawn without loaded images or
-// diagram art (files.js renderPages), so a page's content alone decides its picture.
+// Pure (no page needed): the drawing itself is passed in. A page's picture depends on its content and on which of its
+// pictures and diagrams were loaded when it was drawn (files.js loads them first; variant below).
 
 // A short fingerprint of a text (cyrb53, public domain: 53 bits, fast)
 function fingerprint(text) {
@@ -30,15 +30,17 @@ export function pageKey(page) {
   return `${text.length}:${fingerprint(text)}`;
 }
 
-// Remembers the pictures of the pages last saved. take(pages, { png, picture, draw }):
+// Remembers the pictures of the pages last saved. take(pages, { png, picture, draw, variant }):
 //   png: a PNG of every page is wanted; picture(page): this page needs a JPEG for the PDF;
+//   variant(page): what else decides how the page looks (which of its pictures and diagrams were loaded), so a page
+//   drawn while one was still loading is drawn again once it's there;
 //   draw(page, { png, jpeg }): draws the page once and returns { png, jpeg } (data URLs) for what was asked.
 // Returns { pngs, pdfPictures, drawn } (drawn: how many pages had to be drawn). Only the pages of this save are
 // kept afterwards, so it holds no more than one save's pictures.
 export function createPagePictures() {
   let known = new Map();
   return {
-    take(pages, { png = true, picture = () => false, draw }) {
+    take(pages, { png = true, picture = () => false, draw, variant = () => "" }) {
       const pngs = [];
       const pdfPictures = [];
       const next = new Map();
@@ -49,7 +51,8 @@ export function createPagePictures() {
           pdfPictures.push(null);
           continue;
         }
-        const key = pageKey(page);
+        const content = pageKey(page);
+        const key = content && `${content}|${variant(page) || ""}`;
         let hit = (key && (next.get(key) || known.get(key))) || {};
         const want = { png: png && !hit.png, jpeg: jpeg && !hit.jpeg };
         if (want.png || want.jpeg) {

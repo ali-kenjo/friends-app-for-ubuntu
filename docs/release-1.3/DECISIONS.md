@@ -311,8 +311,17 @@ Things that could not be verified here are listed under "Not verifiable here" at
   made with `say()` in the app's language (Settings, or the browser's on "auto"); the folder picker's title comes from
   the server too (`pickFolder(current, { title })`), so `npm run i18n` checks all of them. When the desktop can't open
   the folder, its own reason (English, from the system) goes to the log and you get "Couldn't open the folder.".
-  Not changed: the page pictures show a board's pictures and diagrams as placeholders (drawn without loaded images,
-  since step 13); drawing them would need the images loaded first, and the fingerprint would then have to include them.
+  Not changed here: the page pictures showed a board's pictures and diagrams as placeholders (drawn without loaded
+  images, since step 13): D47.
+- **D47 The page pictures wait for the board's pictures and diagrams (session 4).** Before drawing, `files.js` loads
+  every picture (`data:` or `/api/whiteboards/assets/`, the only sources `model.mjs` IMAGE_SRC allows, so nothing is
+  fetched from elsewhere and the canvas is never tainted) and every Mermaid diagram (`diagrams.js diagramReady`, the
+  vendored Mermaid) on the pages it draws, and waits for them, at most 15 s. Which of them were loaded is part of the
+  page's fingerprint (`page-pictures.mjs` variant), so a page drawn while something was still loading is drawn again
+  once it's there; the shown board is saved again by itself when late art arrives. Only one save's pictures are kept.
+  One save runs at a time; a save asked for meanwhile follows it (it used to be dropped). The PDF's text pages still
+  show a labelled box for a picture and a diagram's code: embedding each picture there (keeping the text searchable)
+  is a later step, as is the 3D room's board (`room/personal.js`), which draws the same placeholders.
 
 ---
 

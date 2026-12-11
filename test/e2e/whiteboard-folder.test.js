@@ -170,4 +170,57 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
     settings.patch({ ui: { language: "en" } });
     assert.deepEqual(problems, []);
   });
+
+  test("the page pictures show the board's pictures and diagrams, not placeholders", async () => {
+    await page.reload({ waitUntil: "networkidle2" });
+    // A red picture (made in the page) and a Mermaid pie chart
+    const red = await page.evaluate(() => {
+      const c = Object.assign(document.createElement("canvas"), { width: 60, height: 40 });
+      const g = c.getContext("2d");
+      g.fillStyle = "#e01010";
+      g.fillRect(0, 0, 60, 40);
+      return c.toDataURL("image/png");
+    });
+    const b = whiteboard.create({ title: "With art", author: "user" });
+    const IMG = { x: 120, y: 140, width: 480, height: 320 };
+    const DIA = { x: 820, y: 140, width: 640, height: 480 };
+    whiteboard.apply(b.id, [
+      { op: "add", page: b.pages[0].id, item: { id: "img1", type: "image", src: red, fit: "cover", ...IMG } },
+      { op: "add", page: b.pages[0].id, item: { id: "dia1", type: "diagram", syntax: "mermaid", code: 'pie title Pets\n  "Dogs" : 60\n  "Cats" : 40', ...DIA } },
+    ], { actor: "user" });
+    assert.ok(whiteboard.get(b.id).pages[0].items.find((it) => it.id === "img1")?.src, "the picture was kept");
+
+    const res = await page.evaluate(async (id) => (await import("/js/whiteboard/files.js")).saveBoardFiles({ id, quiet: true }), b.id);
+    assert.ok(res?.ok, "saved");
+    const pngFile = path.join(outDir, "With art", "With art - page 1.png");
+    const saved = fs.readFileSync(pngFile);
+    fs.copyFileSync(pngFile, path.join(SHOTS, "whiteboard-page-picture-art.png"));
+
+    // The saved picture against the page drawn the old way (no pictures or diagrams loaded): both areas must differ
+    const check = await page.evaluate(
+      async ({ data, doc, IMG, DIA }) => {
+        const { renderPageTo } = await import("/js/whiteboard/render.mjs");
+        const img = new Image();
+        await new Promise((resolve, reject) => ((img.onload = resolve), (img.onerror = reject), (img.src = data)));
+        const a = Object.assign(document.createElement("canvas"), { width: 1600, height: 1000 });
+        a.getContext("2d").drawImage(img, 0, 0);
+        const b = Object.assign(document.createElement("canvas"), { width: 1600, height: 1000 });
+        renderPageTo(b, doc.pages[0], { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
+        const diff = (r) => {
+          const pa = a.getContext("2d").getImageData(r.x, r.y, r.width, r.height).data;
+          const pb = b.getContext("2d").getImageData(r.x, r.y, r.width, r.height).data;
+          let sum = 0;
+          for (let i = 0; i < pa.length; i += 4) sum += Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2]);
+          return sum / (pa.length / 4) / 3;
+        };
+        const mid = a.getContext("2d").getImageData(IMG.x + IMG.width / 2, IMG.y + IMG.height / 2, 1, 1).data;
+        return { image: diff(IMG), diagram: diff(DIA), mid: [...mid.slice(0, 3)] };
+      },
+      { data: `data:image/png;base64,${saved.toString("base64")}`, doc: whiteboard.get(b.id), IMG, DIA },
+    );
+    assert.ok(check.mid[0] > 180 && check.mid[1] < 70 && check.mid[2] < 70, `the picture is red in the saved page, got ${check.mid}`);
+    assert.ok(check.image > 40, `the picture area isn't the placeholder (difference ${check.image.toFixed(1)})`);
+    assert.ok(check.diagram > 8, `the diagram area isn't the placeholder (difference ${check.diagram.toFixed(1)})`);
+    assert.deepEqual(problems, []);
+  });
 });
