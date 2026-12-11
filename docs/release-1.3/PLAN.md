@@ -189,13 +189,13 @@ worktree snapshot (see Gotchas) so editing can go on.
 - [x] 14.4 Screenshots in `docs/design/screenshots/1.3/` (en/de/ar e2e shots + `after/rooms/` Low/High lounge shots).
 - [x] 14.5 README (`v1.3` + `FRIENDS_WHITEBOARD_DIR`), CHANGELOG (`## [Unreleased]` 1.3.0 "Hands On"), `docs/design/room.md`, `docs/design/whiteboard.md`.
 - [x] 14.6 Version `1.3.0` in `package.json` (no tag, no push); final report in Status.
-- [x] 14.7 Full sweeps (session 4, in a separate worktree at 7721b04): `npm run test:e2e` 161/161 (16 files, 31 min),
+- [x] 14.7 Full sweeps (session 4, in a separate worktree at 4882d0c): `npm run test:e2e` 161/161 (16 files, 31 min),
       `npm run test:a11y` 684 views, 0 serious/critical. Looking at the screenshots found the 3D boards blank while the
       robot wrote: their surfaces' UVs run in meters, so only a corner of your board showed (whiteboard since 1.2,
       chalkboard/easel/pinboard since step 9). Fixed with picture UVs while a board shows a picture (D44);
       `test/room-board-surface.test.js` + browser test "the room's board shows your board the right way"
       (`freecam.test.js`, screenshot `board-shows-your-board.png`), which fails without the fix.
-- [x] 14.8 Review of the whiteboard folder (e2905a3), fixes (D45): opening never replaces a board; the AI's "open"
+- [x] 14.8 Review of the whiteboard folder (027e097), fixes (D45): opening never replaces a board; the AI's "open"
       only where it may draw, the folder tool withheld with the board; one folder per board across renames; picture
       pages in the PDF for Arabic and other scripts; the page saves the board asked for. `test/whiteboard-files.test.js`
       (+5), `test/e2e/whiteboard-folder.test.js` (+1, `whiteboard-pdf-arabic-page.jpg`); PDF checked with poppler.
@@ -232,10 +232,10 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** Complete — Friends 1.3 "Hands On" ready for review on `release/1.3-hands-on` (unpushed, untagged).
+**Current step:** Complete — Friends 1.3 "Hands On" reviewed and approved by the owner (2026-12-12); `release/1.3-hands-on` pushed to GitHub, not merged or tagged yet.
 **Last good commit:** Step 14 final commit (see `git log -1`).
 **In progress:** none.
-**Next action:** Owner review, optional full hardware/live-API verification (see `DECISIONS.md` → "Not verifiable here"), then tag/merge/release when ready.
+**Next action:** Merge into `main` and tag `v1.3.0` (the owner's call); optional hardware/live-API checks (see `DECISIONS.md` → "Not verifiable here").
 **Known red / blocked:** none.
 
 ### Final Report (Friends 1.3 "Hands On")
@@ -247,7 +247,8 @@ worktree snapshot (see Gotchas) so editing can go on.
   - **Polish (Step 14):** 100% en/de/ar translations (`5088/5088`), extended axe checks (0 serious/critical violations), per-tier draw-call/triangle comparison vs B2, updated `README.md`, `CHANGELOG.md`, `docs/design/room.md`, `docs/design/whiteboard.md`, and `package.json` `1.3.0`.
 - **How it was verified:**
   - `npm run check`, `npm run i18n` (`de` 5088/5088, `ar` 5088/5088), `npm run lint`, and `npm test` (unit/HTTP/policy/migration tests) all green.
-  - Full sweeps (session 4): `npm run test:e2e` 161/161 in all 16 files, `npm run test:a11y` 684 views with 0 serious/critical; the 3D board fix that came out of it (14.7, D44) has its own unit and browser tests.
+  - Full sweeps (session 4): `npm run test:e2e` 161/161 in all 16 files, `npm run test:a11y` 684 views with 0 serious/critical; the 3D board fix that came out of it (14.7, D44) has its own unit and browser tests. Again at the final commit (2026-12-12, a clean worktree): `npm run test:e2e` 166/166 (16 files, 34 min), `npm run test:a11y` 686 views, 0 serious/critical; `npm test` 878/878.
+  - Before the push the branch's history was rewritten (owner's choice) so the prompt copy no longer names the owner or the laptop's CPU (`docs/release-1.3/PROMPT.md`, first commit); nothing else changed, and the commit references in these docs were updated to the new commit IDs.
   - Browser e2e suites verified with screenshots inspected visually: `test/e2e/hands-on.test.js`, `test/e2e/freecam.test.js`, `test/e2e/whiteboard-folder.test.js` (en/de/ar RTL).
   - Accessibility: extended `scripts/a11y.js` passed with 0 serious/critical violations on WebGL voice/editor surfaces (incl. Edit in place, Add thing popover, Board focus) and all pages/settings subtabs in en/ar dark/light (`cozy`).
   - Performance: `scripts/room-shots.js after --release 1.3` matches B2 on 5/6 benchmark rooms and adds +3 draw calls / +1k tris on Living room from D39 AO on personal displays (`DECISIONS.md` A1).
@@ -267,9 +268,9 @@ worktree snapshot (see Gotchas) so editing can go on.
 - In browser tests pick chat messages with `.msg.model.msg-new` (the settings pane has a hidden sample `.msg.model`).
 - The robot next to the chat needs a wide window (≥ ~1500 px with the sidebar) to show.
 - `node scripts/lib/add-translations.js --prune` removes translations nothing uses any more (after replacing UI text).
-**Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873; ended at 3305434 (usage limit),
-steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12-10): started at 4ab8cf5, finished
+**Sessions:** Session 1 (Claude Code, 2026-12-10 13:05): started at cb75873; ended at dd2fd42 (usage limit),
+steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12-10): started at de0a232, finished
 steps 7–11 (hit usage limit before committing step 11, after starting 12.1 planner). Session 3 (Antigravity,
-2026-12-10 19:45): started at 6c512d4 (fixed board-performer camera framing and freecam e2e setup, committing step 11
+2026-12-10 19:45): started at 7c87211 (fixed board-performer camera framing and freecam e2e setup, committing step 11
 and continuing steps 12–14). (Session 2 was still running then, in the same checkout: two tools at once clash; take
 turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8), its two nits (14.9), real pictures and diagrams in the page pictures (14.10), in the PDF's text pages and on the 3D board (14.11), a real fire in the fireplace (14.12).

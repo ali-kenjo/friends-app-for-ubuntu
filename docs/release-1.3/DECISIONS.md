@@ -9,7 +9,7 @@ Things that could not be verified here are listed under "Not verifiable here" at
 
 - **B1 Checks at the start** (branch point `cb75873`, 2026-12-10, Node 24.19, Ubuntu 26.04, Chrome present):
   `npm run check` ok; `npm test` 738/738 (141 suites); `npm run i18n` de 4822/4822, ar 4822/4822;
-  `npm run lint` clean; `npm run test:e2e` 138/138 (run in a worktree snapshot of `f1ae92d`, which only adds
+  `npm run lint` clean; `npm run test:e2e` 138/138 (run in a worktree snapshot of `4fa0333`, which only adds
   docs and the room-shots flags). a11y: see B3.
 - **B2 Draw calls / triangles per tier** at the start (`node scripts/room-shots.js baseline --release 1.3 --no-shots
   --quality low,medium,high,ultra --aspects 16x9`; software WebGL, voice mode 1280 × 720, summed over every pass of
@@ -382,4 +382,4 @@ Things that could not be verified here are listed under "Not verifiable here" at
 - **Live Gemini API / Live audio end-to-end call**: tests use the local fake Gemini server (`test/helpers/fakes.js`) and `test/live.test.js` repeat-detection fixtures. To verify live: connect a real Gemini API key, start a Live voice session, test quick commands (`"zoom in"`, `"come here"`, `"look at me"`), an AI room change (`"put a blue lamp on the desk"`), and a whiteboard draw (`"draw a flowchart on the board"`).
 - **Native Electron folder dialog, OS file manager open, and `.friends-board` desktop double-click**: Electron policy guards (`electron/policy.js`) and HTTP endpoints are covered by unit/HTTP tests (`test/electron-policy.test.js`, `test/whiteboard-files.test.js`). To verify on desktop: launch the Electron app (`npm start` or installed `.deb`/AppImage), open Settings → Robot → Whiteboard → Whiteboard folder, click **Change…** and **Open folder**, and double-click a saved `.friends-board` file from the OS file manager.
 - **Physical two-finger touch pinch & pan**: pointer-event math is unit-tested (`test/room-freecam.test.js`), not driven on a real touchscreen here. To verify: open voice mode on a touch device or Chrome DevTools touch emulation and test one-finger orbit + two-finger pan/pinch.
-- **Full multi-pack a11y sweep and full e2e regression sweep**: done in session 4 (2026-12-11) in a clean worktree: `npm run test:e2e` 161/161, `npm run test:a11y` 684 views, 0 serious/critical (PLAN 14.7).
+- **Full multi-pack a11y sweep and full e2e regression sweep**: done in session 4 (2026-12-11) in a clean worktree: `npm run test:e2e` 161/161, `npm run test:a11y` 684 views, 0 serious/critical (PLAN 14.7); again at the final commit (2026-12-12): 166/166 and 686 views, 0 serious/critical.
