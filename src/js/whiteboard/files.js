@@ -9,6 +9,7 @@ import { onServerEvent } from "../events.js";
 import { board } from "./store.js";
 import { renderPageTo } from "./render.mjs";
 import { pageNeedsPicture } from "./pdf.mjs";
+import { createPagePictures } from "./page-pictures.mjs";
 
 const AUTO_DEBOUNCE_MS = 5000;
 
@@ -18,33 +19,28 @@ let saving = false;
 let lastStatus = null;
 let offscreen = null;
 
-// Each page drawn once: a PNG for the page pictures (when wanted) and, for the PDF, a JPEG of each page whose writing
-// the PDF's own fonts can't show (Arabic, Cyrillic, emoji…: pdf.mjs pageNeedsPicture)
+// The pictures of the pages: a PNG of each page (when wanted) and, for the PDF, a JPEG of each page whose writing the
+// PDF's own fonts can't show (Arabic, Cyrillic, emoji…: pdf.mjs pageNeedsPicture). A page is drawn once, and only when
+// it changed since the last save (page-pictures.mjs), so auto-save after a small change doesn't redraw the board.
+const pictures = createPagePictures();
 function renderPages(doc, { png = true, pdf = true } = {}) {
-  const pngs = [];
-  const pdfPictures = [];
-  if (!doc?.pages?.length || typeof document === "undefined") return { pngs, pdfPictures };
+  if (!doc?.pages?.length || typeof document === "undefined") return { pngs: [], pdfPictures: [], drawn: 0 };
   if (!offscreen) {
     offscreen = document.createElement("canvas");
     offscreen.width = 1600;
     offscreen.height = 1000;
   }
-  for (const page of doc.pages.slice(0, 50)) {
-    const picture = pdf && pageNeedsPicture(page);
-    if (!png && !picture) {
-      pdfPictures.push(null);
-      continue;
-    }
-    try {
+  return pictures.take(doc.pages.slice(0, 50), {
+    png,
+    picture: (page) => pdf && pageNeedsPicture(page),
+    draw(page, want) {
       renderPageTo(offscreen, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
-      if (png) pngs.push(offscreen.toDataURL("image/png"));
-      pdfPictures.push(picture ? offscreen.toDataURL("image/jpeg", 0.9) : null);
-    } catch {
-      if (png) pngs.push("");
-      pdfPictures.push(null);
-    }
-  }
-  return { pngs, pdfPictures };
+      return {
+        png: want.png ? offscreen.toDataURL("image/png") : "",
+        jpeg: want.jpeg ? offscreen.toDataURL("image/jpeg", 0.9) : "",
+      };
+    },
+  });
 }
 
 // Saves a board's files: the one shown, or the one asked for (the AI's whiteboard_save_files may name another)
@@ -62,7 +58,7 @@ export async function saveBoardFiles({ id = "", quiet = false } = {}) {
     }
     if (!doc?.id) return null;
     const wb = getSettings()?.whiteboard || {};
-    const { pngs, pdfPictures } = renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
+    const { pngs, pdfPictures, drawn } = renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
     const res = await fetch(`/api/whiteboards/${encodeURIComponent(doc.id)}/files/save`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -75,7 +71,7 @@ export async function saveBoardFiles({ id = "", quiet = false } = {}) {
       announce(t("Whiteboard saved to folder."));
     }
     refreshStatus().catch(() => {});
-    return data;
+    return { ...data, pagesDrawn: drawn };
   } catch (err) {
     if (!quiet) setStatus(err.message || t("Couldn't save whiteboard files."), true);
     return null;

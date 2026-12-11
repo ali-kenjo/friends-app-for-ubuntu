@@ -907,7 +907,7 @@ const routes = [
       return whiteboardFiles.importBoardFile(b.path, { settings: settings.get(), allowOutside: false });
     }
     if (b.data) return whiteboardFiles.importBoardData(b.data);
-    throw Object.assign(new Error("Choose a .friends-board file to open."), { http: 400 });
+    throw Object.assign(new Error(say("Choose a .friends-board file to open.")), { http: 400 });
   }],
   ["POST", /^\/api\/whiteboards\/([\w-]+)\/files\/save$/, async (req, id) => {
     const doc = whiteboard.get(id);

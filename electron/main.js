@@ -54,9 +54,9 @@ async function startHelper() {
   setNativeNotify(notify);
   // Whiteboard folder picker and Open folder (1.3, B.5; guarded by electron/policy.js)
   setDesktopWhiteboard({
-    async pickFolder(defaultPath) {
+    async pickFolder(defaultPath, { title } = {}) {
       const res = await dialog.showOpenDialog(win || undefined, {
-        title: "Choose whiteboard folder",
+        title: title || "Choose whiteboard folder", // (in the app's language: server/whiteboard-files.js pickFolder)
         defaultPath: policy.folderPathAllowed(defaultPath) ? defaultPath : app.getPath("documents"),
         properties: ["openDirectory", "createDirectory"],
       });

@@ -296,4 +296,57 @@ describe("Whiteboard folder (1.3, B.5)", () => {
     // Saving and looking where are still fine there
     assert.equal((await whiteboardTools.run("whiteboard_save_files", { action: "where" }, { settings: userOnly })).ok, true);
   });
+
+  test("saving again leaves files whose content didn't change as they are (auto-save doesn't rewrite every page)", async () => {
+    const b = whiteboard.create({ title: "Steady board", author: "user" });
+    whiteboard.apply(b.id, [{ op: "page_add", page: { name: "Two" } }], { actor: "user" });
+    const png = (n) => `data:image/png;base64,${Buffer.concat([TINY_PNG, Buffer.from([n])]).toString("base64")}`;
+    const first = await whiteboardFiles.saveBoard(whiteboard.get(b.id), { settings: settings.get(), pngs: [png(1), png(2)] });
+    const file = (f) => path.join(first.boardDir, f);
+    const stamp = (f) => fs.statSync(file(f)).mtimeMs;
+    const old = new Date(Date.now() - 60_000);
+    for (const f of ["Steady board - page 1.png", "Steady board - page 2.png", "Steady board - page 1.svg", "Steady board.md"]) fs.utimesSync(file(f), old, old);
+    const before = Object.fromEntries(["Steady board - page 1.png", "Steady board - page 2.png", "Steady board - page 1.svg", "Steady board.md"].map((f) => [f, stamp(f)]));
+
+    // Page 2's picture changed, nothing else
+    const second = await whiteboardFiles.saveBoard(whiteboard.get(b.id), { settings: settings.get(), pngs: [png(1), png(9)] });
+    assert.equal(stamp("Steady board - page 1.png"), before["Steady board - page 1.png"], "page 1's unchanged picture isn't rewritten");
+    assert.equal(stamp("Steady board - page 1.svg"), before["Steady board - page 1.svg"]);
+    assert.equal(stamp("Steady board.md"), before["Steady board.md"]);
+    assert.notEqual(stamp("Steady board - page 2.png"), before["Steady board - page 2.png"], "the changed one is");
+    assert.deepEqual(fs.readFileSync(file("Steady board - page 2.png")), Buffer.from(png(9).split(",")[1], "base64"));
+    assert.ok(second.files.includes("Steady board - page 1.png"), "still listed as the board's files");
+  });
+
+  test("what the folder tells you is in the app's language, the folder picker's title too", async () => {
+    const was = settings.get().ui.language;
+    settings.patch({ ui: { language: "de" } });
+    try {
+      assert.equal(whiteboardFiles.validateFolder("relative/dir").error, "Bitte gib einen vollständigen Ordnerpfad ein (zum Beispiel ~/Dokumente/Friends/Whiteboards).");
+      assert.equal(whiteboardFiles.validateFolder("/etc/boards").error, "Dieser Systemordner kann nicht für Tafeln verwendet werden.");
+      assert.throws(() => whiteboardFiles.importBoardData({ nope: true }), /Diese Datei sieht nicht nach einer Friends-Tafel aus/);
+      const notJson = path.join(outDir, "broken.friends-board");
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(notJson, "not json");
+      assert.throws(() => whiteboardFiles.importBoardFile(notJson, { settings: settings.get() }), /Diese Datei sieht nicht nach einer Friends-Tafel aus/);
+      fs.rmSync(notJson);
+
+      setDesktopWhiteboard({});
+      assert.equal((await whiteboardFiles.pickFolder(settings.get())).error, "Die Ordnerauswahl gibt es nur in der Desktop-App.");
+      let asked = null;
+      setDesktopWhiteboard({ pickFolder: async (current, opts) => ((asked = opts), null), openFolder: async () => ({ error: "Failed to open path" }) });
+      assert.equal((await whiteboardFiles.pickFolder(settings.get())).cancelled, true);
+      assert.equal(asked?.title, "Tafel-Ordner wählen");
+      // The desktop's own reason (English, from the system) is logged; you get a sentence in your language
+      assert.equal((await whiteboardFiles.openFolder(settings.get())).error, "Der Ordner konnte nicht geöffnet werden.");
+
+      settings.patch({ ui: { language: "ar" } });
+      assert.equal(whiteboardFiles.validateFolder("/").error, "لا يمكن استخدام المجلد الجذر.");
+      await whiteboardFiles.pickFolder(settings.get());
+      assert.equal(asked?.title, "اختر مجلد اللوح الأبيض");
+    } finally {
+      setDesktopWhiteboard({});
+      settings.patch({ ui: { language: was } });
+    }
+  });
 });

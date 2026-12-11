@@ -199,7 +199,14 @@ worktree snapshot (see Gotchas) so editing can go on.
       only where it may draw, the folder tool withheld with the board; one folder per board across renames; picture
       pages in the PDF for Arabic and other scripts; the page saves the board asked for. `test/whiteboard-files.test.js`
       (+5), `test/e2e/whiteboard-folder.test.js` (+1, `whiteboard-pdf-arabic-page.jpg`); PDF checked with poppler.
-      Left for later (review nits): auto-save draws every page on each save; folder errors and the picker title in English.
+      Left for later (review nits): auto-save draws every page on each save; folder errors and the picker title in English
+      (both done in 14.9).
+- [x] 14.9 The two review nits (D46): a save draws only the pages that changed since the last one
+      (`whiteboard/page-pictures.mjs`) and leaves files whose content didn't change as they are; the folder's messages
+      and the folder picker's title in the app's language (`say()`, 22 texts in de/ar). `test/whiteboard-page-pictures.test.js`
+      (5), `test/whiteboard-files.test.js` (+2), `test/e2e/whiteboard-folder.test.js` (+1, `whiteboard-folder-error-de.png`).
+      Found on the way, not changed: the page pictures (PNG, the PDF's picture pages) show pictures and diagrams on a
+      board as placeholders, as since step 13.
 
 ---
 
@@ -244,4 +251,4 @@ steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12
 steps 7–11 (hit usage limit before committing step 11, after starting 12.1 planner). Session 3 (Antigravity,
 2026-12-10 19:45): started at 6c512d4 (fixed board-performer camera framing and freecam e2e setup, committing step 11
 and continuing steps 12–14). (Session 2 was still running then, in the same checkout: two tools at once clash; take
-turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8).
+turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8), its two nits (14.9).

@@ -300,6 +300,19 @@ Things that could not be verified here are listed under "Not verifiable here" at
   with no page open (the AI, nothing on screen) still writes such pages as before, with "?"; the page's own save follows
   and replaces it. Embedding a Unicode font with Arabic shaping would keep the text searchable: a later release.
   (e) The page saves the board it was asked to save (the AI may name one that isn't on screen).
+- **D46 Auto-save draws only what changed; the folder speaks your language (session 4, the D45 review's two nits).**
+  (a) The page remembers the pictures of the pages it last saved by a fingerprint of each page's content
+  (`src/js/whiteboard/page-pictures.mjs`, cyrb53 over the page's JSON) and draws only pages that are new or changed;
+  every page's picture is still sent, so the server needs no memory of its own and a renamed board's folder gets all
+  its pictures. Only one save's pictures are kept. Safe because the page pictures are drawn from the page's content
+  alone (no loaded images or diagram art). (b) The server writes the Markdown, page PNGs and SVGs only when their bytes
+  changed, so an unchanged board doesn't rewrite its pictures every few seconds (disk wear, sync tools copying them
+  again); `.friends-board` and the PDF carry the save time and are written each save. (c) The folder's messages are
+  made with `say()` in the app's language (Settings, or the browser's on "auto"); the folder picker's title comes from
+  the server too (`pickFolder(current, { title })`), so `npm run i18n` checks all of them. When the desktop can't open
+  the folder, its own reason (English, from the system) goes to the log and you get "Couldn't open the folder.".
+  Not changed: the page pictures show a board's pictures and diagrams as placeholders (drawn without loaded images,
+  since step 13); drawing them would need the images loaded first, and the fingerprint would then have to include them.
 
 ---
 

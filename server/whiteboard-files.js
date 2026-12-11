@@ -11,6 +11,7 @@
 //
 // Security: strict path validation, no escapes outside the chosen folder, never follows symlinks, atomic
 // writes (.tmp + rename), size limits. Local-only: works in Private mode (nothing leaves the computer).
+// What it tells a person (errors, the folder picker's title) is in the app's language: say() (server/say.js).
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -19,6 +20,7 @@ const { execFileSync } = require("child_process");
 const config = require("./config");
 const whiteboard = require("./whiteboard");
 const logger = require("./logger");
+const { say } = require("./say");
 
 const MAX_SINGLE_FILE = 10 * 1024 * 1024; // 10 MB per file (e.g. one page PNG)
 const MAX_IMPORT_FILE = 15 * 1024 * 1024; // 15 MB for an imported .friends-board
@@ -81,18 +83,18 @@ function defaultFolder(opts = {}) {
 
 // Strict validation for a user-supplied folder path
 function validateFolder(raw, { homedir = os.homedir() } = {}) {
-  if (typeof raw !== "string") return { ok: false, error: "Please enter a folder path." };
+  if (typeof raw !== "string") return { ok: false, error: say("Please enter a folder path.") };
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 512 || trimmed.includes("\0")) return { ok: false, error: "That folder path isn't valid." };
+  if (!trimmed || trimmed.length > 512 || trimmed.includes("\0")) return { ok: false, error: say("That folder path isn't valid.") };
   const expanded = trimmed === "~" ? homedir : trimmed.startsWith("~/") || trimmed.startsWith("~\\") ? path.join(homedir, trimmed.slice(2)) : trimmed;
-  if (!path.isAbsolute(expanded)) return { ok: false, error: "Please enter a full folder path (for example ~/Documents/Friends/Whiteboards)." };
+  if (!path.isAbsolute(expanded)) return { ok: false, error: say("Please enter a full folder path (for example ~/Documents/Friends/Whiteboards).") };
   const resolved = path.resolve(expanded);
   const parsed = path.parse(resolved);
-  if (resolved === parsed.root) return { ok: false, error: "Can't use the root folder." };
+  if (resolved === parsed.root) return { ok: false, error: say("Can't use the root folder.") };
   const lower = resolved.toLowerCase();
   for (const bad of FORBIDDEN_ROOTS) {
     if (lower === bad || lower.startsWith(bad + path.sep) || lower.startsWith(bad + "/")) {
-      return { ok: false, error: "That system folder can't be used for whiteboards." };
+      return { ok: false, error: say("That system folder can't be used for whiteboards.") };
     }
   }
   // Never allow any existing component of the path to be a symlink
@@ -102,11 +104,11 @@ function validateFolder(raw, { homedir = os.homedir() } = {}) {
     cur = path.join(cur, part);
     try {
       const st = fs.lstatSync(cur);
-      if (st.isSymbolicLink()) return { ok: false, error: "Symlinks aren't allowed in the whiteboard folder path." };
-      if (!st.isDirectory()) return { ok: false, error: "A file already exists at that path." };
+      if (st.isSymbolicLink()) return { ok: false, error: say("Symlinks aren't allowed in the whiteboard folder path.") };
+      if (!st.isDirectory()) return { ok: false, error: say("A file already exists at that path.") };
     } catch (err) {
       if (err.code === "ENOENT") break; // not created yet: fine
-      return { ok: false, error: "Couldn't check that folder." };
+      return { ok: false, error: say("Couldn't check that folder.") };
     }
   }
   return { ok: true, path: resolved };
@@ -137,14 +139,14 @@ function safeName(title, fallback = "Whiteboard") {
 function assertInside(root, target) {
   const r = path.resolve(root);
   const t = path.resolve(target);
-  if (t !== r && !t.startsWith(r + path.sep)) throw new Error("Path escapes the whiteboard folder.");
+  if (t !== r && !t.startsWith(r + path.sep)) throw new Error(say("Path escapes the whiteboard folder."));
   let cur = r;
   const rel = path.relative(r, t);
   const parts = rel ? rel.split(path.sep).filter(Boolean) : [];
   for (const part of parts) {
     cur = path.join(cur, part);
     try {
-      if (fs.lstatSync(cur).isSymbolicLink()) throw new Error("Symlinks aren't allowed inside the whiteboard folder.");
+      if (fs.lstatSync(cur).isSymbolicLink()) throw new Error(say("Symlinks aren't allowed inside the whiteboard folder."));
     } catch (err) {
       if (err.code === "ENOENT") break;
       throw err;
@@ -160,14 +162,14 @@ function ensureDirSafe(root, dir) {
   const check = validateFolder(r);
   if (!check.ok) throw new Error(check.error);
   fs.mkdirSync(r, { recursive: true });
-  if (fs.lstatSync(r).isSymbolicLink()) throw new Error("Symlinks aren't allowed in the whiteboard folder.");
+  if (fs.lstatSync(r).isSymbolicLink()) throw new Error(say("Symlinks aren't allowed in the whiteboard folder."));
   let cur = r;
   const rel = path.relative(r, target);
   for (const part of rel ? rel.split(path.sep).filter(Boolean) : []) {
     cur = path.join(cur, part);
     try {
       const st = fs.lstatSync(cur);
-      if (st.isSymbolicLink() || !st.isDirectory()) throw new Error("Refusing to write through a symlink or non-directory.");
+      if (st.isSymbolicLink() || !st.isDirectory()) throw new Error(say("Refusing to write through a symlink or non-directory."));
     } catch (err) {
       if (err.code === "ENOENT") fs.mkdirSync(cur);
       else throw err;
@@ -179,7 +181,7 @@ function ensureDirSafe(root, dir) {
 function atomicWrite(root, filePath, data) {
   const target = assertInside(root, filePath);
   const buf = Buffer.isBuffer(data) ? data : data instanceof Uint8Array ? Buffer.from(data) : Buffer.from(String(data), "utf8");
-  if (buf.length > MAX_SINGLE_FILE) throw new Error("File exceeds the size limit.");
+  if (buf.length > MAX_SINGLE_FILE) throw new Error(say("File exceeds the size limit."));
   const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   try {
     fs.writeFileSync(tmp, buf, { flag: "wx" });
@@ -191,6 +193,18 @@ function atomicWrite(root, filePath, data) {
     throw err;
   }
   return target;
+}
+
+// Writes a file only when what's in it changes: auto-save runs after every edit, and rewriting a board's unchanged
+// pictures each time would wear the disk and make sync tools (Nextcloud, Syncthing…) copy them again and again
+function writeIfChanged(root, filePath, data) {
+  const target = assertInside(root, filePath);
+  const buf = Buffer.isBuffer(data) ? data : data instanceof Uint8Array ? Buffer.from(data) : Buffer.from(String(data), "utf8");
+  try {
+    const st = fs.lstatSync(target);
+    if (st.isFile() && st.size === buf.length && fs.readFileSync(target).equals(buf)) return target;
+  } catch {}
+  return atomicWrite(root, target, buf);
 }
 
 // Which boards a folder holds: "missing" (no such folder), "none" (a folder without a board), "mine" (this board's),
@@ -384,7 +398,7 @@ function decodeJpeg(item) {
 
 // Save a board to its subfolder under the configured folder
 async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], now = new Date() } = {}) {
-  if (!doc || !doc.id) throw new Error("Whiteboard not found.");
+  if (!doc || !doc.id) throw new Error(say("Whiteboard not found."));
   const wb = settings?.whiteboard || {};
   const { folder: root } = configuredFolder(settings);
   const formats = {
@@ -408,7 +422,7 @@ async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], now = new
 
   // 2. .md (YAML frontmatter + Markdown)
   if (formats.md) {
-    written.push(atomicWrite(root, path.join(boardDir, `${name}.md`), md.boardToMarkdown(doc)));
+    written.push(writeIfChanged(root, path.join(boardDir, `${name}.md`), md.boardToMarkdown(doc)));
   }
 
   // 3. .pdf (real multi-page vector PDF; a page with writing its fonts can't show, like Arabic, is a picture of the
@@ -422,7 +436,7 @@ async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], now = new
   if (formats.png && Array.isArray(pngs) && pngs.length) {
     pngs.slice(0, Math.min(50, (doc.pages || []).length || 1)).forEach((raw, idx) => {
       const buf = decodePng(raw);
-      if (buf) written.push(atomicWrite(root, path.join(boardDir, `${name} - page ${idx + 1}.png`), buf));
+      if (buf) written.push(writeIfChanged(root, path.join(boardDir, `${name} - page ${idx + 1}.png`), buf));
     });
   }
 
@@ -430,7 +444,7 @@ async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], now = new
   if (formats.svg) {
     (doc.pages || []).slice(0, 50).forEach((pg, idx) => {
       const svg = render.toSVG(pg, { theme: "classic", title: doc.title });
-      written.push(atomicWrite(root, path.join(boardDir, `${name} - page ${idx + 1}.svg`), svg));
+      written.push(writeIfChanged(root, path.join(boardDir, `${name} - page ${idx + 1}.svg`), svg));
     });
   }
 
@@ -519,7 +533,7 @@ function importBoardData(raw) {
   const payload = typeof raw === "string" ? JSON.parse(raw) : raw;
   const doc = payload?.board && typeof payload.board === "object" ? payload.board : payload;
   if (!doc || typeof doc !== "object" || !Array.isArray(doc.pages)) {
-    throw new Error("That file doesn't look like a Friends whiteboard.");
+    throw new Error(say("That file doesn't look like a Friends whiteboard."));
   }
   // The same board, unchanged since the file was saved: it's just shown. Anything else (another board, or this board
   // with other content: an older copy, a history snapshot) opens as a board of its own; a board is never replaced.
@@ -528,7 +542,7 @@ function importBoardData(raw) {
     whiteboard.setCurrent(existing.id);
     return { ok: true, board: existing, same: true };
   }
-  const created = whiteboard.create({ title: doc.title || "Imported whiteboard", author: "user" });
+  const created = whiteboard.create({ title: doc.title || say("Imported whiteboard"), author: "user" });
   const saved = whiteboard.save(created.id, { ...doc, id: created.id });
   whiteboard.setCurrent(saved.id);
   return { ok: true, board: saved, copy: Boolean(existing) };
@@ -537,26 +551,31 @@ function importBoardData(raw) {
 // Import a .friends-board file from disk (inside the configured folder unless allowOutside is explicitly true for OS file-open)
 function importBoardFile(filePath, { settings, allowOutside = false } = {}) {
   if (typeof filePath !== "string" || !filePath.trim() || filePath.includes("\0")) {
-    throw new Error("That file path isn't valid.");
+    throw new Error(say("That file path isn't valid."));
   }
   const resolved = path.resolve(filePath.trim());
-  if (!resolved.endsWith(".friends-board")) throw new Error("Only .friends-board files can be opened here.");
+  if (!resolved.endsWith(".friends-board")) throw new Error(say("Only .friends-board files can be opened here."));
   if (!allowOutside) {
     const { folder: root } = configuredFolder(settings);
     assertInside(root, resolved);
   }
   const st = fs.lstatSync(resolved);
-  if (st.isSymbolicLink() || !st.isFile()) throw new Error("Can't open that file.");
-  if (st.size > MAX_IMPORT_FILE) throw new Error("That whiteboard file is too large.");
-  const raw = JSON.parse(fs.readFileSync(resolved, "utf8"));
+  if (st.isSymbolicLink() || !st.isFile()) throw new Error(say("Can't open that file."));
+  if (st.size > MAX_IMPORT_FILE) throw new Error(say("That whiteboard file is too large."));
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(resolved, "utf8"));
+  } catch {
+    throw new Error(say("That file doesn't look like a Friends whiteboard."));
+  }
   return importBoardData(raw);
 }
 
 // Pick a new folder through Electron's native folder picker
 async function pickFolder(settings) {
-  if (!desktopHandlers.pickFolder) return { ok: false, error: "Folder picker is only available in the desktop app." };
+  if (!desktopHandlers.pickFolder) return { ok: false, error: say("Folder picker is only available in the desktop app.") };
   const { folder: current } = configuredFolder(settings);
-  const picked = await desktopHandlers.pickFolder(current);
+  const picked = await desktopHandlers.pickFolder(current, { title: say("Choose whiteboard folder") });
   if (!picked) return { ok: true, cancelled: true };
   const v = validateFolder(picked);
   if (!v.ok) return { ok: false, error: v.error };
@@ -565,7 +584,7 @@ async function pickFolder(settings) {
 
 // Open the whiteboard folder (or a board's subfolder) in the OS file manager (Electron only)
 async function openFolder(settings, boardId = "") {
-  if (!desktopHandlers.openFolder) return { ok: false, error: "Opening the folder is only available in the desktop app." };
+  if (!desktopHandlers.openFolder) return { ok: false, error: say("Opening the folder is only available in the desktop app.") };
   const { folder: root } = configuredFolder(settings);
   let target = root;
   if (boardId) {
@@ -577,7 +596,10 @@ async function openFolder(settings, boardId = "") {
   }
   ensureDirSafe(root, target);
   const res = await desktopHandlers.openFolder(target, root);
-  if (res && typeof res === "object" && res.error) return { ok: false, error: res.error };
+  if (res && typeof res === "object" && res.error) {
+    logger.warn("Whiteboard folder: couldn't open it:", res.error);
+    return { ok: false, error: say("Couldn't open the folder.") };
+  }
   return { ok: true, folder: target };
 }
 

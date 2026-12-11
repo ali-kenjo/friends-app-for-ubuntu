@@ -123,4 +123,51 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
     fs.writeFileSync(path.join(SHOTS, "whiteboard-pdf-arabic-page.jpg"), pdf.subarray(start, end));
     assert.deepEqual(problems, []);
   });
+
+  test("a save draws only the pages that changed and leaves unchanged pictures alone; a wrong folder is told in your language", async () => {
+    const b = whiteboard.create({ title: "Draw once", author: "user" });
+    whiteboard.apply(b.id, [{ op: "page_add", page: { name: "Two" } }], { actor: "user" });
+    const [p1, p2] = whiteboard.get(b.id).pages;
+    whiteboard.apply(b.id, [
+      { op: "add", page: p1.id, item: { id: "d1", type: "text", x: 140, y: 160, width: 600, height: 80, fontSize: 40, text: "First page" } },
+      { op: "add", page: p2.id, item: { id: "d2", type: "text", x: 140, y: 160, width: 600, height: 80, fontSize: 40, text: "Second page" } },
+    ], { actor: "user" });
+    const save = () => page.evaluate(async (id) => (await import("/js/whiteboard/files.js")).saveBoardFiles({ id, quiet: true }), b.id);
+    const sub = path.join(outDir, "Draw once");
+    const png = (n) => path.join(sub, `Draw once - page ${n}.png`);
+
+    const first = await save();
+    assert.ok(first?.ok, "saved");
+    assert.equal(first.pagesDrawn, 2);
+    const old = new Date(Date.now() - 60_000);
+    for (const n of [1, 2]) fs.utimesSync(png(n), old, old);
+    const stamps = [1, 2].map((n) => fs.statSync(png(n)).mtimeMs);
+    const picture1 = fs.readFileSync(png(1));
+
+    const again = await save();
+    assert.equal(again.pagesDrawn, 0, "nothing changed: no page drawn again");
+    assert.deepEqual([1, 2].map((n) => fs.statSync(png(n)).mtimeMs), stamps, "and no picture rewritten");
+
+    whiteboard.apply(b.id, [{ op: "update", page: p2.id, id: "d2", set: { text: "Second page, edited" } }], { actor: "user" });
+    const edited = await save();
+    assert.equal(edited.pagesDrawn, 1, "only the edited page is drawn");
+    assert.equal(fs.statSync(png(1)).mtimeMs, stamps[0], "page 1's picture stays as it was");
+    assert.notEqual(fs.statSync(png(2)).mtimeMs, stamps[1], "page 2's picture is new");
+    assert.deepEqual(fs.readFileSync(png(1)), picture1);
+
+    // A folder path that can't be used: the reason in German
+    settings.patch({ ui: { language: "de" } });
+    await page.reload({ waitUntil: "networkidle2" });
+    await page.waitForFunction(() => document.documentElement.lang === "de", { timeout: 10000 });
+    await openWhiteboardFolderSettings();
+    await page.evaluate(() => (document.getElementById("wb-files-folder").value = ""));
+    await page.type("#wb-files-folder", "relative/dir");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /vollständigen Ordnerpfad/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: 10000 });
+    assert.equal(settings.get().whiteboard.filesFolder, outDir, "the folder stays as it was");
+    await page.evaluate(() => document.getElementById("wb-files-status")?.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: path.join(SHOTS, "whiteboard-folder-error-de.png") });
+    settings.patch({ ui: { language: "en" } });
+    assert.deepEqual(problems, []);
+  });
 });
