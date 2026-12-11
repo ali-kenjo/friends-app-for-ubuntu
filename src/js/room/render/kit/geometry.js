@@ -108,6 +108,66 @@ export function compact(geo, { tangents = false } = {}) {
   return out;
 }
 
+// ---------- A face that shows a picture (1.3) ----------
+// The room's boards show your board (or what the robot writes) on their surface, a box whose UVs run in meters for
+// its own material (boxUV). A picture needs UVs 0..1 over the front: these are made from the face's size, with the
+// picture fitted inside keeping its shape (aspect = its width / height); the rest of the face shows the picture's edge.
+export function needsPictureUV(geo) {
+  const uv = geo?.attributes?.uv;
+  if (!uv) return false;
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i);
+    const v = uv.getY(i);
+    if (u < -1e-4 || u > 1 + 1e-4 || v < -1e-4 || v > 1 + 1e-4) return true;
+  }
+  return false;
+}
+
+export function pictureUV(geo, aspect = 1.6) {
+  geo.computeBoundingBox();
+  const b = geo.boundingBox;
+  const w = b.max.x - b.min.x || 1;
+  const h = b.max.y - b.min.y || 1;
+  const face = w / h;
+  const a = Number(aspect) > 0 ? Number(aspect) : 1.6;
+  // How much of the picture the face spans: more than all of it across a wider face (bars left and right), up a taller one
+  const su = face > a ? face / a : 1;
+  const sv = face > a ? 1 : a / face;
+  const pos = geo.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = 0.5 + ((pos.getX(i) - b.min.x) / w - 0.5) * su;
+    uv[i * 2 + 1] = 0.5 + ((pos.getY(i) - b.min.y) / h - 0.5) * sv;
+  }
+  return new THREE.BufferAttribute(uv, 2);
+}
+
+// While a display shows a picture its geometry is a copy with picture UVs; its own is kept aside and put back after
+export function fitPicture(mesh, aspect) {
+  const ud = mesh.userData;
+  const own = ud.ownGeometry || mesh.geometry;
+  if (!needsPictureUV(own)) return false;
+  if (!ud.pictureGeometry || Math.abs((ud.pictureAspect || 0) - aspect) > 0.01) {
+    ud.pictureGeometry?.dispose();
+    const g = own.clone();
+    g.setAttribute("uv", pictureUV(own, aspect));
+    ud.pictureGeometry = g;
+    ud.pictureAspect = aspect;
+  }
+  ud.ownGeometry = own;
+  mesh.geometry = ud.pictureGeometry;
+  return true;
+}
+
+export function unfitPicture(mesh) {
+  const ud = mesh.userData;
+  if (ud.ownGeometry) mesh.geometry = ud.ownGeometry;
+  ud.pictureGeometry?.dispose();
+  ud.ownGeometry = null;
+  ud.pictureGeometry = null;
+  ud.pictureAspect = 0;
+}
+
 // ---------- Shapes ----------
 // A rounded box centred at its middle (move it with .translate)
 export function roundedBox(w, h, d, r = bevelFor(w, h, d), tier = TIERS.high, { along } = {}) {

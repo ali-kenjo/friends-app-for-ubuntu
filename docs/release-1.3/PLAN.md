@@ -189,6 +189,12 @@ worktree snapshot (see Gotchas) so editing can go on.
 - [x] 14.4 Screenshots in `docs/design/screenshots/1.3/` (en/de/ar e2e shots + `after/rooms/` Low/High lounge shots).
 - [x] 14.5 README (`v1.3` + `FRIENDS_WHITEBOARD_DIR`), CHANGELOG (`## [Unreleased]` 1.3.0 "Hands On"), `docs/design/room.md`, `docs/design/whiteboard.md`.
 - [x] 14.6 Version `1.3.0` in `package.json` (no tag, no push); final report in Status.
+- [x] 14.7 Full sweeps (session 4, in a separate worktree at 7721b04): `npm run test:e2e` 161/161 (16 files, 31 min),
+      `npm run test:a11y` 684 views, 0 serious/critical. Looking at the screenshots found the 3D boards blank while the
+      robot wrote: their surfaces' UVs run in meters, so only a corner of your board showed (whiteboard since 1.2,
+      chalkboard/easel/pinboard since step 9). Fixed with picture UVs while a board shows a picture (D44);
+      `test/room-board-surface.test.js` + browser test "the room's board shows your board the right way"
+      (`freecam.test.js`, screenshot `board-shows-your-board.png`), which fails without the fix.
 
 ---
 
@@ -207,7 +213,8 @@ worktree snapshot (see Gotchas) so editing can go on.
   - **D. Eye contact & robot direction (D.1–D.3):** `robot.gaze` (`you` | `face` | `natural`) tracking active camera with head/eyes + body turn (`src/js/robot/gaze.mjs`), click-to-walk + right-click context menu (`voice/room-menu.js`), and third-person Drive mode (`G`).
   - **Polish (Step 14):** 100% en/de/ar translations (`5088/5088`), extended axe checks (0 serious/critical violations), per-tier draw-call/triangle comparison vs B2, updated `README.md`, `CHANGELOG.md`, `docs/design/room.md`, `docs/design/whiteboard.md`, and `package.json` `1.3.0`.
 - **How it was verified:**
-  - `npm run check`, `npm run i18n` (`de` 5088/5088, `ar` 5088/5088), `npm run lint`, and `npm test` (853/853 unit/HTTP/policy/migration tests) all green.
+  - `npm run check`, `npm run i18n` (`de` 5088/5088, `ar` 5088/5088), `npm run lint`, and `npm test` (unit/HTTP/policy/migration tests) all green.
+  - Full sweeps (session 4): `npm run test:e2e` 161/161 in all 16 files, `npm run test:a11y` 684 views with 0 serious/critical; the 3D board fix that came out of it (14.7, D44) has its own unit and browser tests.
   - Browser e2e suites verified with screenshots inspected visually: `test/e2e/hands-on.test.js`, `test/e2e/freecam.test.js`, `test/e2e/whiteboard-folder.test.js` (en/de/ar RTL).
   - Accessibility: extended `scripts/a11y.js` passed with 0 serious/critical violations on WebGL voice/editor surfaces (incl. Edit in place, Add thing popover, Board focus) and all pages/settings subtabs in en/ar dark/light (`cozy`).
   - Performance: `scripts/room-shots.js after --release 1.3` matches B2 on 5/6 benchmark rooms and adds +3 draw calls / +1k tris on Living room from D39 AO on personal displays (`DECISIONS.md` A1).
@@ -231,4 +238,5 @@ worktree snapshot (see Gotchas) so editing can go on.
 steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12-10): started at 4ab8cf5, finished
 steps 7–11 (hit usage limit before committing step 11, after starting 12.1 planner). Session 3 (Antigravity,
 2026-12-10 19:45): started at 6c512d4 (fixed board-performer camera framing and freecam e2e setup, committing step 11
-and continuing steps 12–14).
+and continuing steps 12–14). (Session 2 was still running then, in the same checkout: two tools at once clash; take
+turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7).

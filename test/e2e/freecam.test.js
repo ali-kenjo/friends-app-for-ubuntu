@@ -406,11 +406,22 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await sleep(600);
     assert.strictEqual(await shown(), false, "no floating board in the robot's view");
     // Put a whiteboard on the back wall (as the robot would), then the button frames it and it shows your board
-    await page.evaluate(async () => {
+    // (where the tests before left the furniture decides where there's room: the back wall first, then near it, then anywhere)
+    const added = await page.evaluate(async () => {
       const { run } = await import("/js/room/commands.mjs");
-      const res = run(window.friendsRobot.room, { op: "add", type: "whiteboard", near: "back", relation: "against_wall", wallSide: "back" });
-      window.friendsRobot.setRoom(res.room);
+      const tried = [];
+      for (const where of [{ near: "back", relation: "against_wall", wallSide: "back" }, { near: "back" }, {}]) {
+        const res = run(window.friendsRobot.room, { op: "add", type: "whiteboard", ...where });
+        if (res.ok) {
+          window.friendsRobot.setRoom(res.room);
+          return { ok: true, tried };
+        }
+        tried.push(res.text);
+      }
+      return { ok: false, tried };
     });
+    assert.ok(added.ok, `a whiteboard could be put in the room (${added.tried.join(" | ")})`);
+    if (added.tried.length) console.log("whiteboard placed after:", added.tried.join(" | "));
     await page.waitForFunction(() => window.friendsRobot.room.assets.some((a) => a.type === "whiteboard"));
     await page.evaluate(() => document.getElementById("voice-board-btn").click());
     await page.waitForFunction(() => {
@@ -555,6 +566,61 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       const { updateSettings } = await import("/js/store.js");
       updateSettings((st) => void (st.whiteboard.lookWhileWriting = "auto"));
     });
+  });
+
+  test("the room's board shows your board the right way: what's top left on the page is top left on the 3D board", async () => {
+    // A dark block in the page's top left corner (nothing is drawn in its top right)
+    await page.evaluate(async () => {
+      const { board } = await import("/js/whiteboard/store.js");
+      board.apply([{ op: "add", page: board.page.id, item: { id: `blk${Date.now().toString(36)}`, type: "shape", shapeType: "rect", x: 60, y: 60, width: 500, height: 300, fillColor: "#111111", strokeColor: "#111111", strokeWidth: 2 } }]);
+    });
+    // The board straight on, without the controls over it
+    await page.evaluate(() => window.friendsRobot.engine.freeCam.focusAsset(window.friendsRobot.room.mainBoard));
+    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.cam.moving, { timeout: 15000 });
+    await sleep(1200);
+    await page.addStyleTag({ content: "#voice-mode *, body > .quick-toast { visibility: hidden !important } #voice-mode canvas { visibility: visible !important }" });
+    await sleep(400);
+    const rect = await page.evaluate(async () => {
+      const THREE = await import("three");
+      const e = window.friendsRobot.engine;
+      const d = e.rooms.instances.get(window.friendsRobot.room.mainBoard).built.named.display;
+      const box = new THREE.Box3().setFromObject(d);
+      const r = document.getElementById("voice-robot").getBoundingClientRect();
+      const xs = [];
+      const ys = [];
+      for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+        const v = new THREE.Vector3(x, y, z).project(e.camera);
+        xs.push(r.left + ((v.x + 1) / 2) * r.width);
+        ys.push(r.top + ((1 - v.y) / 2) * r.height);
+      }
+      return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    });
+    assert.ok(rect.w > 200 && rect.h > 120, `the board is in view (${Math.round(rect.w)} × ${Math.round(rect.h)})`);
+    // Share of dark pixels in a part of the board (fractions of its width and height)
+    const dark = async (fx0, fy0, fx1, fy1) => {
+      const clip = { x: Math.round(rect.x + rect.w * fx0), y: Math.round(rect.y + rect.h * fy0), width: Math.round(rect.w * (fx1 - fx0)), height: Math.round(rect.h * (fy1 - fy0)) };
+      const png = await page.screenshot({ clip, encoding: "base64" });
+      return page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        const px = ctx.getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] < 200) n++;
+        return n / (px.length / 4);
+      }, png);
+    };
+    const topLeft = await dark(0.1, 0.12, 0.28, 0.3);
+    const topRight = await dark(0.68, 0.06, 0.9, 0.18);
+    await page.screenshot({ path: path.join(SHOTS, "board-shows-your-board.png") });
+    await page.evaluate(() => document.querySelectorAll("style").forEach((el) => el.textContent.includes("#voice-mode *, body > .quick-toast") && el.remove()));
+    assert.ok(topLeft > 0.6, `top left of the 3D board is the dark block (${topLeft.toFixed(2)})`);
+    assert.ok(topRight < 0.05, `top right of the 3D board is empty (${topRight.toFixed(2)})`);
   });
 
   test("no errors on the page", () => {

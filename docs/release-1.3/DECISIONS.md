@@ -282,6 +282,12 @@ Things that could not be verified here are listed under "Not verifiable here" at
   `scripts/build-deb.js` and `scripts/build-appimage.js` add `%f`, `MimeType=application/x-friends-board;`, and
   `usr/share/mime/packages/friends-board.xml`; `electron/main.js` imports and opens a `.friends-board` passed on launch
   or `second-instance`.
+- **D44 A board shows a picture with UVs of its own (picture UVs), only while it shows one.** The four boards'
+  surfaces are rounded boxes whose UVs run in meters (kit/geometry.js boxUV, for their own plaster/cork/fabric looks),
+  so a canvas on them showed a stretched corner. While RoomRenderer.applyPersonal puts a picture on a display whose UVs
+  aren't 0..1, the display gets a copy of its geometry with UVs 0..1 over its front and the picture fitted inside with
+  its own shape (a tall chalkboard: bars above and below, in the page's background colour); its own geometry comes
+  back when the picture goes, both are freed with the thing. Flat screens (planes, UVs 0..1 already) are untouched.
 
 ---
 
@@ -312,4 +318,4 @@ Things that could not be verified here are listed under "Not verifiable here" at
 - **Live Gemini API / Live audio end-to-end call**: tests use the local fake Gemini server (`test/helpers/fakes.js`) and `test/live.test.js` repeat-detection fixtures. To verify live: connect a real Gemini API key, start a Live voice session, test quick commands (`"zoom in"`, `"come here"`, `"look at me"`), an AI room change (`"put a blue lamp on the desk"`), and a whiteboard draw (`"draw a flowchart on the board"`).
 - **Native Electron folder dialog, OS file manager open, and `.friends-board` desktop double-click**: Electron policy guards (`electron/policy.js`) and HTTP endpoints are covered by unit/HTTP tests (`test/electron-policy.test.js`, `test/whiteboard-files.test.js`). To verify on desktop: launch the Electron app (`npm start` or installed `.deb`/AppImage), open Settings → Robot → Whiteboard → Whiteboard folder, click **Change…** and **Open folder**, and double-click a saved `.friends-board` file from the OS file manager.
 - **Physical two-finger touch pinch & pan**: pointer-event math is unit-tested (`test/room-freecam.test.js`), not driven on a real touchscreen here. To verify: open voice mode on a touch device or Chrome DevTools touch emulation and test one-finger orbit + two-finger pan/pinch.
-- **Full multi-pack a11y sweep and full e2e regression sweep**: targeted 1.3 e2e suites (`hands-on.test.js`, `freecam.test.js`, `whiteboard-folder.test.js`) and extended axe checks (`en`/`ar` dark/light `cozy` + WebGL voice/editor) were run and passed. Run `npm run test:e2e` and `npm run test:a11y` in a clean worktree if you want the full 20-minute regression matrix across every theme pack.
+- **Full multi-pack a11y sweep and full e2e regression sweep**: done in session 4 (2026-12-11) in a clean worktree: `npm run test:e2e` 161/161, `npm run test:a11y` 684 views, 0 serious/critical (PLAN 14.7).

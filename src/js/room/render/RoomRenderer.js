@@ -21,7 +21,7 @@ import { buildAsset, hasBuilder } from "./assets/index.js";
 import { recolor } from "./kit/build.js";
 import { contactShadowTexture } from "./kit/textures.js";
 import { setTextureDetail } from "./kit/materials.js";
-import { setGeometryDetail } from "./kit/geometry.js";
+import { setGeometryDetail, fitPicture, unfitPicture } from "./kit/geometry.js";
 import { shadowRadius } from "../../robot/graphics.mjs";
 import { buildArchitecture, updateCutaway, wallOf, WALL_FACING } from "./architecture.js";
 import { outsideTexture, stepOutside } from "./outside.js";
@@ -434,11 +434,15 @@ export class RoomRenderer {
           ud.personalMat.userData.personal = true;
         }
         display.material = ud.personalMat;
+        // (a board's surface gets UVs for a picture, the picture fitted with its own shape: kit/geometry.js)
+        const img = tex.image;
+        fitPicture(display, img?.width && img?.height ? img.width / img.height : 1.6);
       } else if (ud.ownMaterial) {
         display.material = ud.ownMaterial;
         ud.ownMaterial = null;
         ud.personalMat?.dispose();
         ud.personalMat = null;
+        unfitPicture(display);
       }
     }
   }
@@ -591,6 +595,9 @@ export class RoomRenderer {
 function disposeOwned(root) {
   root.traverse((o) => {
     o.geometry?.dispose?.();
+    // (and a display's own geometry or its copy with picture UVs, whichever isn't shown: kit/geometry.js fitPicture)
+    o.userData?.ownGeometry?.dispose?.();
+    o.userData?.pictureGeometry?.dispose?.();
     // (a display showing your own things keeps its own face aside: room/personal.js)
     for (const m of [].concat(o.material || [], o.userData?.ownMaterial || [])) {
       if (!m || m.userData?.shared) continue;
