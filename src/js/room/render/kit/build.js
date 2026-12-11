@@ -93,8 +93,9 @@ export class Build {
     if (this.extra.children.length) group.add(this.extra);
     this.extra.traverse((o) => {
       if (o.isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
+        // (light itself, like a fire's flames and embers, casts and takes no shadow: userData.noShadow)
+        o.castShadow = !o.userData.noShadow;
+        o.receiveShadow = !o.userData.noShadow;
         if (o.material?.userData?.glow) glowing.push(o.material);
       }
     });

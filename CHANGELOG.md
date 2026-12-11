@@ -17,6 +17,9 @@
 - **Eye contact by default (`Settings → Robot → Where it looks`)**: *At you* (default; tracks active camera with natural saccades and body turns), *Follow my face*, and *Natural* (migrated from 1.2's `followFace`).
 - **Pointer control & Drive mode (`G`)**: click the floor to walk the robot there (fading target ring), right-click things for actions, or toggle `G` to steer the robot directly with `W A S D` in third person.
 
+#### A fire that burns
+- **The fireplace's fire can be seen**: its flames used to stand inside the solid block that drew the opening. The firebox is open now (sooty brick, ash, a grate, logs), and a real fire burns in it and in the fire pit: moving flames, glowing embers, rising sparks and a warm glow, with firelight that flickers on the room (candles flicker gently too). Reduced motion holds the fire still. It costs fewer draw calls than before.
+
 #### The whiteboard in the room & whiteboard folder
 - **No floating whiteboard in voice mode with the robot**: the board lives on the room's main board (`whiteboard`, `chalkboard`, `easel`, or `pinboard`; per-asset `room.boards` mapping and "This is my whiteboard" toggle; auto-added against the back wall when the robot writes in a room without one; neutral "Board hidden while filming" privacy face).
 - **Board focus (`B` / click the board / "show me the board")**: frontal close-up with the full whiteboard editor and toolbar docked directly over the 3D surface; `Escape` / Back returns to the previous camera.

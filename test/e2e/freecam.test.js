@@ -59,6 +59,24 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
   });
   const roomNow = () => page.evaluate((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()), roomId);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // The room's board straight from the front, the robot sent home first: what the board shows is looked at, not
+  // where the robot's idle walk left it (Double-click / "show me the board" framing swings round the robot, so a robot
+  // standing in the way could leave the board edge-on)
+  async function lookAtBoard() {
+    await page.evaluate(() => window.friendsRobot.engine.behaviour.command({ kind: "home" }));
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 20000 }).catch(() => {});
+    await page.evaluate(async () => {
+      const THREE = await import("three");
+      const e = window.friendsRobot.engine;
+      const built = e.rooms.instances.get(window.friendsRobot.room.mainBoard).built;
+      // (the middle of its surface, and the way the board faces)
+      const center = new THREE.Box3().setFromObject(built.named.display).getCenter(new THREE.Vector3());
+      const front = built.group.getWorldDirection(new THREE.Vector3());
+      const pos = center.clone().addScaledVector(front, 2.4);
+      e.freeCam.goTo({ pos: [pos.x, center.y + 0.1, pos.z], target: center.toArray(), fov: e.freeCam.cam.goal.fov });
+    });
+    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.cam.moving, { timeout: 15000 });
+  }
   // A drag on the empty room: on the side of the picture away from the robot
   async function drag(dx, dy, button = "left") {
     const box = await page.evaluate(() => {
@@ -575,8 +593,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       board.apply([{ op: "add", page: board.page.id, item: { id: `blk${Date.now().toString(36)}`, type: "shape", shapeType: "rect", x: 60, y: 60, width: 500, height: 300, fillColor: "#111111", strokeColor: "#111111", strokeWidth: 2 } }]);
     });
     // The board straight on, without the controls over it
-    await page.evaluate(() => window.friendsRobot.engine.freeCam.focusAsset(window.friendsRobot.room.mainBoard));
-    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.cam.moving, { timeout: 15000 });
+    await lookAtBoard();
     await sleep(1200);
     await page.addStyleTag({ content: "#voice-mode *, body > .quick-toast { visibility: hidden !important } #voice-mode canvas { visibility: visible !important }" });
     await sleep(400);
@@ -659,8 +676,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       { timeout: 20000, polling: 250 },
     );
     // And in the room itself: the board's top right is red
-    await page.evaluate(() => window.friendsRobot.engine.freeCam.focusAsset(window.friendsRobot.room.mainBoard));
-    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.cam.moving, { timeout: 15000 });
+    await lookAtBoard();
     await sleep(1200);
     await page.addStyleTag({ content: "#voice-mode *, body > .quick-toast { visibility: hidden !important } #voice-mode canvas { visibility: visible !important }" });
     await sleep(400);

@@ -108,7 +108,8 @@ const ceiling = (...a) => entry("ceiling", ...a);
 
 const top = (y, w, d, extra = {}) => ({ id: "top", y, w, d, ...extra });
 const warm = (intensity = 1.2, distance = 3.2, at = [0, 1, 0]) => ({ kind: "point", color: "#ffc98a", intensity, distance, at });
-const lit = (hex, intensity, distance, at) => ({ kind: "point", color: hex, intensity, distance, at });
+// (flicker: how deep a flame's light dips, 0..1; RoomRenderer makes it flicker)
+const lit = (hex, intensity, distance, at, flicker = 0) => ({ kind: "point", color: hex, intensity, distance, at, ...(flicker ? { flicker } : {}) });
 
 const WOOD = "#b07a4a";
 const DARK = "#2d3038";
@@ -322,9 +323,9 @@ export const CATALOG = [
   wall("string_lights", "String lights", "lights", 3.0, 0.06, 0.5, [["Bulbs", "#ffd34d"], ["Wire", "#2b2e35"]], { builder: ["fairy_lights"], tags: ["light", "glow", "cozy"], states: { on: true }, extra: { mount: 2.1 }, scale: [0.4, 2] }),
   wall("neon_bar", "Neon light bar", "lights", 1.2, 0.06, 0.08, [["Neon", "#5eead4"], ["Mount", "#c084fc"]], { builder: ["neon_tube"], tags: ["neon", "glow", "light"], states: { on: true }, extra: { mount: 1.9 } }),
   wall("neon_sign", "Neon sign", "lights", 1.1, 0.06, 0.42, [["Neon", "#ff3ea5"], ["Backing", "#1d1a26"]], { builder: ["neon_sign"], tags: ["neon", "glow", "light"], states: { on: true, text: "ON AIR" }, extra: { mount: 1.65 } }),
-  floor("fireplace", "Fireplace", "lights", 1.4, 0.5, 1.15, [["Stone", "#8d877d"], ["Mantel", "#6b4a34"]], { slots: ["floor", "wall"], builder: ["fireplace_hearth"], tags: ["fire", "winter", "cozy"], states: { on: true }, light: lit("#ff8542", 1.6, 4, [0, 0.35, 0.3]), surfaces: [top(1.15, 1.4, 0.32)], actions: ["look", "go", "touch", "use"] }),
-  floor("fire_pit", "Fire pit", "outdoor", 0.9, 0.9, 0.45, [["Stones", "#8d877d"], ["Fire", "#ff8542"]], { tags: ["fire", "outdoor"], states: { on: true }, light: lit("#ff8542", 1.8, 4.5, [0, 0.4, 0]), actions: ["look", "go", "use"] }),
-  surface("candles", "Pillar candles", "lights", 0.24, 0.16, 0.22, [["Wax", "#f8f5ee"], ["Flame", "#ffb074"]], { builder: ["candle_cluster"], tags: ["fire", "glow", "cozy"], states: { on: true }, light: lit("#ffb074", 0.4, 1.4, [0, 0.22, 0]), actions: ["look", "go", "use"] }),
+  floor("fireplace", "Fireplace", "lights", 1.4, 0.5, 1.15, [["Stone", "#8d877d"], ["Mantel", "#6b4a34"]], { slots: ["floor", "wall"], builder: ["fireplace_hearth"], tags: ["fire", "winter", "cozy"], states: { on: true }, light: lit("#ff8542", 1.6, 4, [0, 0.32, 0.1], 0.3), surfaces: [top(1.15, 1.4, 0.32)], actions: ["look", "go", "touch", "use"] }),
+  floor("fire_pit", "Fire pit", "outdoor", 0.9, 0.9, 0.45, [["Stones", "#8d877d"], ["Fire", "#ff8542"]], { tags: ["fire", "outdoor"], states: { on: true }, light: lit("#ff8542", 1.8, 4.5, [0, 0.4, 0], 0.3), actions: ["look", "go", "use"] }),
+  surface("candles", "Pillar candles", "lights", 0.24, 0.16, 0.22, [["Wax", "#f8f5ee"], ["Flame", "#ffb074"]], { builder: ["candle_cluster"], tags: ["fire", "glow", "cozy"], states: { on: true }, light: lit("#ffb074", 0.4, 1.4, [0, 0.22, 0], 0.12), actions: ["look", "go", "use"] }),
   floor("lantern_floor", "Floor lantern", "lights", 0.3, 0.3, 0.6, [["Metal", "#2d3038"], ["Glow", "#ffc98a"]], { tags: ["lamp", "light", "outdoor"], states: { on: true }, light: warm(0.6, 2.2, [0, 0.35, 0]), blocksPath: false, actions: ["look", "go", "touch", "use"] }),
   floor("street_lamp", "Street lamp", "outdoor", 0.4, 0.4, 3.0, [["Post", "#2b2e35"], ["Glow", "#ffd98a"]], { tags: ["lamp", "outdoor"], states: { on: true }, light: warm(1.4, 5, [0, 2.8, 0]) }),
   surface("lamp_banker", "Banker's lamp", "lights", 0.36, 0.2, 0.42, [["Shade", "#2f7a52"], ["Base", BRASS]], { tags: ["lamp", "desk", "study"], states: { on: true }, light: lit("#ffd9a8", 0.8, 2, [0, 0.34, 0.06]), actions: ["look", "go", "touch", "use"] }),

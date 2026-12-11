@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { at, turn } from "../kit/build.js";
 import { merge as mergeAll } from "../kit/geometry.js";
+import { addFire } from "../kit/fire.js";
 import { _pot, _foliage, _sway } from "./soft.js";
 
 const WOOD = { family: "wood" };
@@ -16,22 +17,6 @@ const on = (b) => b.state.on !== false;
 const still = (fx) => Boolean(fx?.reduced);
 
 // Flickering tongues of flame at a point (they glow; the light itself is the asset's practical light)
-function flames(b, x, y, z, scale = 1, slot = "c2") {
-  const mk = (h, dx, dz, color) => {
-    const m = b.moving(color, b.lathe([[0, 0], [0.06 * scale, 0.03 * scale], [0.05 * scale, h * 0.5], [0, h]], [0, 0.02 * scale, 0.03 * scale, 0]), { family: "emissive", intensity: 2.6 }, "");
-    m.position.set(x + dx, y, z + dz);
-    return m;
-  };
-  const list = [mk(0.3 * scale, 0, 0, slot), mk(0.22 * scale, -0.08 * scale, 0.03 * scale, "#ff8542"), mk(0.2 * scale, 0.08 * scale, -0.03 * scale, "#fff0b0")];
-  b.onUpdate((dt, t, fx) => {
-    const k = still(fx) ? 0 : 1;
-    list.forEach((f, i) => {
-      f.scale.set(1 + 0.08 * Math.sin(t * 9 + i) * k, 1 + 0.18 * Math.sin(t * 7.3 + i * 2) * k, 1);
-      f.rotation.z = 0.06 * Math.sin(t * 5 + i * 3) * k;
-    });
-  });
-}
-
 // ---------- Outdoor ----------
 export function tent(b) {
   // An A-frame tent: two sloping canvas sides, an open front with flaps, poles and pegs
@@ -83,7 +68,8 @@ export function fire_pit(b) {
   }
   b.part("#2a211c", at(b.cyl(0.3, 0.3, 0.03, 0.01), 0, 0, 0), { family: "clay", rough: 0.95, map: false });
   for (const [r, y] of [[0.4, 0.07], [-0.5, 0.07], [1.6, 0.12]]) b.part("#6b4a34", at(turn(b.capsule(0.04, 0.36), Math.PI / 2, r, 0), 0, y, 0), WOOD_ROUGH);
-  if (on(b)) flames(b, 0, 0.14, 0, 1.0);
+  // (flames up to 0.4 m: the fire pit stays its catalog size)
+  if (on(b)) addFire(b, { x: 0, y: 0.13, z: 0, width: 0.42, depth: 0.42, height: 0.4, halo: [0, 0.35, 0] });
 }
 
 export function street_lamp(b) {

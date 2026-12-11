@@ -22,6 +22,7 @@ import { recolor } from "./kit/build.js";
 import { contactShadowTexture } from "./kit/textures.js";
 import { setTextureDetail } from "./kit/materials.js";
 import { setGeometryDetail, fitPicture, unfitPicture } from "./kit/geometry.js";
+import { flicker } from "./kit/fire.js";
 import { shadowRadius } from "../../robot/graphics.mjs";
 import { buildArchitecture, updateCutaway, wallOf, WALL_FACING } from "./architecture.js";
 import { outsideTexture, stepOutside } from "./outside.js";
@@ -480,6 +481,7 @@ export class RoomRenderer {
       const c = candidates[i];
       if (!c) {
         l.intensity = 0;
+        l.userData.base = 0;
         return;
       }
       l.position.copy(c.p);
@@ -487,6 +489,10 @@ export class RoomRenderer {
       // three.js lights are physical: a lamp of "1" is about a 25 W bulb at these distances
       l.intensity = c.intensity * 1.6;
       l.distance = c.def.light.distance;
+      // A fire's or a candle's light flickers (update below; catalog light.flicker)
+      l.userData.base = l.intensity;
+      l.userData.flicker = c.def.light.flicker || 0;
+      l.userData.seed = i * 2.7 + c.p.x;
     });
   }
 
@@ -545,7 +551,7 @@ export class RoomRenderer {
       this.decals.removeFromParent();
       this.decals = null;
     }
-    for (const l of this.lights) l.intensity = 0;
+    for (const l of this.lights) (l.intensity = 0), (l.userData.base = 0);
     this.roomGlow = [];
     this.doc = null;
   }
@@ -574,6 +580,10 @@ export class RoomRenderer {
     const wind = this.detail?.sway === false ? 0 : this.doc?.atmosphere?.wind ?? 0.3;
     const f = { ...fx, wind };
     for (const inst of this.instances.values()) inst.built.update?.(dt, this.legacy.time, inst.thirst ? { ...f, thirst: inst.thirst } : f);
+    for (const l of this.lights) {
+      const ud = l.userData;
+      if (ud.flicker && ud.base) l.intensity = fx.reduced ? ud.base : ud.base * flicker(this.legacy.time, ud.seed, ud.flicker);
+    }
     if (this.arch && camera) updateCutaway(this.arch.walls, camera, this.doc.architecture.cutaway, dt);
     // The life outside the windows and behind the room (birds, light trails, shooting stars…)
     const views = this.arch?.outsides || [];

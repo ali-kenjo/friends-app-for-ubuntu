@@ -220,6 +220,14 @@ worktree snapshot (see Gotchas) so editing can go on.
       `whiteboard-files.js` decodeArt, only the page's own items, ≤ 60 a page). `test/whiteboard-files.test.js` (+1),
       `test/e2e/whiteboard-folder.test.js` (PDF checks, `whiteboard-pdf-art-page.png` drawn by poppler),
       `test/e2e/freecam.test.js` (+1, `board-shows-pictures.png`). PDF checked with pdfinfo/pdftotext/pdfimages.
+- [x] 14.12 A real fire (owner's request, D49): the fireplace's fire was never seen (its flames stood inside the solid
+      block that drew the opening). The firebox is now open (back, sides, top, ash, a grate, logs across), and a shared
+      fire (`room/render/kit/fire.js`) burns in it and in the fire pit: shader flames (one mesh), glowing embers, sparks
+      (Medium+), a warm halo (Medium+); fire and candle lights flicker (`catalog` light.flicker, RoomRenderer). Reduced
+      motion holds it still. Fewer draw calls and triangles than B2 in the five fire rooms except Library (+1 call);
+      `test/room-fire.test.js` (7), screenshots `docs/design/screenshots/1.3/fire/`. The free camera's two board-picture
+      tests now look at the board from the front after sending the robot home (they failed when the robot's idle walk
+      left it in the line of view and the framing swung round it to an edge-on view; their checks are unchanged).
 
 ---
 
@@ -264,4 +272,4 @@ steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12
 steps 7–11 (hit usage limit before committing step 11, after starting 12.1 planner). Session 3 (Antigravity,
 2026-12-10 19:45): started at 6c512d4 (fixed board-performer camera framing and freecam e2e setup, committing step 11
 and continuing steps 12–14). (Session 2 was still running then, in the same checkout: two tools at once clash; take
-turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8), its two nits (14.9), real pictures and diagrams in the page pictures (14.10), in the PDF's text pages and on the 3D board (14.11).
+turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8), its two nits (14.9), real pictures and diagrams in the page pictures (14.10), in the PDF's text pages and on the 3D board (14.11), a real fire in the fireplace (14.12).

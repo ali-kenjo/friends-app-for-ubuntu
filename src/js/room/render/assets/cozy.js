@@ -2,6 +2,7 @@
 // a record player and a kettle.
 import * as THREE from "three";
 import { at, turn } from "../kit/build.js";
+import { addFire } from "../kit/fire.js";
 
 const SATIN = { family: "plastic" };
 const WOOD = { family: "wood" };
@@ -33,34 +34,31 @@ export function fireplace(b) {
   for (const sx of [-1, 1]) b.part("c1", at(b.box(0.3, H - 0.1, D, 0.04, { along: "y" }), sx * (W / 2 - 0.15), (H - 0.1) / 2, 0), STONE);
   b.part("c1", at(b.box(W, 0.3, D, 0.04), 0, H - 0.1 - 0.15 - 0.0, 0), STONE);
   b.part("c1", at(b.box(W + 0.06, 0.08, D + 0.06, 0.03), 0, 0.04, 0.03), STONE);
-  // The dark firebox and a soft hearth glow
-  b.part("#1e1714", at(b.box(W - 0.6, H - 0.48, D - 0.12, 0.03), 0, (H - 0.48) / 2 + 0.08, -0.06), { family: "clay", rough: 0.95, map: false });
+  // The firebox: an opening with a back, sides and a top of sooty brick, and a floor of ash (it used to be one dark
+  // block, which hid the fire inside it)
+  // (plain boxes: hidden edges need no rounding; the walls, the ash and the grate share one material: one draw call)
+  const SOOT = { family: "clay", rough: 0.95, map: false };
+  const OW = W - 0.6, OH = H - 0.48, OD = D - 0.08;
+  const oy = 0.08;
+  const slab = (w, h, d, x, y, z) => b.part("#1e1714", at(new THREE.BoxGeometry(w, h, d), x, y, z), SOOT);
+  slab(OW, OH, 0.04, 0, oy + OH / 2, -OD / 2 + 0.02);
+  for (const sx of [-1, 1]) slab(0.04, OH, OD, sx * (OW / 2 - 0.02), oy + OH / 2, 0);
+  slab(OW, 0.04, OD, 0, oy + OH - 0.02, 0);
+  slab(OW - 0.04, 0.012, OD - 0.04, 0, oy + 0.006, 0);
   // The mantel shelf
   b.part("c2", at(b.box(W + 0.14, 0.07, D * 0.66, 0.025), 0, H - 0.035, 0.0), { family: "wood", finish: "lacquered" });
-  // Logs, crossed
-  for (const [x, r] of [[-0.12, 0.35], [0.1, -0.3], [0, 0]]) {
-    const log = turn(b.capsule(0.045, 0.32), Math.PI / 2, r, 0);
-    b.part("#6b4a34", at(log, x, 0.14 + (r === 0 ? 0.07 : 0), 0.0), { family: "wood", rough: 0.85 });
+  // An iron grate, and logs lying across it
+  for (const sx of [-1, 1]) b.part("#1e1714", b.tube([[sx * 0.2, oy, 0.1], [sx * 0.2, oy + 0.07, 0.08], [sx * 0.2, oy + 0.07, -0.1]], 0.008), SOOT);
+  b.part("#1e1714", at(turn(b.capsule(0.007, 0.4), 0, 0, Math.PI / 2), 0, oy + 0.07, 0.0), SOOT);
+  const on = b.state.on !== false;
+  for (const [x, z, y, r] of [[0, 0.06, 0.12, 0.08], [0.02, -0.07, 0.12, -0.06], [-0.01, 0.0, 0.2, 0.35]]) {
+    // (a capsule stands upright: laid along x first, then turned a little)
+    const log = turn(turn(b.capsule(0.042, 0.34), 0, 0, Math.PI / 2), 0, r, 0);
+    b.part(on ? "#4a3426" : "#6b4a34", at(log, x, oy + y - 0.02, z), { family: "wood", rough: 0.85 });
   }
-  if (b.state.on !== false) {
-    // Flames: three soft tongues that flicker (they glow and bloom; the room light comes from the practical light)
-    const flame = (h, x, z, color) => {
-      const g = b.lathe([[0, 0], [0.06, 0.03], [0.05, h * 0.5], [0.0, h]], [0, 0.02, 0.03, 0]);
-      const m = b.moving(color, g, { family: "emissive", intensity: 2.6 }, "");
-      m.position.set(x, 0.16, z);
-      return m;
-    };
-    const flames = [flame(0.3, 0, 0.02, "#ffb347"), flame(0.22, -0.09, 0.0, "#ff8542"), flame(0.24, 0.1, -0.01, "#ff9a4a")];
-    const core = flame(0.16, 0, 0.04, "#fff0b0");
-    b.onUpdate((dt, t, fx) => {
-      const k = fx?.reduced ? 0 : 1;
-      flames.forEach((f, i) => {
-        f.scale.set(1 + 0.08 * Math.sin(t * 9 + i) * k, 1 + 0.18 * Math.sin(t * 7.3 + i * 2) * k, 1);
-        f.rotation.z = 0.06 * Math.sin(t * 5 + i * 3) * k;
-      });
-      core.scale.y = 1 + 0.12 * Math.sin(t * 11) * k;
-    });
-  }
+  // The fire: flames, glowing embers, sparks and a warm glow (kit/fire.js); it lights the room through the practical
+  // light, which flickers with it
+  if (on) addFire(b, { x: 0, y: oy + 0.035, z: 0, width: OW * 0.72, depth: OD * 0.6, height: OH * 0.72, halo: [0, oy + OH * 0.35, D / 2 + 0.05] });
 }
 
 // A cat asleep, curled up, tail around its paws; its side rises and falls

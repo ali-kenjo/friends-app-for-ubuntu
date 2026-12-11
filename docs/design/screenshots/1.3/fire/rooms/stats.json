@@ -1,0 +1,112 @@
+{
+  "when": "2026-12-11T20:28:09.954Z",
+  "renderer": "SwiftShader (software WebGL)",
+  "stats": {
+    "lounge|low|16x9|dark": {
+      "calls": 105,
+      "triangles": 110891,
+      "ms": 1047,
+      "level": "low",
+      "meshes": 103
+    },
+    "library|low|16x9|dark": {
+      "calls": 78,
+      "triangles": 107231,
+      "ms": 1057,
+      "level": "low",
+      "meshes": 91
+    },
+    "rooftop|low|16x9|dark": {
+      "calls": 67,
+      "triangles": 83183,
+      "ms": 687,
+      "level": "low",
+      "meshes": 76
+    },
+    "cabin|low|16x9|dark": {
+      "calls": 83,
+      "triangles": 71653,
+      "ms": 691,
+      "level": "low",
+      "meshes": 86
+    },
+    "campfire|low|16x9|dark": {
+      "calls": 68,
+      "triangles": 82545,
+      "ms": 795,
+      "level": "low",
+      "meshes": 71
+    },
+    "lounge|medium|16x9|dark": {
+      "calls": 387,
+      "triangles": 574180,
+      "ms": 1808,
+      "level": "medium",
+      "meshes": 103
+    },
+    "library|medium|16x9|dark": {
+      "calls": 298,
+      "triangles": 567840,
+      "ms": 1814,
+      "level": "medium",
+      "meshes": 91
+    },
+    "rooftop|medium|16x9|dark": {
+      "calls": 241,
+      "triangles": 446314,
+      "ms": 1298,
+      "level": "medium",
+      "meshes": 76
+    },
+    "cabin|medium|16x9|dark": {
+      "calls": 302,
+      "triangles": 397304,
+      "ms": 1247,
+      "level": "medium",
+      "meshes": 86
+    },
+    "campfire|medium|16x9|dark": {
+      "calls": 246,
+      "triangles": 439534,
+      "ms": 1412,
+      "level": "medium",
+      "meshes": 71
+    },
+    "lounge|high|16x9|dark": {
+      "calls": 384,
+      "triangles": 778318,
+      "ms": 2122,
+      "level": "high",
+      "meshes": 103
+    },
+    "library|high|16x9|dark": {
+      "calls": 298,
+      "triangles": 753212,
+      "ms": 2076,
+      "level": "high",
+      "meshes": 91
+    },
+    "rooftop|high|16x9|dark": {
+      "calls": 241,
+      "triangles": 641694,
+      "ms": 1581,
+      "level": "high",
+      "meshes": 76
+    },
+    "cabin|high|16x9|dark": {
+      "calls": 302,
+      "triangles": 565448,
+      "ms": 1471,
+      "level": "high",
+      "meshes": 86
+    },
+    "campfire|high|16x9|dark": {
+      "calls": 246,
+      "triangles": 635030,
+      "ms": 1711,
+      "level": "high",
+      "meshes": 71
+    }
+  },
+  "errors": []
+}

@@ -332,6 +332,26 @@ Things that could not be verified here are listed under "Not verifiable here" at
   of that page that are pictures or diagrams, only real JPEGs (decodeJpeg), at most 60 a page; anything else keeps
   its labelled box. Item pictures are remembered by the item's content like the pages (D46). The save request may
   now be up to 48 MB (all local). Rotation of a picture is not shown in the PDF, as before.
+- **D49 A fire that burns (session 4, the owner's request "fire effects for the fireplace").** The fireplace had
+  flames, but they stood inside the one dark box that drew its opening, so no fire was ever seen. (a) The firebox is
+  open: a back, sides and a top of sooty brick, ash, an iron grate and logs lying across (plain boxes and one
+  material: hidden edges need no rounding). (b) `room/render/kit/fire.js` `addFire` is one fire for the fireplace and
+  the fire pit: flames are crossed planes drawn by a noise shader (additive, no depth writes, all tongues one mesh);
+  embers are faceted coals (80 triangles each) with a slow glowing-patches shader; sparks are points that rise and fade,
+  computed in the shader (no CPU work per frame), from Medium up; a warm halo sprite from Medium up. Shared materials
+  and the halo texture are kept (`userData.shared`); fire parts cast and take no shadow (`userData.noShadow`, kit
+  `finish`). One clock drives every fire. (c) The light it throws is the asset's practical light, which now flickers
+  (catalog `light.flicker`: fireplace and fire pit 0.3, candles 0.12; RoomRenderer.update multiplies its base by
+  `flicker(t)`, 1 − amount … 1); the fireplace's light moved into the opening so the fire lights its own firebox.
+  (d) Reduced motion: flames and embers hold still, no sparks, a steady light. (e) Cost, `room-shots fire` vs B2
+  (Low / Medium / High, calls / triangles): Living room −2/−0.2k, −2/−4.3k, −5/−4.9k; Library +1/0, +1/−2.4k,
+  +1/−2.8k; Rooftop and Campfire −1/−0.3k, −2/−4.4k, −2/−5.9k; Cabin −2/−0.2k, −5/−5.2k, −5/−4.9k (the old flames
+  were four meshes, now one). The fire pit's flames are at most 0.4 m so it keeps its catalog size. (f) Flames, sparks
+  and the halo can't be clicked (`raycast` off): a click goes through light to what's behind it (a spark, a point,
+  caught clicks a metre around it). (g) The free camera's board-picture tests frame the board from its front after
+  sending the robot home: "show me the board" framing swings round a robot in the way, which (depending on where its
+  idle walk left it) could leave the board edge-on; seen twice in a row after this change, though render times in the
+  room views are unchanged (`room-shots fire` ms vs B2).
 
 ---
 
