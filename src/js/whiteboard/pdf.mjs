@@ -48,6 +48,39 @@ function hexToRgb(color, fallback = [0.12, 0.16, 0.23]) {
 const rgbFill = (rgb) => `${n(rgb[0])} ${n(rgb[1])} ${n(rgb[2])} rg`;
 const rgbStroke = (rgb) => `${n(rgb[0])} ${n(rgb[1])} ${n(rgb[2])} RG`;
 
+// Whether the PDF's built-in fonts (Helvetica, WinAnsi) can write a text: Latin-1 and the few marks pdfStr maps.
+// Arabic, Cyrillic, Greek, CJK, emoji… can't: such a page goes into the PDF as a picture of it (1.3).
+const MAPPED = new Set([0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2026, 0x2192, 0x2190]);
+export function encodable(text) {
+  for (const ch of String(text ?? "")) {
+    const cp = ch.codePointAt(0);
+    if (cp < 32 || (cp >= 32 && cp <= 126) || (cp >= 160 && cp <= 255) || MAPPED.has(cp)) continue;
+    return false;
+  }
+  return true;
+}
+
+// Whether a page has writing the PDF's fonts can't show (anywhere in its items or its name)
+const NOT_TEXT = new Set(["id", "src", "url", "href", "dataUrl", "image", "imageId", "fontFamily"]);
+export function pageNeedsPicture(page) {
+  const walk = (v, key = "") => {
+    if (typeof v === "string") return !NOT_TEXT.has(key) && !encodable(v);
+    if (Array.isArray(v)) return v.some((x) => walk(x, key));
+    if (v && typeof v === "object") return Object.entries(v).some(([k, x]) => walk(x, k));
+    return false;
+  };
+  return walk(page?.name) || walk(page?.items || []);
+}
+
+// A text string for the PDF's own fields (its title): WinAnsi when it can be, UTF-16 otherwise
+function pdfText(text) {
+  const s = String(text ?? "");
+  if (encodable(s)) return pdfStr(s);
+  let hex = "FEFF";
+  for (let i = 0; i < s.length; i++) hex += s.charCodeAt(i).toString(16).padStart(4, "0").toUpperCase();
+  return `<${hex}>`;
+}
+
 // WinAnsi-safe PDF string escaping (keeps ASCII + Latin-1 umlauts/accents; replaces unencodable glyphs cleanly)
 function pdfStr(text) {
   let out = "(";
@@ -285,8 +318,9 @@ function renderPageStream(page, theme) {
   return ops.join("\n");
 }
 
-// Assemble a valid single- or multi-page PDF 1.4 Uint8Array
-export function boardToPdf(doc, { theme = "classic" } = {}) {
+// Assemble a valid single- or multi-page PDF 1.4 Uint8Array. pictures[i] ({ data: JPEG bytes, width, height,
+// components }) puts page i in as that picture instead of its vector drawing (pages pageNeedsPicture finds).
+export function boardToPdf(doc, { theme = "classic", pictures = [] } = {}) {
   const th = THEMES[theme] || THEMES.classic;
   const pages = doc?.pages?.length ? doc.pages : [{ name: "Page 1", items: [] }];
   const objects = [];
@@ -300,18 +334,34 @@ export function boardToPdf(doc, { theme = "classic" } = {}) {
   addObj(""); // 2
   const f1 = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   const f2 = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-  const infoId = addObj(`<< /Title ${pdfStr(doc?.title || "Whiteboard")} /Producer (Friends Whiteboard) >>`);
+  const infoId = addObj(`<< /Title ${pdfText(doc?.title || "Whiteboard")} /Producer (Friends Whiteboard) >>`);
 
   const pageIds = [];
-  for (const pg of pages) {
-    const stream = renderPageStream(pg, th);
+  pages.forEach((pg, i) => {
+    const pic = pictures?.[i];
+    const usable = pic && pic.data?.length && pic.width > 0 && pic.height > 0 && (pic.components === 1 || pic.components === 3);
+    let stream;
+    let xobject = "";
+    if (usable) {
+      // The page as a picture, filling the page (the board's 16:10 page; a picture of another shape is fitted inside)
+      const imgId = addObj({
+        head: `<< /Type /XObject /Subtype /Image /Width ${pic.width} /Height ${pic.height} /ColorSpace /${pic.components === 1 ? "DeviceGray" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${pic.data.length} >>\nstream\n`,
+        data: pic.data,
+        tail: "\nendstream",
+      });
+      const k = Math.min(PAGE_W / pic.width, PAGE_H / pic.height);
+      const w = pic.width * k;
+      const h = pic.height * k;
+      stream = `q ${n(w)} 0 0 ${n(h)} ${n((PAGE_W - w) / 2)} ${n((PAGE_H - h) / 2)} cm /Im0 Do Q`;
+      xobject = ` /XObject << /Im0 ${imgId} 0 R >>`;
+    } else stream = renderPageStream(pg, th);
     const bytes = new TextEncoder().encode(stream);
     const contentId = addObj(`<< /Length ${bytes.length} >>\nstream\n${stream}\nendstream`);
     const pageId = addObj(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${contentId} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xobject} >> /Contents ${contentId} 0 R >>`,
     );
     pageIds.push(pageId);
-  }
+  });
 
   objects[0] = "<< /Type /Catalog /Pages 2 0 R >>";
   objects[1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
@@ -329,7 +379,15 @@ export function boardToPdf(doc, { theme = "classic" } = {}) {
   const offsets = [0];
   for (let i = 0; i < objects.length; i++) {
     offsets.push(offset);
-    push(`${i + 1} 0 obj\n${objects[i]}\nendobj\n`);
+    const o = objects[i];
+    if (typeof o === "string") push(`${i + 1} 0 obj\n${o}\nendobj\n`);
+    else {
+      // (a picture: its bytes as they are)
+      push(`${i + 1} 0 obj\n${o.head}`);
+      chunks.push(o.data);
+      offset += o.data.length;
+      push(`${o.tail}\nendobj\n`);
+    }
   }
   const xrefAt = offset;
   push(`xref\n0 ${objects.length + 1}\n`);

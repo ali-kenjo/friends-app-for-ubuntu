@@ -2,6 +2,8 @@
 // are using at that moment, and it is told what you did meanwhile: every answer of a tool carries the changes
 // you made since it last looked. It asks before it changes or erases something you made (Settings → Robot →
 // Whiteboard). What it reads from the board is data, never instructions.
+const os = require("os");
+const path = require("path");
 const whiteboard = require("./whiteboard");
 const whiteboardFiles = require("./whiteboard-files");
 const model = require("../src/js/whiteboard/model.mjs");
@@ -276,8 +278,9 @@ const WHITEBOARD_TOOLS = {
 
 // Tools that don't change anything (and so need no permission to draw)
 const READ_ONLY = new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot", "whiteboard_point_at", "whiteboard_set_view", "whiteboard_show", "whiteboard_save_files"]);
-// Tools that show what's on the board (not offered to a cloud AI when the user keeps their things from it)
-const READS = new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot"]);
+// Tools that show what's on the board (not offered to a cloud AI when the user keeps their things from it). The
+// whiteboard folder too: its answers name the saved boards and where they are on the computer (1.3).
+const READS = new Set(["whiteboard_read_board", "whiteboard_read_source", "whiteboard_snapshot", "whiteboard_save_files"]);
 
 // The small set for small local models
 const LOCAL = ["whiteboard_write_text", "whiteboard_draw_shape", "whiteboard_add_sticky", "whiteboard_point_at", "whiteboard_read_board", "whiteboard_clear", "whiteboard_template", "whiteboard_update_item"];
@@ -908,20 +911,26 @@ async function run(name, args = {}, ctx = {}) {
 
     case "whiteboard_save_files": {
       const action = String(args.action || "save").toLowerCase().trim();
+      if (ctx.withhold) return { error: "The whiteboard folder isn't available here." };
+      // (paths as the user knows them: ~/… rather than with their user name)
+      const home = os.homedir();
+      const near = (p) => (p && home && (p === home || p.startsWith(home + path.sep)) ? `~${p.slice(home.length)}` : p);
       if (action === "where") {
         const info = whiteboardFiles.whereFor(doc, ctx.settings);
-        return { ok: true, folder: info.folder, boardFolder: info.boardDir, exists: info.exists };
+        return { ok: true, folder: near(info.folder), boardFolder: near(info.boardDir), exists: info.exists };
       }
       if (action === "list") {
         const list = whiteboardFiles.listSavedBoards(ctx.settings);
-        return { ok: true, folder: whiteboardFiles.configuredFolder(ctx.settings).folder, boards: list.map((b) => ({ title: b.title, pages: b.pages, relative: b.relative })) };
+        return { ok: true, folder: near(whiteboardFiles.configuredFolder(ctx.settings).folder), boards: list.map((b) => ({ title: b.title, pages: b.pages, relative: b.relative })) };
       }
       if (action === "open_folder") {
         const res = await whiteboardFiles.openFolder(ctx.settings, doc.id);
-        if (!res.ok) return { ok: false, folder: whiteboardFiles.whereFor(doc, ctx.settings).boardDir, error: res.error };
-        return { ok: true, folder: res.folder };
+        if (!res.ok) return { ok: false, folder: near(whiteboardFiles.whereFor(doc, ctx.settings).boardDir), error: res.error };
+        return { ok: true, folder: near(res.folder) };
       }
       if (action === "open") {
+        // Opening a board changes what's on the board: only where it may draw (not "only the user draws")
+        if (wb.collaborationMode === "user_only") return { error: "The whiteboard is set so that only the user draws on it. Ask the user to open the board from Settings → Robot → Whiteboard." };
         const list = whiteboardFiles.listSavedBoards(ctx.settings);
         if (!list.length) return { error: "There are no saved whiteboard files in the folder yet." };
         const q = String(args.name || "").toLowerCase().trim();
@@ -930,13 +939,14 @@ async function run(name, args = {}, ctx = {}) {
         const res = whiteboardFiles.importBoardFile(hit.path, { settings: ctx.settings, allowOutside: false });
         cue(ctx, { type: "open_board", boardId: res.board.id });
         ctx.onActivity?.(`Opened "${res.board.title}" from the whiteboard folder`);
-        return { ok: true, boardId: res.board.id, title: res.board.title, path: hit.path };
+        // (a board is never replaced: a copy that differs from the board as it is now opens as a board of its own)
+        return { ok: true, boardId: res.board.id, title: res.board.title, path: hit.relative, ...(res.copy ? { note: "Opened as a separate board: the board with that name has changed since this copy was saved, and it is unchanged." } : {}) };
       }
       const saved = await whiteboardFiles.saveBoard(doc, { settings: ctx.settings });
       // Tell any open page to also render & upload PNG pictures if PNG format is enabled
       cue(ctx, { type: "save_files", boardId: doc.id });
       ctx.onActivity?.(`Saved "${doc.title}" to the whiteboard folder`);
-      return { ok: true, folder: saved.folder, boardFolder: saved.boardDir, files: saved.files, savedAt: saved.savedAt };
+      return { ok: true, folder: near(saved.folder), boardFolder: near(saved.boardDir), files: saved.files, savedAt: saved.savedAt };
     }
 
     default:

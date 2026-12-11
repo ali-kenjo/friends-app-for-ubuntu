@@ -913,7 +913,7 @@ const routes = [
     const doc = whiteboard.get(id);
     if (!doc) notFound("Whiteboard not found");
     const b = await readJson(req, 25 * 1024 * 1024);
-    return whiteboardFiles.saveBoard(doc, { settings: settings.get(), pngs: Array.isArray(b.pngs) ? b.pngs : [] });
+    return whiteboardFiles.saveBoard(doc, { settings: settings.get(), pngs: Array.isArray(b.pngs) ? b.pngs : [], pdfPictures: Array.isArray(b.pdfPictures) ? b.pdfPictures : [] });
   }],
   ["GET", /^\/api\/whiteboards\/([\w-]+)$/, (req, id) => whiteboard.get(id) || notFound("Whiteboard not found")],
   ["PUT", /^\/api\/whiteboards\/([\w-]+)$/, async (req, id) => whiteboard.save(id, await readJson(req))],

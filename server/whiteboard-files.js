@@ -193,28 +193,118 @@ function atomicWrite(root, filePath, data) {
   return target;
 }
 
-// Choose a unique subfolder under root for a board doc (by title; disambiguated with short id on clash)
-function boardSubdir(root, doc) {
-  const base = safeName(doc.title, "Whiteboard");
-  const candidate = path.join(root, base);
+// Which boards a folder holds: "missing" (no such folder), "none" (a folder without a board), "mine" (this board's),
+// "other" (another board's)
+function boardIdsIn(dir) {
+  const out = [];
+  let files;
   try {
-    const st = fs.lstatSync(candidate);
-    if (st.isDirectory() && !st.isSymbolicLink()) {
-      // Check if an existing .friends-board inside belongs to a different board id
-      const files = fs.readdirSync(candidate).filter((f) => f.endsWith(".friends-board"));
-      for (const f of files) {
-        try {
-          const raw = JSON.parse(fs.readFileSync(path.join(candidate, f), "utf8"));
-          const existingId = raw?.board?.id || raw?.id;
-          if (existingId && existingId !== doc.id) {
-            const suffix = String(doc.id || "board").replace(/[^\w-]/g, "").slice(-6) || "2";
-            return { dir: path.join(root, `${base} (${suffix})`), name: base };
-          }
-        } catch {}
-      }
+    const st = fs.lstatSync(dir);
+    if (st.isSymbolicLink() || !st.isDirectory()) return null;
+    files = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const f of files) {
+    if (!f.isFile() || f.isSymbolicLink() || !f.name.endsWith(".friends-board")) continue;
+    try {
+      const full = path.join(dir, f.name);
+      if (fs.statSync(full).size > MAX_IMPORT_FILE) continue;
+      const raw = JSON.parse(fs.readFileSync(full, "utf8"));
+      const id = raw?.board?.id || raw?.id;
+      if (id) out.push({ id, base: f.name.slice(0, -".friends-board".length) });
+    } catch {}
+  }
+  return out;
+}
+function ownerOf(dir, id) {
+  const found = boardIdsIn(dir);
+  if (!found) return "missing";
+  if (!found.length) return "none";
+  return found.some((b) => b.id === id) ? "mine" : "other";
+}
+
+// Where each board was saved last (board id → folder), checked before it's used; filled by saves and listings
+const knownDirs = new Map();
+
+// A board's folder from before (its title changed since): { dir, base } or null
+function findBoardDir(root, id) {
+  const known = knownDirs.get(id);
+  if (known && path.dirname(known) === path.resolve(root)) {
+    const hit = (boardIdsIn(known) || []).find((b) => b.id === id);
+    if (hit) return { dir: known, base: hit.base };
+  }
+  let dirs = [];
+  try {
+    if (fs.lstatSync(root).isSymbolicLink()) return null;
+    dirs = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const d of dirs) {
+    if (!d.isDirectory() || d.isSymbolicLink()) continue;
+    const dir = path.join(root, d.name);
+    for (const b of boardIdsIn(dir) || []) {
+      if (!knownDirs.has(b.id)) knownDirs.set(b.id, dir);
+      if (b.id === id) return { dir, base: b.base };
     }
-  } catch {}
-  return { dir: candidate, name: base };
+  }
+  return null;
+}
+
+// A board's subfolder under root, named after its title (with a short id when another board has that name).
+// A board keeps one folder: when its title changed, its old folder is found by id and (with move) renamed.
+// Returns { dir, name, oldBase } (oldBase: the file names it had before, to tidy up after saving).
+function boardSubdir(root, doc, { move = false } = {}) {
+  const base = safeName(doc.title, "Whiteboard");
+  const suffix = String(doc.id || "board").replace(/[^\w-]/g, "").slice(-6) || "2";
+  const plain = path.join(root, base);
+  const suffixed = path.join(root, `${base} (${suffix})`);
+  for (const dir of [plain, suffixed]) if (ownerOf(dir, doc.id) === "mine") return { dir, name: base, oldBase: oldBaseIn(dir, doc.id, base) };
+  const free = (dir) => ["missing", "none"].includes(ownerOf(dir, doc.id));
+  const want = free(plain) ? plain : suffixed;
+  const old = findBoardDir(root, doc.id);
+  if (!old) return { dir: want, name: base, oldBase: null };
+  if (move && !fs.existsSync(want)) {
+    assertInside(root, old.dir);
+    assertInside(root, want);
+    fs.renameSync(old.dir, want);
+    knownDirs.set(doc.id, want);
+    return { dir: want, name: base, oldBase: old.base };
+  }
+  // (the new name is taken by a folder of yours: it stays in its folder, with the new file names)
+  return { dir: old.dir, name: base, oldBase: old.base };
+}
+function oldBaseIn(dir, id, base) {
+  const hit = (boardIdsIn(dir) || []).find((b) => b.id === id && b.base !== base);
+  return hit ? hit.base : null;
+}
+
+// After a save: the files this board had under its old name, and pictures of pages it no longer has, go
+// (only the names Friends writes, only plain files inside the board's folder)
+function removeStale(root, boardDir, { name, oldBase, pages }) {
+  const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const own = (base) => new RegExp(`^${esc(base)}(\\.friends-board|\\.md|\\.pdf| - page (\\d+)\\.(png|svg))$`);
+  const oldRe = oldBase && oldBase !== name ? own(oldBase) : null;
+  const newRe = own(name);
+  let files = [];
+  try {
+    files = fs.readdirSync(boardDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const removed = [];
+  for (const f of files) {
+    if (!f.isFile() || f.isSymbolicLink()) continue;
+    const mine = newRe.exec(f.name);
+    const stale = (oldRe && oldRe.test(f.name)) || (mine && mine[2] && Number(mine[2]) > pages);
+    if (!stale) continue;
+    try {
+      fs.rmSync(assertInside(root, path.join(boardDir, f.name)), { force: true });
+      removed.push(f.name);
+    } catch {}
+  }
+  return removed;
 }
 
 function writeHistory(root, boardDir, payload, mode, now = new Date()) {
@@ -262,8 +352,38 @@ function decodePng(item) {
   return buf;
 }
 
+// A JPEG picture of a page for the PDF: { data, width, height, components } (null: not a usable JPEG)
+const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
+function decodeJpeg(item) {
+  if (!item || typeof item !== "string") return null;
+  const b64 = item.replace(/^data:image\/jpeg;base64,/, "");
+  if (b64.length > MAX_SINGLE_FILE * 1.4) return null;
+  const buf = Buffer.from(b64, "base64");
+  if (buf.length < 64 || buf.length > MAX_SINGLE_FILE || !buf.subarray(0, 3).equals(JPEG_MAGIC)) return null;
+  // Its size and colours from the frame header (SOF0…SOF15, not DHT/JPG/DAC)
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1];
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    const len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      const height = buf.readUInt16BE(i + 5);
+      const width = buf.readUInt16BE(i + 7);
+      const components = buf[i + 9];
+      if (!width || !height || width > 8192 || height > 8192 || ![1, 3].includes(components)) return null;
+      return { data: new Uint8Array(buf), width, height, components };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+
 // Save a board to its subfolder under the configured folder
-async function saveBoard(doc, { settings, pngs = [], now = new Date() } = {}) {
+async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], now = new Date() } = {}) {
   if (!doc || !doc.id) throw new Error("Whiteboard not found.");
   const wb = settings?.whiteboard || {};
   const { folder: root } = configuredFolder(settings);
@@ -274,8 +394,9 @@ async function saveBoard(doc, { settings, pngs = [], now = new Date() } = {}) {
     svg: wb.filesFormats?.svg === true,
   };
   const historyMode = ["none", "daily", "every"].includes(wb.filesHistory) ? wb.filesHistory : "daily";
-  const { dir: boardDir, name } = boardSubdir(root, doc);
+  const { dir: boardDir, name, oldBase } = boardSubdir(root, doc, { move: true });
   ensureDirSafe(root, boardDir);
+  knownDirs.set(doc.id, boardDir);
 
   const { md, pdf, render } = await loadEsm();
   const savedAt = now.toISOString();
@@ -290,9 +411,11 @@ async function saveBoard(doc, { settings, pngs = [], now = new Date() } = {}) {
     written.push(atomicWrite(root, path.join(boardDir, `${name}.md`), md.boardToMarkdown(doc)));
   }
 
-  // 3. .pdf (real multi-page vector PDF)
+  // 3. .pdf (real multi-page vector PDF; a page with writing its fonts can't show, like Arabic, is a picture of the
+  // page when the page sent one: pdf.mjs pageNeedsPicture)
   if (formats.pdf) {
-    written.push(atomicWrite(root, path.join(boardDir, `${name}.pdf`), pdf.boardToPdf(doc, { theme: "classic" })));
+    const pictures = (doc.pages || []).map((_, i) => decodeJpeg(Array.isArray(pdfPictures) ? pdfPictures[i] : null));
+    written.push(atomicWrite(root, path.join(boardDir, `${name}.pdf`), pdf.boardToPdf(doc, { theme: "classic", pictures })));
   }
 
   // 4. PNG per page (when rendered by the page and supplied)
@@ -313,6 +436,9 @@ async function saveBoard(doc, { settings, pngs = [], now = new Date() } = {}) {
 
   // 6. Optional history snapshot
   const histFile = writeHistory(root, boardDir, boardPayload, historyMode, now);
+
+  // 7. Its files under an old title, and pictures of pages that are gone
+  removeStale(root, boardDir, { name, oldBase, pages: (doc.pages || []).length || 1 });
 
   return { ok: true, folder: root, boardDir, files: written.map((f) => path.basename(f)), history: histFile ? path.basename(histFile) : null, savedAt };
 }
@@ -376,7 +502,16 @@ function listSavedBoards(settings) {
       } catch {}
     }
   }
-  return out.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  // One entry per board, its newest copy (a folder left from before can hold an older one)
+  out.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const seen = new Set();
+  return out.filter((b) => {
+    if (!b.id) return true;
+    if (seen.has(b.id)) return false;
+    seen.add(b.id);
+    if (b.folder !== root) knownDirs.set(b.id, b.folder);
+    return true;
+  });
 }
 
 // Import a .friends-board JSON payload into the whiteboard store and make it the active board
@@ -386,17 +521,17 @@ function importBoardData(raw) {
   if (!doc || typeof doc !== "object" || !Array.isArray(doc.pages)) {
     throw new Error("That file doesn't look like a Friends whiteboard.");
   }
-  // If a board with that id already exists, update it; otherwise create a new board and save the imported content
+  // The same board, unchanged since the file was saved: it's just shown. Anything else (another board, or this board
+  // with other content: an older copy, a history snapshot) opens as a board of its own; a board is never replaced.
   const existing = doc.id && /^[\w-]{1,64}$/.test(doc.id) ? whiteboard.get(doc.id) : null;
-  let saved;
-  if (existing) {
-    saved = whiteboard.save(existing.id, { ...doc, id: existing.id });
-  } else {
-    const created = whiteboard.create({ title: doc.title || "Imported whiteboard", author: "user" });
-    saved = whiteboard.save(created.id, { ...doc, id: created.id });
+  if (existing && JSON.stringify(existing.pages) === JSON.stringify(doc.pages)) {
+    whiteboard.setCurrent(existing.id);
+    return { ok: true, board: existing, same: true };
   }
+  const created = whiteboard.create({ title: doc.title || "Imported whiteboard", author: "user" });
+  const saved = whiteboard.save(created.id, { ...doc, id: created.id });
   whiteboard.setCurrent(saved.id);
-  return { ok: true, board: saved };
+  return { ok: true, board: saved, copy: Boolean(existing) };
 }
 
 // Import a .friends-board file from disk (inside the configured folder unless allowOutside is explicitly true for OS file-open)

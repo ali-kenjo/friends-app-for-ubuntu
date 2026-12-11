@@ -195,6 +195,11 @@ worktree snapshot (see Gotchas) so editing can go on.
       chalkboard/easel/pinboard since step 9). Fixed with picture UVs while a board shows a picture (D44);
       `test/room-board-surface.test.js` + browser test "the room's board shows your board the right way"
       (`freecam.test.js`, screenshot `board-shows-your-board.png`), which fails without the fix.
+- [x] 14.8 Review of the whiteboard folder (e2905a3), fixes (D45): opening never replaces a board; the AI's "open"
+      only where it may draw, the folder tool withheld with the board; one folder per board across renames; picture
+      pages in the PDF for Arabic and other scripts; the page saves the board asked for. `test/whiteboard-files.test.js`
+      (+5), `test/e2e/whiteboard-folder.test.js` (+1, `whiteboard-pdf-arabic-page.jpg`); PDF checked with poppler.
+      Left for later (review nits): auto-save draws every page on each save; folder errors and the picker title in English.
 
 ---
 
@@ -239,4 +244,4 @@ steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12
 steps 7–11 (hit usage limit before committing step 11, after starting 12.1 planner). Session 3 (Antigravity,
 2026-12-10 19:45): started at 6c512d4 (fixed board-performer camera framing and freecam e2e setup, committing step 11
 and continuing steps 12–14). (Session 2 was still running then, in the same checkout: two tools at once clash; take
-turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7).
+turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8).

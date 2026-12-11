@@ -19,6 +19,9 @@ const whiteboardTools = require("../server/whiteboard-tools");
 const settings = require("../server/settings");
 const { start, setDesktopWhiteboard } = require("../server/server");
 
+// A small JPEG (16 x 10): a page picture for the PDF
+const TINY_JPEG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAKABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDgKKKK+eP2E//Z";
+
 // Minimal valid 1x1 PNG
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -208,5 +211,89 @@ describe("Whiteboard folder (1.3, B.5)", () => {
     const rOpen = await whiteboardTools.run("whiteboard_save_files", { action: "open", name: "Project Alpha" }, ctx);
     assert.equal(rOpen.ok, true);
     assert.equal(rOpen.title, "Project Alpha");
+  });
+  test("opening a saved board never replaces the board: the same board is shown, a copy that differs opens on its own", async () => {
+    const b = whiteboard.create({ title: "Review copy", author: "user" });
+    whiteboard.apply(b.id, [{ op: "add", page: whiteboard.get(b.id).pages[0].id, item: { type: "text", x: 10, y: 10, text: "First" } }], { actor: "user" });
+    const saved = await whiteboardFiles.saveBoard(whiteboard.get(b.id), { settings: settings.get() });
+    const file = path.join(saved.boardDir, "Review copy.friends-board");
+    const same = whiteboardFiles.importBoardFile(file, { settings: settings.get() });
+    assert.equal(same.board.id, b.id);
+    assert.equal(same.same, true);
+    // The board changes after the save: opening the older file doesn't undo that
+    whiteboard.apply(b.id, [{ op: "add", page: whiteboard.get(b.id).pages[0].id, item: { type: "text", x: 10, y: 200, text: "Second" } }], { actor: "user" });
+    const older = whiteboardFiles.importBoardFile(file, { settings: settings.get() });
+    assert.equal(older.copy, true);
+    assert.notEqual(older.board.id, b.id);
+    assert.equal(whiteboard.get(b.id).pages[0].items.length, 2, "the board keeps its newer content");
+    assert.equal(older.board.pages[0].items.length, 1);
+  });
+
+  test("a renamed board keeps one folder; files under its old name and pictures of pages it lost go", async () => {
+    const c = whiteboard.create({ title: "Old name", author: "user" });
+    whiteboard.apply(c.id, [{ op: "page_add", page: { name: "Two" } }], { actor: "user" });
+    await whiteboardFiles.saveBoard(whiteboard.get(c.id), { settings: settings.get() });
+    assert.ok(fs.existsSync(path.join(outDir, "Old name", "Old name - page 2.svg")));
+    whiteboard.patch(c.id, { title: "New name" });
+    whiteboard.apply(c.id, [{ op: "page_remove", page: whiteboard.get(c.id).pages[1].id }], { actor: "user" });
+    const saved = await whiteboardFiles.saveBoard(whiteboard.get(c.id), { settings: settings.get() });
+    assert.equal(saved.boardDir, path.join(outDir, "New name"));
+    assert.equal(fs.existsSync(path.join(outDir, "Old name")), false, "the old folder was renamed");
+    const files = fs.readdirSync(saved.boardDir);
+    assert.ok(files.includes("New name.friends-board") && files.includes("New name.md") && files.includes("New name - page 1.svg"));
+    assert.ok(!files.some((f) => f.startsWith("Old name")), files.join(", "));
+    assert.ok(!files.includes("New name - page 2.svg"), "the removed page's picture is gone");
+    // (a file of yours in there stays)
+    fs.writeFileSync(path.join(saved.boardDir, "my notes.txt"), "mine");
+    await whiteboardFiles.saveBoard(whiteboard.get(c.id), { settings: settings.get() });
+    assert.ok(fs.existsSync(path.join(saved.boardDir, "my notes.txt")));
+    assert.equal(whiteboardFiles.listSavedBoards(settings.get()).filter((x) => x.id === c.id).length, 1);
+  });
+
+  test("a stale copy left in another folder is listed once (the newest)", async () => {
+    const d = whiteboard.create({ title: "Listed once", author: "user" });
+    const saved = await whiteboardFiles.saveBoard(whiteboard.get(d.id), { settings: settings.get() });
+    const stale = path.join(outDir, "Somewhere else");
+    fs.mkdirSync(stale, { recursive: true });
+    const payload = JSON.parse(fs.readFileSync(path.join(saved.boardDir, "Listed once.friends-board"), "utf8"));
+    payload.board.updatedAt = 1;
+    fs.writeFileSync(path.join(stale, "Listed once.friends-board"), JSON.stringify(payload));
+    const hits = whiteboardFiles.listSavedBoards(settings.get()).filter((x) => x.id === d.id);
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].folder, saved.boardDir);
+  });
+
+  test("a page with writing the PDF fonts can't show (Arabic, emoji) goes into the PDF as a picture of it", async () => {
+    assert.equal(pdfMod.pageNeedsPicture({ items: [{ type: "text", text: "Grüße, café – “quotes” …" }] }), false);
+    assert.equal(pdfMod.pageNeedsPicture({ items: [{ type: "text", text: "خطة الأسبوع" }] }), true);
+    assert.equal(pdfMod.pageNeedsPicture({ items: [{ type: "sticky", text: "ok 👍" }] }), true);
+    assert.equal(pdfMod.pageNeedsPicture({ name: "Привет", items: [] }), true);
+    assert.equal(pdfMod.pageNeedsPicture({ items: [{ id: "ünïcode-id", type: "text", text: "plain" }] }), false);
+    const e = whiteboard.create({ title: "خطة", author: "user" });
+    whiteboard.apply(e.id, [{ op: "add", page: whiteboard.get(e.id).pages[0].id, item: { type: "text", x: 10, y: 10, text: "خطة الأسبوع" } }], { actor: "user" });
+    const saved = await whiteboardFiles.saveBoard(whiteboard.get(e.id), { settings: settings.get(), pdfPictures: [TINY_JPEG] });
+    const pdf = fs.readFileSync(path.join(saved.boardDir, "خطة.pdf"));
+    const text = pdf.toString("latin1");
+    assert.match(text, /\/Subtype \/Image \/Width 16 \/Height 10 .*\/DCTDecode/);
+    assert.match(text, /\/Im0 Do/);
+    assert.ok(pdf.includes(Buffer.from(TINY_JPEG.split(",")[1], "base64")), "the picture's bytes as they are");
+    assert.match(text, /\/Title <FEFF/, "the title in Unicode");
+    // Something that isn't a JPEG is ignored: the page is drawn as before
+    const again = await whiteboardFiles.saveBoard(whiteboard.get(e.id), { settings: settings.get(), pdfPictures: [`data:image/jpeg;base64,${TINY_PNG.toString("base64")}`] });
+    assert.doesNotMatch(fs.readFileSync(path.join(again.boardDir, "خطة.pdf")).toString("latin1"), /DCTDecode/);
+  });
+
+  test("the AI's folder tool: not offered or used where the board is kept from it; opening needs a board it may draw on", async () => {
+    const withheld = whiteboardTools.declarations(settings.get(), { withhold: true }).map((t) => t.name);
+    assert.ok(!withheld.includes("whiteboard_save_files"));
+    const kept = await whiteboardTools.run("whiteboard_save_files", { action: "list" }, { settings: settings.get(), withhold: true });
+    assert.ok(kept.error);
+    const userOnly = { ...settings.get(), whiteboard: { ...settings.get().whiteboard, collaborationMode: "user_only" } };
+    const before = whiteboard.current();
+    const r = await whiteboardTools.run("whiteboard_save_files", { action: "open", name: "Review copy" }, { settings: userOnly });
+    assert.ok(r.error);
+    assert.equal(whiteboard.current().id, before.id, "nothing was opened");
+    // Saving and looking where are still fine there
+    assert.equal((await whiteboardTools.run("whiteboard_save_files", { action: "where" }, { settings: userOnly })).ok, true);
   });
 });

@@ -5088,4 +5088,5 @@ export default {
   "Couldn't open the folder.": "Der Ordner konnte nicht geöffnet werden.",
   "Couldn't open that board.": "Diese Tafel konnte nicht geöffnet werden.",
   "That file doesn't look like a Friends whiteboard.": "Diese Datei sieht nicht nach einer Friends-Tafel aus.",
+  "Opened {title} as a separate board. Your board with that name is unchanged.": "{title} wurde als eigene Tafel geöffnet. Deine Tafel mit diesem Namen bleibt unverändert.",
 };

@@ -100,4 +100,27 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
     }
     assert.deepEqual(problems, []);
   });
+  test("saving another board than the one shown saves that one; an Arabic page goes into the PDF as a picture of it", async () => {
+    settings.patch({ ui: { language: "en" } });
+    await page.reload({ waitUntil: "networkidle2" });
+    const shown = await page.evaluate(async () => (await import("/js/whiteboard/store.js")).board.doc?.id);
+    const other = whiteboard.create({ title: "Weekly plan", author: "user" });
+    whiteboard.apply(other.id, [{ op: "add", page: other.pages[0].id, item: { id: "ar1", type: "text", x: 140, y: 160, width: 900, height: 120, fontSize: 64, text: "خطة الأسبوع" } }]);
+    assert.notEqual(other.id, shown);
+    const mainPng = path.join(outDir, "Main Whiteboard", "Main Whiteboard - page 1.png");
+    const mainBefore = fs.existsSync(mainPng) ? fs.statSync(mainPng).mtimeMs : 0;
+    // (as the AI's whiteboard_save_files does: the page is told which board)
+    const res = await page.evaluate(async (id) => (await import("/js/whiteboard/files.js")).saveBoardFiles({ id, quiet: true }), other.id);
+    assert.ok(res?.ok, "saved");
+    const sub = path.join(outDir, "Weekly plan");
+    assert.ok(fs.existsSync(path.join(sub, "Weekly plan - page 1.png")), "its own page picture");
+    assert.equal(fs.existsSync(mainPng) ? fs.statSync(mainPng).mtimeMs : 0, mainBefore, "the board shown wasn't saved instead");
+    const pdf = fs.readFileSync(path.join(sub, "Weekly plan.pdf"));
+    assert.match(pdf.toString("latin1"), /\/DCTDecode/, "the Arabic page is a picture in the PDF");
+    // The picture itself, to look at
+    const start = pdf.indexOf(Buffer.from([0xff, 0xd8, 0xff]));
+    const end = pdf.indexOf(Buffer.from("\nendstream"), start);
+    fs.writeFileSync(path.join(SHOTS, "whiteboard-pdf-arabic-page.jpg"), pdf.subarray(start, end));
+    assert.deepEqual(problems, []);
+  });
 });

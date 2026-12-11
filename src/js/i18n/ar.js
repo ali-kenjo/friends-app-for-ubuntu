@@ -5088,4 +5088,5 @@ export default {
   "Couldn't open the folder.": "تعذر فتح المجلد.",
   "Couldn't open that board.": "تعذر فتح هذا اللوح.",
   "That file doesn't look like a Friends whiteboard.": "لا يبدو هذا الملف كلوح أبيض من Friends.",
+  "Opened {title} as a separate board. Your board with that name is unchanged.": "فُتح {title} كلوح منفصل. لوحك الذي يحمل هذا الاسم لم يتغيّر.",
 };

@@ -288,6 +288,18 @@ Things that could not be verified here are listed under "Not verifiable here" at
   aren't 0..1, the display gets a copy of its geometry with UVs 0..1 over its front and the picture fitted inside with
   its own shape (a tall chalkboard: bars above and below, in the page's background colour); its own geometry comes
   back when the picture goes, both are freed with the thing. Flat screens (planes, UVs 0..1 already) are untouched.
+- **D45 The whiteboard folder after review (session 4): nothing is overwritten, one folder per board, readable PDFs.**
+  (a) Opening a saved board never replaces one: the same board unchanged since the file is just shown; anything else
+  (an older copy, a history snapshot, a file from elsewhere with the same board) opens as a board of its own and the page
+  says so. (b) The AI's `whiteboard_save_files` "open" is refused where only the user draws; the tool isn't offered (or
+  run) when the board is kept from a cloud AI (its answers name saved boards and where they are), and it gives paths as
+  `~/…`. (c) A board keeps one folder: renamed, its folder is renamed with it (found by board id), the files under its
+  old name and the pictures of pages it no longer has are removed (only the names Friends writes); the Open list shows
+  each board once. (d) The PDF's built-in fonts write Latin-1 only, so a page with other writing (Arabic, Cyrillic, CJK,
+  emoji) goes into the PDF as a JPEG picture of the page, drawn by the page; its title is stored in Unicode. A save made
+  with no page open (the AI, nothing on screen) still writes such pages as before, with "?"; the page's own save follows
+  and replaces it. Embedding a Unicode font with Arabic shaping would keep the text searchable: a later release.
+  (e) The page saves the board it was asked to save (the AI may name one that isn't on screen).
 
 ---
 

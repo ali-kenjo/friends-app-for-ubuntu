@@ -8,6 +8,7 @@ import { getSettings, onSettings } from "../store.js";
 import { onServerEvent } from "../events.js";
 import { board } from "./store.js";
 import { renderPageTo } from "./render.mjs";
+import { pageNeedsPicture } from "./pdf.mjs";
 
 const AUTO_DEBOUNCE_MS = 5000;
 
@@ -17,40 +18,55 @@ let saving = false;
 let lastStatus = null;
 let offscreen = null;
 
-function renderPagePngs(doc) {
-  if (!doc?.pages?.length || typeof document === "undefined") return [];
+// Each page drawn once: a PNG for the page pictures (when wanted) and, for the PDF, a JPEG of each page whose writing
+// the PDF's own fonts can't show (Arabic, Cyrillic, emoji…: pdf.mjs pageNeedsPicture)
+function renderPages(doc, { png = true, pdf = true } = {}) {
+  const pngs = [];
+  const pdfPictures = [];
+  if (!doc?.pages?.length || typeof document === "undefined") return { pngs, pdfPictures };
   if (!offscreen) {
     offscreen = document.createElement("canvas");
     offscreen.width = 1600;
     offscreen.height = 1000;
   }
-  const out = [];
   for (const page of doc.pages.slice(0, 50)) {
+    const picture = pdf && pageNeedsPicture(page);
+    if (!png && !picture) {
+      pdfPictures.push(null);
+      continue;
+    }
     try {
       renderPageTo(offscreen, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
-      out.push(offscreen.toDataURL("image/png"));
+      if (png) pngs.push(offscreen.toDataURL("image/png"));
+      pdfPictures.push(picture ? offscreen.toDataURL("image/jpeg", 0.9) : null);
     } catch {
-      out.push("");
+      if (png) pngs.push("");
+      pdfPictures.push(null);
     }
   }
-  return out;
+  return { pngs, pdfPictures };
 }
 
+// Saves a board's files: the one shown, or the one asked for (the AI's whiteboard_save_files may name another)
 export async function saveBoardFiles({ id = "", quiet = false } = {}) {
-  const doc = id && board.doc?.id === id ? board.doc : board.doc;
-  if (!doc?.id || saving) return null;
+  if (saving) return null;
   saving = true;
   clearTimeout(saveTimer);
   saveTimer = 0;
   dirty = false;
   try {
+    let doc = board.doc;
+    if (id && doc?.id !== id) {
+      const r = await fetch(`/api/whiteboards/${encodeURIComponent(id)}`);
+      doc = r.ok ? await r.json() : null;
+    }
+    if (!doc?.id) return null;
     const wb = getSettings()?.whiteboard || {};
-    const wantPng = wb.filesFormats?.png !== false;
-    const pngs = wantPng ? renderPagePngs(doc) : [];
+    const { pngs, pdfPictures } = renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
     const res = await fetch(`/api/whiteboards/${encodeURIComponent(doc.id)}/files/save`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pngs }),
+      body: JSON.stringify({ pngs, pdfPictures }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || t("Couldn't save whiteboard files."));
@@ -209,6 +225,14 @@ openDirBtn?.addEventListener("click", async () => {
 
 saveNowBtn?.addEventListener("click", () => saveBoardFiles({ quiet: false }));
 
+// What opening a saved board did: shown it, or (a copy that differs from the board as it is now) opened it on its own
+function openedMessage(data) {
+  const title = data.board?.title || t("Whiteboard");
+  const text = data.copy ? t("Opened {title} as a separate board. Your board with that name is unchanged.", { title }) : t("Opened {title}", { title });
+  setStatus(text);
+  announce(text);
+}
+
 openSavedBtn?.addEventListener("click", async () => {
   const filePath = savedSelect?.value;
   if (!filePath) return;
@@ -221,8 +245,7 @@ openSavedBtn?.addEventListener("click", async () => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || t("Couldn't open that board."));
     if (data.board?.id) await board.openBoard(data.board.id).catch(() => {});
-    setStatus(t("Opened {title}", { title: data.board?.title || t("Whiteboard") }));
-    announce(t("Opened {title}", { title: data.board?.title || t("Whiteboard") }));
+    openedMessage(data);
   } catch (err) {
     setStatus(err.message, true);
   }
@@ -244,8 +267,7 @@ importInput?.addEventListener("change", async () => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || t("Couldn't open that board."));
     if (data.board?.id) await board.openBoard(data.board.id).catch(() => {});
-    setStatus(t("Opened {title}", { title: data.board?.title || t("Whiteboard") }));
-    announce(t("Opened {title}", { title: data.board?.title || t("Whiteboard") }));
+    openedMessage(data);
     refreshStatus().catch(() => {});
   } catch (err) {
     setStatus(err.message || t("That file doesn't look like a Friends whiteboard."), true);
