@@ -232,10 +232,10 @@ worktree snapshot (see Gotchas) so editing can go on.
 ---
 
 ## Status
-**Current step:** Complete — Friends 1.3 "Hands On" reviewed and approved by the owner (2026-12-12); `release/1.3-hands-on` pushed to GitHub, not merged or tagged yet.
+**Current step:** Complete — Friends 1.3 "Hands On" reviewed and approved by the owner (2026-12-12); merged into `main` and tagged `v1.3.0`.
 **Last good commit:** Step 14 final commit (see `git log -1`).
 **In progress:** none.
-**Next action:** Merge into `main` and tag `v1.3.0` (the owner's call); optional hardware/live-API checks (see `DECISIONS.md` → "Not verifiable here").
+**Next action:** none for 1.3 (released); optional hardware/live-API checks (see `DECISIONS.md` → "Not verifiable here").
 **Known red / blocked:** none.
 
 ### Final Report (Friends 1.3 "Hands On")
