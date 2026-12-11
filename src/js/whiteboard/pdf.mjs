@@ -1,7 +1,8 @@
 // ---------- Pure-JS multi-page vector PDF 1.4 writer for Friends whiteboards (1.3, B.5) ----------
 // Zero external dependencies, works offline in Node and browser. Each whiteboard page (1600 x 1000) is written
 // as a landscape vector PDF page (792 x 495 pt) with crisp vector shapes, frames, connectors, arrows, strokes,
-// sticky notes, checklists, tables, diagrams, and searchable text.
+// sticky notes, checklists, tables, diagrams, and searchable text. Pictures and drawn diagrams come as JPEGs made by the
+// page (art: one per item, placed in its box); a page with writing its fonts can't show comes as one JPEG (pictures).
 import { ITEM_TYPES } from "./model.mjs";
 
 const THEMES = {
@@ -169,7 +170,8 @@ function itemCenter(it) {
   return [bx((it.x || 0) + w / 2), by((it.y || 0) + h / 2)];
 }
 
-function renderPageStream(page, theme) {
+// place(item) → the name of its picture in the page's resources (art), or null: the labelled box
+function renderPageStream(page, theme, place = () => null) {
   const ops = [];
   const bgRgb = hexToRgb(theme.bg, [1, 1, 1]);
   const inkRgb = hexToRgb(theme.ink, [0.12, 0.16, 0.23]);
@@ -304,6 +306,10 @@ function renderPageStream(page, theme) {
           if (cell) drawTextLines(ops, wrapText(cell, Math.max(20, colW - 6), 8.5), cx + 3, ryTop - 3, 8.5, inkRgb, { bold: rIdx === 0 && headers.length > 0, maxLines: 2 });
         }
       });
+    } else if ((it.type === ITEM_TYPES.DIAGRAM || it.type === ITEM_TYPES.IMAGE) && place(it)) {
+      // Its picture, filling its box (the page drew it at that shape), and the caption under it as text
+      ops.push(`q ${w} 0 0 ${h} ${x} ${yBottom} cm /${place(it)} Do Q`);
+      if (it.caption) drawTextLines(ops, wrapText(String(it.caption), Math.max(40, w), 8.5).slice(0, 2), x, n(yBottom - 4), 8.5, mutedRgb, { maxLines: 2 });
     } else if (it.type === ITEM_TYPES.DIAGRAM) {
       ops.push("0.8 w", rgbFill([0.97, 0.98, 1]), rgbStroke([0.7, 0.76, 0.86]), `${x} ${yBottom} ${w} ${h} re B`);
       drawTextLines(ops, [`Diagram (${it.syntax || "mermaid"})`], x + 6, yTop - 4, 9.5, mutedRgb, { bold: true, maxLines: 1 });
@@ -318,9 +324,13 @@ function renderPageStream(page, theme) {
   return ops.join("\n");
 }
 
-// Assemble a valid single- or multi-page PDF 1.4 Uint8Array. pictures[i] ({ data: JPEG bytes, width, height,
-// components }) puts page i in as that picture instead of its vector drawing (pages pageNeedsPicture finds).
-export function boardToPdf(doc, { theme = "classic", pictures = [] } = {}) {
+// A JPEG here is { data: bytes, width, height, components: 1 | 3 } (server/whiteboard-files.js decodeJpeg)
+const usableJpeg = (pic) => Boolean(pic && pic.data?.length && pic.width > 0 && pic.height > 0 && (pic.components === 1 || pic.components === 3));
+
+// Assemble a valid single- or multi-page PDF 1.4 Uint8Array. pictures[i] (a JPEG) puts page i in as that picture
+// instead of its vector drawing (pages pageNeedsPicture finds); art[i] ({ [item id]: JPEG }) gives the pictures and
+// diagrams on a vector page i their pictures, each in its box.
+export function boardToPdf(doc, { theme = "classic", pictures = [], art = [] } = {}) {
   const th = THEMES[theme] || THEMES.classic;
   const pages = doc?.pages?.length ? doc.pages : [{ name: "Page 1", items: [] }];
   const objects = [];
@@ -336,25 +346,42 @@ export function boardToPdf(doc, { theme = "classic", pictures = [] } = {}) {
   const f2 = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
   const infoId = addObj(`<< /Title ${pdfText(doc?.title || "Whiteboard")} /Producer (Friends Whiteboard) >>`);
 
+  const addJpeg = (pic) =>
+    addObj({
+      head: `<< /Type /XObject /Subtype /Image /Width ${pic.width} /Height ${pic.height} /ColorSpace /${pic.components === 1 ? "DeviceGray" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${pic.data.length} >>\nstream\n`,
+      data: pic.data,
+      tail: "\nendstream",
+    });
+
   const pageIds = [];
   pages.forEach((pg, i) => {
     const pic = pictures?.[i];
-    const usable = pic && pic.data?.length && pic.width > 0 && pic.height > 0 && (pic.components === 1 || pic.components === 3);
     let stream;
     let xobject = "";
-    if (usable) {
+    if (usableJpeg(pic)) {
       // The page as a picture, filling the page (the board's 16:10 page; a picture of another shape is fitted inside)
-      const imgId = addObj({
-        head: `<< /Type /XObject /Subtype /Image /Width ${pic.width} /Height ${pic.height} /ColorSpace /${pic.components === 1 ? "DeviceGray" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${pic.data.length} >>\nstream\n`,
-        data: pic.data,
-        tail: "\nendstream",
-      });
+      const imgId = addJpeg(pic);
       const k = Math.min(PAGE_W / pic.width, PAGE_H / pic.height);
       const w = pic.width * k;
       const h = pic.height * k;
       stream = `q ${n(w)} 0 0 ${n(h)} ${n((PAGE_W - w) / 2)} ${n((PAGE_H - h) / 2)} cm /Im0 Do Q`;
       xobject = ` /XObject << /Im0 ${imgId} 0 R >>`;
-    } else stream = renderPageStream(pg, th);
+    } else {
+      // Its pictures and diagrams, each once, named A1, A2… in the page's resources
+      const given = art?.[i] && typeof art[i] === "object" ? art[i] : {};
+      const names = new Map(); // item id → name
+      const used = [];
+      const place = (it) => {
+        if (names.has(it.id)) return names.get(it.id);
+        const jpeg = Object.hasOwn(given, it.id) ? given[it.id] : null;
+        const name = usableJpeg(jpeg) ? `A${used.length + 1}` : null;
+        if (name) used.push(`/${name} ${addJpeg(jpeg)} 0 R`);
+        names.set(it.id, name);
+        return name;
+      };
+      stream = renderPageStream(pg, th, place);
+      if (used.length) xobject = ` /XObject << ${used.join(" ")} >>`;
+    }
     const bytes = new TextEncoder().encode(stream);
     const contentId = addObj(`<< /Length ${bytes.length} >>\nstream\n${stream}\nendstream`);
     const pageId = addObj(

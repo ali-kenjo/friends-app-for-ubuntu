@@ -9,7 +9,8 @@ import * as THREE from "three";
 import { t } from "../i18n.js";
 import { api } from "../api.js";
 import { board } from "../whiteboard/store.js";
-import { renderPageTo } from "../whiteboard/render.mjs";
+import { renderPageTo, ImageCache } from "../whiteboard/render.mjs";
+import { diagramImage } from "../whiteboard/diagrams.js";
 
 const KIND = { mirror: "board", showNotes: "notes", showInbox: "inbox", showEvents: "events", showPhotos: "photo" };
 const SIZES = { board: [1024, 640], notes: [380, 500], inbox: [512, 340], events: [288, 336], photo: [512, 384] };
@@ -62,12 +63,26 @@ function fit(ctx, text, width) {
 }
 
 // ---------- What each kind draws ----------
+// The pictures and diagrams on a board, loaded as the board shows them and drawn once they're there (a board's
+// pictures are all on this computer: whiteboard/model.mjs IMAGE_SRC; Mermaid is in /vendor). One redraw for many.
+let artTimer = 0;
+function artReady() {
+  artTimer ||= setTimeout(() => {
+    artTimer = 0;
+    const e = textures.get("board");
+    if (e) redraw(e);
+    for (const o of otherBoards.values()) if (o.entry) redraw(o.entry);
+  }, 50);
+}
+const boardImages = new ImageCache(artReady);
+const boardArt = { images: boardImages, diagram: (item, th) => diagramImage(item, Boolean(th?.dark), artReady) };
+
 function drawBoard(ctx, w, h) {
   const page = board.page;
   ctx.fillStyle = "#fbfbf8";
   ctx.fillRect(0, 0, w, h);
   // (while the robot writes, each item shows as far as it's written: the store's reveal, 1.3 B.3)
-  if (page) renderPageTo(ctx.canvas, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true, reveal: board.reveal });
+  if (page) renderPageTo(ctx.canvas, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true, reveal: board.reveal, ...boardArt });
 }
 
 function drawNotes(ctx, w, h) {
@@ -256,7 +271,7 @@ function otherBoard(id) {
       ctx.fillStyle = "#fbfbf8";
       ctx.fillRect(0, 0, w, h);
       const page = o.doc?.pages?.[0];
-      if (page) renderPageTo(ctx.canvas, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
+      if (page) renderPageTo(ctx.canvas, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true, ...boardArt });
     });
     fetch(`/api/whiteboards/${encodeURIComponent(id)}`)
       .then((r) => (r.ok ? r.json() : null))

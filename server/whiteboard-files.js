@@ -396,8 +396,27 @@ function decodeJpeg(item) {
   return null;
 }
 
+// The pictures of a page's pictures and diagrams for the PDF's text pages: { [item id]: JPEG } (only items of the page
+// that are pictures or diagrams, at most 60), or null
+const MAX_ART_PER_PAGE = 60;
+function decodeArt(raw, page) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const items = new Map((page?.items || []).filter((it) => it?.type === "image" || it?.type === "diagram").map((it) => [String(it.id), it]));
+  const out = {};
+  let count = 0;
+  for (const [id, value] of Object.entries(raw)) {
+    if (count >= MAX_ART_PER_PAGE) break;
+    if (!items.has(id)) continue;
+    const jpeg = decodeJpeg(value);
+    if (!jpeg) continue;
+    out[id] = jpeg;
+    count++;
+  }
+  return count ? out : null;
+}
+
 // Save a board to its subfolder under the configured folder
-async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], now = new Date() } = {}) {
+async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], pdfArt = [], now = new Date() } = {}) {
   if (!doc || !doc.id) throw new Error(say("Whiteboard not found."));
   const wb = settings?.whiteboard || {};
   const { folder: root } = configuredFolder(settings);
@@ -426,10 +445,11 @@ async function saveBoard(doc, { settings, pngs = [], pdfPictures = [], now = new
   }
 
   // 3. .pdf (real multi-page vector PDF; a page with writing its fonts can't show, like Arabic, is a picture of the
-  // page when the page sent one: pdf.mjs pageNeedsPicture)
+  // page when the page sent one: pdf.mjs pageNeedsPicture; on the other pages, the pictures and diagrams the page drew)
   if (formats.pdf) {
     const pictures = (doc.pages || []).map((_, i) => decodeJpeg(Array.isArray(pdfPictures) ? pdfPictures[i] : null));
-    written.push(atomicWrite(root, path.join(boardDir, `${name}.pdf`), pdf.boardToPdf(doc, { theme: "classic", pictures })));
+    const art = (doc.pages || []).map((pg, i) => decodeArt(Array.isArray(pdfArt) ? pdfArt[i] : null, pg));
+    written.push(atomicWrite(root, path.join(boardDir, `${name}.pdf`), pdf.boardToPdf(doc, { theme: "classic", pictures, art })));
   }
 
   // 4. PNG per page (when rendered by the page and supplied)

@@ -212,7 +212,14 @@ worktree snapshot (see Gotchas) so editing can go on.
       later is drawn again on the next save, which follows by itself); which were loaded is part of a page's fingerprint.
       A save asked for while one runs follows it instead of being dropped. `test/whiteboard-page-pictures.test.js` (+1),
       `test/e2e/whiteboard-folder.test.js` (+1, `whiteboard-page-picture-art.png`), which fails without the fix.
-      Still placeholders: pictures and diagrams on the PDF's text pages (labelled boxes) and on the 3D room's board.
+      Still placeholders: pictures and diagrams on the PDF's text pages (labelled boxes) and on the 3D room's board
+      (both done in 14.11).
+- [x] 14.11 Pictures and diagrams everywhere a board is shown (D48): the 3D room's board loads and draws them
+      (`room/personal.js`, one redraw when they arrive); the PDF's text pages keep their text and get each picture and
+      diagram as a JPEG of its own in its box (`files.js` draws each alone, remembered by its content; `pdf.mjs` art;
+      `whiteboard-files.js` decodeArt, only the page's own items, ≤ 60 a page). `test/whiteboard-files.test.js` (+1),
+      `test/e2e/whiteboard-folder.test.js` (PDF checks, `whiteboard-pdf-art-page.png` drawn by poppler),
+      `test/e2e/freecam.test.js` (+1, `board-shows-pictures.png`). PDF checked with pdfinfo/pdftotext/pdfimages.
 
 ---
 
@@ -257,4 +264,4 @@ steps 1–6 done, tree clean, nothing half-done. Session 2 (Claude Code, 2026-12
 steps 7–11 (hit usage limit before committing step 11, after starting 12.1 planner). Session 3 (Antigravity,
 2026-12-10 19:45): started at 6c512d4 (fixed board-performer camera framing and freecam e2e setup, committing step 11
 and continuing steps 12–14). (Session 2 was still running then, in the same checkout: two tools at once clash; take
-turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8), its two nits (14.9), real pictures and diagrams in the page pictures (14.10).
+turns or use separate worktrees.) Session 4 (Claude Code, 2026-12-11): full e2e + a11y sweeps, the 3D board fix (14.7), the whiteboard folder review and fixes (14.8), its two nits (14.9), real pictures and diagrams in the page pictures (14.10), in the PDF's text pages and on the 3D board (14.11).

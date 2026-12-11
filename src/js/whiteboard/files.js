@@ -10,7 +10,7 @@ import { board } from "./store.js";
 import { renderPageTo, themeOf } from "./render.mjs";
 import { diagramImage, diagramReady, diagramState } from "./diagrams.js";
 import { pageNeedsPicture } from "./pdf.mjs";
-import { createPagePictures } from "./page-pictures.mjs";
+import { createPagePictures, pageKey } from "./page-pictures.mjs";
 
 const AUTO_DEBOUNCE_MS = 5000;
 
@@ -65,15 +65,59 @@ async function loadArt(doc, pages) {
   if (late) all.then(() => board.doc?.id === doc.id && scheduleAutoSave());
 }
 
+// Whether a picture or diagram is loaded: "1" yes, "x" it can't be, "-" still loading
+function artState(it) {
+  if (it.type === "diagram") return { ready: "1", failed: "x" }[diagramState(it, dark())] || "-";
+  const e = loadedImages.get(it.src);
+  return e?.img ? "1" : e?.failed ? "x" : "-";
+}
 // How far a page's pictures and diagrams were loaded: part of what decides its picture (page-pictures.mjs variant)
-function artLoaded(page) {
-  return artItems(page)
-    .map((it) => {
-      if (it.type === "diagram") return { ready: "1", failed: "x" }[diagramState(it, dark())] || "-";
-      const e = loadedImages.get(it.src);
-      return e?.img ? "1" : e?.failed ? "x" : "-";
-    })
-    .join("");
+const artLoaded = (page) => artItems(page).map(artState).join("");
+const drawArt = { images, diagram: (item, th) => diagramImage(item, Boolean(th?.dark)) };
+
+// The PDF's text pages keep their text, and each picture and diagram on them goes in as a picture of its own
+// (pdf.mjs art): drawn alone, at its place on the board, at about twice the board's size (at most 1600 px a side).
+// Remembered by what the item holds, like the pages, so a save draws only new or changed ones.
+const ART_PER_PAGE = 40;
+let itemArt = new Map(); // item key → JPEG data URL
+let artCanvas = null;
+function drawItemArt(it) {
+  const w = Math.max(1, Number(it.width) || 1);
+  const h = Math.max(1, Number(it.height) || 1);
+  const k = Math.min(2, 1600 / Math.max(w, h));
+  artCanvas ||= document.createElement("canvas");
+  artCanvas.width = Math.max(8, Math.round(w * k));
+  artCanvas.height = Math.max(8, Math.round(h * k));
+  try {
+    renderPageTo(artCanvas, { items: [it] }, { region: { x: it.x || 0, y: it.y || 0, width: w, height: h }, theme: PICTURE_THEME, pattern: "none", background: true, ...drawArt });
+    return artCanvas.toDataURL("image/jpeg", 0.9);
+  } catch {
+    return "";
+  }
+}
+function renderItemArt(pages, wanted) {
+  const next = new Map();
+  let drawn = 0;
+  const pdfArt = pages.map((page) => {
+    if (!wanted(page)) return null;
+    const found = {};
+    for (const it of artItems(page).slice(0, ART_PER_PAGE)) {
+      if (artState(it) !== "1") continue;
+      const key = pageKey(it);
+      if (!key) continue;
+      let jpeg = next.get(key) || itemArt.get(key);
+      if (!jpeg) {
+        jpeg = drawItemArt(it);
+        drawn++;
+      }
+      if (!jpeg) continue;
+      next.set(key, jpeg);
+      found[it.id] = jpeg;
+    }
+    return Object.keys(found).length ? found : null;
+  });
+  itemArt = next;
+  return { pdfArt, artDrawn: drawn };
 }
 
 // The pictures of the pages: a PNG of each page (when wanted) and, for the PDF, a JPEG of each page whose writing the
@@ -81,7 +125,7 @@ function artLoaded(page) {
 // it changed since the last save (page-pictures.mjs), so auto-save after a small change doesn't redraw the board.
 const pictures = createPagePictures();
 async function renderPages(doc, { png = true, pdf = true } = {}) {
-  if (!doc?.pages?.length || typeof document === "undefined") return { pngs: [], pdfPictures: [], drawn: 0 };
+  if (!doc?.pages?.length || typeof document === "undefined") return { pngs: [], pdfPictures: [], pdfArt: [], drawn: 0, artDrawn: 0 };
   if (!offscreen) {
     offscreen = document.createElement("canvas");
     offscreen.width = 1600;
@@ -89,27 +133,21 @@ async function renderPages(doc, { png = true, pdf = true } = {}) {
   }
   const pages = doc.pages.slice(0, 50);
   const picture = (page) => pdf && pageNeedsPicture(page);
-  // (only the pages that get a picture need their art)
-  await loadArt(doc, pages.filter((page) => png || picture(page)));
-  return pictures.take(pages, {
+  await loadArt(doc, png || pdf ? pages : []);
+  const shots = pictures.take(pages, {
     png,
     picture,
     variant: artLoaded,
     draw(page, want) {
-      renderPageTo(offscreen, page, {
-        region: { x: 0, y: 0, width: 1600, height: 1000 },
-        theme: PICTURE_THEME,
-        pattern: "none",
-        background: true,
-        images,
-        diagram: (item, th) => diagramImage(item, Boolean(th?.dark)),
-      });
+      renderPageTo(offscreen, page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: PICTURE_THEME, pattern: "none", background: true, ...drawArt });
       return {
         png: want.png ? offscreen.toDataURL("image/png") : "",
         jpeg: want.jpeg ? offscreen.toDataURL("image/jpeg", 0.9) : "",
       };
     },
   });
+  // (a page that goes into the PDF as a picture has its art in it already)
+  return { ...shots, ...renderItemArt(pages, (page) => pdf && !picture(page)) };
 }
 
 // Saves a board's files: the one shown, or the one asked for (the AI's whiteboard_save_files may name another)
@@ -131,11 +169,11 @@ export async function saveBoardFiles({ id = "", quiet = false } = {}) {
     }
     if (!doc?.id) return null;
     const wb = getSettings()?.whiteboard || {};
-    const { pngs, pdfPictures, drawn } = await renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
+    const { pngs, pdfPictures, pdfArt, drawn, artDrawn } = await renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
     const res = await fetch(`/api/whiteboards/${encodeURIComponent(doc.id)}/files/save`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pngs, pdfPictures }),
+      body: JSON.stringify({ pngs, pdfPictures, pdfArt }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || t("Couldn't save whiteboard files."));
@@ -144,7 +182,7 @@ export async function saveBoardFiles({ id = "", quiet = false } = {}) {
       announce(t("Whiteboard saved to folder."));
     }
     refreshStatus().catch(() => {});
-    return { ...data, pagesDrawn: drawn };
+    return { ...data, pagesDrawn: drawn, artDrawn };
   } catch (err) {
     if (!quiet) setStatus(err.message || t("Couldn't save whiteboard files."), true);
     return null;

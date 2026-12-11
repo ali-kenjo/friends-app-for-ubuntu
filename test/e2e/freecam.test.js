@@ -623,6 +623,79 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     assert.ok(topRight < 0.05, `top right of the 3D board is empty (${topRight.toFixed(2)})`);
   });
 
+  test("the room's board shows the pictures and diagrams on your board, not placeholders", async () => {
+    await page.evaluate(async () => {
+      window.__wbRender = (await import("/js/whiteboard/render.mjs")).renderPageTo;
+      const { board } = await import("/js/whiteboard/store.js");
+      window.__wbBoard = board;
+      // A red picture where the page is empty (top right) and a Mermaid pie chart under it
+      const c = Object.assign(document.createElement("canvas"), { width: 60, height: 40 });
+      const g = c.getContext("2d");
+      g.fillStyle = "#e01010";
+      g.fillRect(0, 0, 60, 40);
+      const s = Date.now().toString(36);
+      board.apply([
+        { op: "add", page: board.page.id, item: { id: `pic${s}`, type: "image", src: c.toDataURL("image/png"), fit: "cover", x: 1000, y: 60, width: 500, height: 300 } },
+        { op: "add", page: board.page.id, item: { id: `dia${s}`, type: "diagram", syntax: "mermaid", code: 'pie title Pets\n  "Dogs" : 60\n  "Cats" : 40', x: 980, y: 420, width: 560, height: 440 } },
+      ]);
+    });
+    // The board's picture in the room (the texture on its surface): the picture red, the diagram not its placeholder
+    await page.waitForFunction(
+      () => {
+        const c = window.friendsRobot.engine.rooms.instances.get(window.friendsRobot.room.mainBoard).built.named.display.material.map?.image;
+        if (!c?.getContext) return false;
+        const k = c.width / 1600;
+        const [r, g, b] = c.getContext("2d").getImageData(Math.round(1250 * k), Math.round(210 * k), 1, 1).data;
+        if (!(r > 180 && g < 70 && b < 70)) return false;
+        const ph = Object.assign(document.createElement("canvas"), { width: c.width, height: c.height });
+        window.__wbRender(ph, window.__wbBoard.page, { region: { x: 0, y: 0, width: 1600, height: 1000 }, theme: "classic", pattern: "none", background: true });
+        const area = [Math.round(980 * k), Math.round(420 * k), Math.round(560 * k), Math.round(440 * k)];
+        const pa = c.getContext("2d").getImageData(...area).data;
+        const pb = ph.getContext("2d").getImageData(...area).data;
+        let sum = 0;
+        for (let i = 0; i < pa.length; i += 4) sum += Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2]);
+        return sum / (pa.length / 4) / 3 > 8;
+      },
+      { timeout: 20000, polling: 250 },
+    );
+    // And in the room itself: the board's top right is red
+    await page.evaluate(() => window.friendsRobot.engine.freeCam.focusAsset(window.friendsRobot.room.mainBoard));
+    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.cam.moving, { timeout: 15000 });
+    await sleep(1200);
+    await page.addStyleTag({ content: "#voice-mode *, body > .quick-toast { visibility: hidden !important } #voice-mode canvas { visibility: visible !important }" });
+    await sleep(400);
+    const rect = await page.evaluate(async () => {
+      const THREE = await import("three");
+      const e = window.friendsRobot.engine;
+      const box = new THREE.Box3().setFromObject(e.rooms.instances.get(window.friendsRobot.room.mainBoard).built.named.display);
+      const r = document.getElementById("voice-robot").getBoundingClientRect();
+      const xs = [];
+      const ys = [];
+      for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+        const v = new THREE.Vector3(x, y, z).project(e.camera);
+        xs.push(r.left + ((v.x + 1) / 2) * r.width);
+        ys.push(r.top + ((1 - v.y) / 2) * r.height);
+      }
+      return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    });
+    const clip = { x: Math.round(rect.x + rect.w * 0.66), y: Math.round(rect.y + rect.h * 0.1), width: Math.round(rect.w * 0.24), height: Math.round(rect.h * 0.22) };
+    const shot = await page.screenshot({ clip, encoding: "base64" });
+    const redShare = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+      c.getContext("2d").drawImage(img, 0, 0);
+      const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 120 && px[i] > px[i + 1] * 2 && px[i] > px[i + 2] * 2) n++;
+      return n / (px.length / 4);
+    }, shot);
+    await page.screenshot({ path: path.join(SHOTS, "board-shows-pictures.png") });
+    await page.evaluate(() => document.querySelectorAll("style").forEach((el) => el.textContent.includes("#voice-mode *, body > .quick-toast") && el.remove()));
+    assert.ok(redShare > 0.5, `the picture shows on the 3D board (${redShare.toFixed(2)} of its area red)`);
+  });
+
   test("no errors on the page", () => {
     assert.deepStrictEqual(problems.filter((m) => !/WebGL|GPU|AudioContext|getUserMedia|NotAllowed/.test(m)), []);
   });

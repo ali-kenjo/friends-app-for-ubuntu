@@ -912,8 +912,14 @@ const routes = [
   ["POST", /^\/api\/whiteboards\/([\w-]+)\/files\/save$/, async (req, id) => {
     const doc = whiteboard.get(id);
     if (!doc) notFound("Whiteboard not found");
-    const b = await readJson(req, 25 * 1024 * 1024);
-    return whiteboardFiles.saveBoard(doc, { settings: settings.get(), pngs: Array.isArray(b.pngs) ? b.pngs : [], pdfPictures: Array.isArray(b.pdfPictures) ? b.pdfPictures : [] });
+    // (the page pictures, and the PDF's: up to 50 pages, so a big board can send a lot; all of it from this computer)
+    const b = await readJson(req, 48 * 1024 * 1024);
+    return whiteboardFiles.saveBoard(doc, {
+      settings: settings.get(),
+      pngs: Array.isArray(b.pngs) ? b.pngs : [],
+      pdfPictures: Array.isArray(b.pdfPictures) ? b.pdfPictures : [],
+      pdfArt: Array.isArray(b.pdfArt) ? b.pdfArt : [],
+    });
   }],
   ["GET", /^\/api\/whiteboards\/([\w-]+)$/, (req, id) => whiteboard.get(id) || notFound("Whiteboard not found")],
   ["PUT", /^\/api\/whiteboards\/([\w-]+)$/, async (req, id) => whiteboard.save(id, await readJson(req))],

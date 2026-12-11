@@ -283,6 +283,37 @@ describe("Whiteboard folder (1.3, B.5)", () => {
     assert.doesNotMatch(fs.readFileSync(path.join(again.boardDir, "خطة.pdf")).toString("latin1"), /DCTDecode/);
   });
 
+  test("on the PDF's text pages, pictures and diagrams are pictures in their boxes and the text stays text", async () => {
+    const b = whiteboard.create({ title: "Art and text", author: "user" });
+    const pg = b.pages[0].id;
+    whiteboard.apply(b.id, [
+      { op: "add", page: pg, item: { id: "t1", type: "text", x: 100, y: 60, width: 500, height: 60, text: "Quarterly plan" } },
+      { op: "add", page: pg, item: { id: "i1", type: "image", src: TINY_JPEG, x: 100, y: 200, width: 480, height: 300, caption: "Our office" } },
+      { op: "add", page: pg, item: { id: "d1", type: "diagram", syntax: "mermaid", code: "pie title Pets", x: 800, y: 200, width: 600, height: 400 } },
+      { op: "add", page: pg, item: { id: "i2", type: "image", src: TINY_JPEG, x: 100, y: 600, width: 300, height: 200 } },
+    ], { actor: "user" });
+    const saved = await whiteboardFiles.saveBoard(whiteboard.get(b.id), {
+      settings: settings.get(),
+      // (i2 sent as a PNG, not a JPEG, and an item the page doesn't have: both ignored)
+      pdfArt: [{ i1: TINY_JPEG, d1: TINY_JPEG, i2: `data:image/png;base64,${TINY_PNG.toString("base64")}`, nope: TINY_JPEG }],
+    });
+    const pdf = fs.readFileSync(path.join(saved.boardDir, "Art and text.pdf"));
+    const text = pdf.toString("latin1");
+    assert.match(text, /\/XObject << \/A1 \d+ 0 R \/A2 \d+ 0 R >>/, "two pictures in the page's resources");
+    assert.doesNotMatch(text, /\/A3 /);
+    // i1 fills its box (480 x 300 on the board → points), at its place
+    const S = 792 / 1600;
+    const r = (v) => Math.round(v * 100) / 100;
+    assert.ok(text.includes(`q ${r(480 * S)} 0 0 ${r(300 * S)} ${r(100 * S)} ${r(495 - 500 * S)} cm /A1 Do Q`), "the picture in its box");
+    assert.match(text, /cm \/A2 Do Q/, "the diagram too");
+    assert.ok(text.includes("(Quarterly plan)"), "the text is still text");
+    assert.ok(text.includes("(Our office)"), "the caption under the picture, as text");
+    assert.ok(!text.includes("Diagram (mermaid)"), "no placeholder for the drawn diagram");
+    assert.equal((text.match(/\(Image\)/g) || []).length, 1, "the picture without a usable JPEG keeps its labelled box");
+    const jpegBytes = Buffer.from(TINY_JPEG.split(",")[1], "base64");
+    assert.equal(text.split(jpegBytes.toString("latin1")).length - 1, 2, "each picture's bytes once");
+  });
+
   test("the AI's folder tool: not offered or used where the board is kept from it; opening needs a board it may draw on", async () => {
     const withheld = whiteboardTools.declarations(settings.get(), { withhold: true }).map((t) => t.name);
     assert.ok(!withheld.includes("whiteboard_save_files"));

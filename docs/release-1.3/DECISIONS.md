@@ -319,9 +319,19 @@ Things that could not be verified here are listed under "Not verifiable here" at
   vendored Mermaid) on the pages it draws, and waits for them, at most 15 s. Which of them were loaded is part of the
   page's fingerprint (`page-pictures.mjs` variant), so a page drawn while something was still loading is drawn again
   once it's there; the shown board is saved again by itself when late art arrives. Only one save's pictures are kept.
-  One save runs at a time; a save asked for meanwhile follows it (it used to be dropped). The PDF's text pages still
-  show a labelled box for a picture and a diagram's code: embedding each picture there (keeping the text searchable)
-  is a later step, as is the 3D room's board (`room/personal.js`), which draws the same placeholders.
+  One save runs at a time; a save asked for meanwhile follows it (it used to be dropped). The PDF's text pages and the
+  3D room's board still drew placeholders for them: D48.
+- **D48 Pictures and diagrams on the PDF's text pages and on the 3D room's board (session 4).** (a) The room's board
+  (`room/personal.js`, the main board and boards mapped to other documents) draws with an image cache and the diagram
+  drawer of its own; when something arrives, every board texture is redrawn once (50 ms coalescing), as the 2D view
+  does. Nothing new is fetched from elsewhere (the same local sources as D47), and the filming rule is unchanged.
+  (b) A PDF text page keeps its vector text and shapes; each picture or drawn diagram on it is a JPEG the page draws
+  of that item alone, at its place and shape on the board (about twice the board's size, at most 1600 px a side,
+  quality 0.9), placed with `cm … Do` to fill the item's box; the caption is text under it. A picture page (D45) is
+  unchanged: its one JPEG has them already. The page sends `pdfArt[i] = { item id: JPEG }`; the server keeps only items
+  of that page that are pictures or diagrams, only real JPEGs (decodeJpeg), at most 60 a page; anything else keeps
+  its labelled box. Item pictures are remembered by the item's content like the pages (D46). The save request may
+  now be up to 48 MB (all local). Rotation of a picture is not shown in the PDF, as before.
 
 ---
 

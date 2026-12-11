@@ -221,6 +221,28 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
     assert.ok(check.mid[0] > 180 && check.mid[1] < 70 && check.mid[2] < 70, `the picture is red in the saved page, got ${check.mid}`);
     assert.ok(check.image > 40, `the picture area isn't the placeholder (difference ${check.image.toFixed(1)})`);
     assert.ok(check.diagram > 8, `the diagram area isn't the placeholder (difference ${check.diagram.toFixed(1)})`);
+
+    // The PDF: this page has only Latin text, so it stays a text page, with the picture and the diagram in their boxes
+    const pdfFile = path.join(outDir, "With art", "With art.pdf");
+    const pdf = fs.readFileSync(pdfFile).toString("latin1");
+    assert.match(pdf, /\/XObject << \/A1 \d+ 0 R \/A2 \d+ 0 R >>/, "the picture and the diagram, each a picture of its own");
+    assert.ok(!pdf.includes("Diagram (mermaid)") && !pdf.includes("(Image)"), "no placeholders");
+    assert.ok(res.artDrawn >= 2);
+    // Drawn by poppler (when it's installed), to look at and to check the picture is where it belongs
+    const pdftoppm = ["/usr/bin/pdftoppm", "/usr/local/bin/pdftoppm"].find((p) => fs.existsSync(p));
+    if (pdftoppm) {
+      const out = path.join(tempDir, "with-art");
+      require("node:child_process").execFileSync(pdftoppm, ["-png", "-r", "144", "-f", "1", "-l", "1", "-singlefile", pdfFile, out]);
+      fs.copyFileSync(`${out}.png`, path.join(SHOTS, "whiteboard-pdf-art-page.png"));
+      const px = await page.evaluate(async (data, x, y) => {
+        const img = new Image();
+        await new Promise((resolve, reject) => ((img.onload = resolve), (img.onerror = reject), (img.src = data)));
+        const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+        c.getContext("2d").drawImage(img, 0, 0);
+        return [...c.getContext("2d").getImageData(Math.round(x * img.width), Math.round(y * img.height), 1, 1).data.slice(0, 3)];
+      }, `data:image/png;base64,${fs.readFileSync(`${out}.png`).toString("base64")}`, (IMG.x + IMG.width / 2) / 1600, (IMG.y + IMG.height / 2) / 1000);
+      assert.ok(px[0] > 180 && px[1] < 70 && px[2] < 70, `the picture is red in the PDF, got ${px}`);
+    }
     assert.deepEqual(problems, []);
   });
 });
