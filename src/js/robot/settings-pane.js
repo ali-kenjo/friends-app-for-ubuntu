@@ -44,6 +44,24 @@ document.addEventListener("friends:settings", (e) => {
   if (showing && robot.unavailable) showUnavailable(robot.unavailable);
 });
 
+// The preview stays at the top of the Robot settings while they scroll (robot.css, position: sticky). The settings
+// window is told how tall it is (scroll-padding), so a setting it scrolls to (Settings search, keyboard focus) lands
+// below the preview, not behind it: the robot's picture would cover the setting and take its clicks.
+const previewWrap = preview?.closest(".robot-preview-wrap");
+const settingsBody = previewWrap?.closest(".modal-body");
+const robotPane = previewWrap?.closest(".pane");
+if (previewWrap && settingsBody && robotPane && typeof ResizeObserver !== "undefined") {
+  const keepClear = () => {
+    const pinned = robotPane.classList.contains("active") && getComputedStyle(previewWrap).position === "sticky";
+    // (it's pinned inside the window's own top padding, so that counts too)
+    const below = previewWrap.getBoundingClientRect().height + parseFloat(getComputedStyle(settingsBody).paddingTop || "0");
+    settingsBody.style.scrollPaddingTop = pinned ? `${Math.ceil(below)}px` : "";
+  };
+  new ResizeObserver(keepClear).observe(previewWrap);
+  new MutationObserver(keepClear).observe(robotPane, { attributes: true, attributeFilter: ["class"] });
+  addEventListener("resize", keepClear);
+}
+
 function showUnavailable(reason) {
   note.textContent = t("The 3D robot can't be shown here: {reason} Voice mode uses the Sunset style instead.", { reason: t(reason) });
   note.hidden = false;

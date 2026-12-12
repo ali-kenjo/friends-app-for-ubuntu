@@ -4,6 +4,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+// GitHub's runners draw software WebGL far slower than a laptop (and some runs twice as slow as others): every wait
+// there is three times as long. What the tests check doesn't change.
+const T = (ms) => ms * (process.env.CI ? 3 : 1);
 
 const CHROME = [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => p && fs.existsSync(p));
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "friends-e2e-wbfolder-"));
@@ -36,7 +39,8 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
     browser = await require("puppeteer-core").launch({
       executablePath: CHROME,
       headless: true,
-      args: ["--no-sandbox", "--accept-lang=en-US,en", "--disable-gpu"],
+      // (software WebGL, as GitHub's Chrome has: the 3D robot's preview is then drawn in Settings, as on a real computer)
+      args: ["--no-sandbox", "--accept-lang=en-US,en", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
     });
     page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 820 });
@@ -58,17 +62,17 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
 
   async function openWhiteboardFolderSettings() {
     await page.click("#settings-btn");
-    await page.waitForSelector("#tab-robot", { visible: true, timeout: 10000 });
+    await page.waitForSelector("#tab-robot", { visible: true, timeout: T(10000) });
     await page.click("#tab-robot");
-    await page.waitForSelector("#subtab-rb-board", { visible: true, timeout: 10000 });
+    await page.waitForSelector("#subtab-rb-board", { visible: true, timeout: T(10000) });
     await page.click("#subtab-rb-board");
-    await page.waitForSelector("#wb-files-folder", { visible: true, timeout: 10000 });
+    await page.waitForSelector("#wb-files-folder", { visible: true, timeout: T(10000) });
     await page.evaluate(() => document.getElementById("wb-files-folder")?.scrollIntoView({ block: "center" }));
   }
 
   test("Save now writes .friends-board, .md, .pdf, rendered .png and .svg; re-open works; en/de/ar RTL screenshots", async () => {
     await openWhiteboardFolderSettings();
-    await page.waitForFunction((dir) => document.getElementById("wb-files-folder")?.value === dir, { timeout: 10000 }, outDir);
+    await page.waitForFunction((dir) => document.getElementById("wb-files-folder")?.value === dir, { timeout: T(10000) }, outDir);
     // (the row settles first: the status that just came in hides Open folder and renames Change…, which moves the button)
     await page.waitForFunction(() => {
       const r = document.getElementById("wb-files-save-now").getBoundingClientRect();
@@ -76,9 +80,9 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
       const same = window.__saveNowAt === at;
       window.__saveNowAt = at;
       return same;
-    }, { polling: 200, timeout: 10000 });
+    }, { polling: 200, timeout: T(10000) });
     await page.click("#wb-files-save-now");
-    await page.waitForFunction(() => /Saved to/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: 15000 }).catch(async (err) => {
+    await page.waitForFunction(() => /Saved to/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: T(15000) }).catch(async (err) => {
       // What the page shows and has, to tell why (a click that missed, a save that failed, another board)
       const seen = await page.evaluate(async () => {
         const btn = document.getElementById("wb-files-save-now").getBoundingClientRect();
@@ -105,16 +109,16 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
     assert.deepEqual(pngHead, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 
     // Re-open from the saved boards dropdown
-    await page.waitForFunction(() => !document.getElementById("wb-files-saved")?.disabled, { timeout: 10000 });
+    await page.waitForFunction(() => !document.getElementById("wb-files-saved")?.disabled, { timeout: T(10000) });
     await page.click("#wb-files-open-saved");
-    await page.waitForFunction(() => /Opened/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: 10000 });
+    await page.waitForFunction(() => /Opened/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: T(10000) });
     await page.screenshot({ path: path.join(SHOTS, "whiteboard-folder-en.png") });
 
     // German + Arabic RTL visual verification
     for (const [lang, file] of [["de", "whiteboard-folder-de.png"], ["ar", "whiteboard-folder-ar.png"]]) {
       settings.patch({ ui: { language: lang } });
       await page.reload({ waitUntil: "networkidle2" });
-      await page.waitForFunction((l) => document.documentElement.lang === l, { timeout: 10000 }, lang);
+      await page.waitForFunction((l) => document.documentElement.lang === l, { timeout: T(10000) }, lang);
       await openWhiteboardFolderSettings();
       if (lang === "ar") assert.equal(await page.evaluate(() => document.documentElement.dir), "rtl");
       await page.screenshot({ path: path.join(SHOTS, file) });
@@ -179,12 +183,12 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
     // A folder path that can't be used: the reason in German
     settings.patch({ ui: { language: "de" } });
     await page.reload({ waitUntil: "networkidle2" });
-    await page.waitForFunction(() => document.documentElement.lang === "de", { timeout: 10000 });
+    await page.waitForFunction(() => document.documentElement.lang === "de", { timeout: T(10000) });
     await openWhiteboardFolderSettings();
     await page.evaluate(() => (document.getElementById("wb-files-folder").value = ""));
     await page.type("#wb-files-folder", "relative/dir");
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => /vollständigen Ordnerpfad/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: 10000 });
+    await page.waitForFunction(() => /vollständigen Ordnerpfad/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: T(10000) });
     assert.equal(settings.get().whiteboard.filesFolder, outDir, "the folder stays as it was");
     await page.evaluate(() => document.getElementById("wb-files-status")?.scrollIntoView({ block: "center" }));
     await page.screenshot({ path: path.join(SHOTS, "whiteboard-folder-error-de.png") });

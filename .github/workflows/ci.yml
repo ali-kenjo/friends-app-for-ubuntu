@@ -19,8 +19,8 @@ jobs:
   test:
     name: Test & Lint (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
-    # (the browser tests alone take about 35 minutes on a runner since 1.3)
-    timeout-minutes: 60
+    # (the browser tests alone take 35 to 55 minutes on a runner since 1.3, depending on the runner)
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

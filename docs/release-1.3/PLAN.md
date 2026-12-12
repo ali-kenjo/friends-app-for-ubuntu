@@ -235,6 +235,13 @@ worktree snapshot (see Gotchas) so editing can go on.
       CPU slowed 6×). Save now no longer quietly does nothing when the page has no board loaded yet (it saves the
       helper's current board); the test waits for the button to stop moving before the click and, if it fails,
       says what the status shows, what is under the button and which board each side has.
+      The next run told why: the click hit the 3D robot's canvas. GitHub's Chrome has WebGL, so Settings → Robot
+      draws its live preview, which stays pinned at the top while the settings scroll (since 0.8.0) and is about
+      500 px tall: a setting scrolled to the middle (Settings search does that, so did the test) sat behind it. The
+      settings window now gets scroll-padding as tall as the pinned preview (`robot/settings-pane.js`), so a setting
+      scrolled to lands below it. The folder test now runs with software WebGL like GitHub's (it reproduced the
+      failure here first), and the free camera and folder tests wait three times as long on CI (`T()`), where one
+      runner was twice as slow as the others (six free camera waits ran out); the job limit is 90 minutes.
 
 ---
 

@@ -7,6 +7,9 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+// GitHub's runners draw software WebGL far slower than a laptop (and some runs twice as slow as others): every wait
+// there is three times as long. What the tests check doesn't change.
+const T = (ms) => ms * (process.env.CI ? 3 : 1);
 
 const CHROME = [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => p && fs.existsSync(p));
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "friends-e2e-freecam-"));
@@ -50,7 +53,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
 
   async function openVoice() {
     await page.goto(`${base}/?robot-debug&voice=1`, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => window.friendsRobot?.engine?.running && window.friendsRobot.engine.roomKey && window.friendsRobot.room, { timeout: 60000 });
+    await page.waitForFunction(() => window.friendsRobot?.engine?.running && window.friendsRobot.engine.roomKey && window.friendsRobot.room, { timeout: T(60000) });
     await page.waitForFunction(() => !document.getElementById("voice-mode").hidden);
   }
   const cam = () => page.evaluate(() => {
@@ -64,7 +67,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
   // standing in the way could leave the board edge-on)
   async function lookAtBoard() {
     await page.evaluate(() => window.friendsRobot.engine.behaviour.command({ kind: "home" }));
-    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 20000 }).catch(() => {});
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: T(20000) }).catch(() => {});
     await page.evaluate(async () => {
       const THREE = await import("three");
       const e = window.friendsRobot.engine;
@@ -75,7 +78,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       const pos = center.clone().addScaledVector(front, 2.4);
       e.freeCam.goTo({ pos: [pos.x, center.y + 0.1, pos.z], target: center.toArray(), fov: e.freeCam.cam.goal.fov });
     });
-    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.cam.moving, { timeout: 15000 });
+    await page.waitForFunction(() => !window.friendsRobot.engine.freeCam.cam.moving, { timeout: T(15000) });
   }
   // A drag on the empty room: on the side of the picture away from the robot
   async function drag(dx, dy, button = "left") {
@@ -150,16 +153,16 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.keyboard.down("Control");
     await page.keyboard.press("Digit1");
     await page.keyboard.up("Control");
-    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.cameras.length >= 1), { timeout: 25000, polling: 300 }, roomId);
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.cameras.length >= 1), { timeout: T(25000), polling: 300 }, roomId);
     const shot = (await roomNow()).cameras[0];
     assert.match(shot.name, /Shot 1/);
     await page.keyboard.press("Home");
     let c = await cam();
     assert.strictEqual(c.on, false);
     assert.strictEqual(c.chip, false);
-    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.freeView === null), { timeout: 25000, polling: 300 }, roomId);
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.freeView === null), { timeout: T(25000), polling: 300 }, roomId);
     await page.keyboard.press("Digit1");
-    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.defaultCamera !== "auto"), { timeout: 25000, polling: 300 }, roomId);
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.defaultCamera !== "auto"), { timeout: T(25000), polling: 300 }, roomId);
     assert.strictEqual((await roomNow()).defaultCamera, shot.id);
     c = await cam();
     assert.strictEqual(c.on, false, "a shot you pick takes over");
@@ -167,10 +170,10 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
 
   test("the room remembers where the camera was left, after a reload", async () => {
     await drag(-140, 20);
-    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.freeView && d.freeView.pos), { timeout: 25000, polling: 400 }, roomId);
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.freeView && d.freeView.pos), { timeout: T(25000), polling: 400 }, roomId);
     const saved = (await roomNow()).freeView;
     await openVoice();
-    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on, { timeout: 10000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on, { timeout: T(10000) });
     const c = await cam();
     for (let i = 0; i < 3; i++) assert.ok(Math.abs(c.pos[i] - saved.pos[i]) < 0.05, `position ${i}: ${c.pos[i]} vs ${saved.pos[i]}`);
   });
@@ -203,7 +206,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       const c = e.camera.position;
       const want = (Math.atan2(c.x - b.pos[0], c.z - b.pos[1]) * 180) / Math.PI;
       return Math.abs(((((b.yaw - want) % 360) + 540) % 360) - 180) < 20;
-    }, { timeout: 20000, polling: 300 });
+    }, { timeout: T(20000), polling: 300 });
     const f = await facing();
     assert.ok(Math.abs(f.diff) < 20, `off by ${f.diff}°`);
     assert.strictEqual(f.camGaze, true, "its eyes are on the camera");
@@ -214,7 +217,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       const e = window.friendsRobot.engine;
       e.animator.setState("listening");
       return Math.abs(e.behaviour.yaw - (window.friendsRobot.room.robot.home.facing || 0)) < 20 && !e.animator.camGaze;
-    }, { timeout: 20000, polling: 300 });
+    }, { timeout: T(20000), polling: 300 });
     await page.evaluate(() => window.friendsSettings.updateSettings((s) => void (s.robot.gaze = "you")));
   });
 
@@ -228,20 +231,20 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     };
     const dist0 = (await cam()).goal.dist;
     await typeIt("zoom in a lot");
-    await page.waitForFunction(() => /Camera: closer/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 10000 });
+    await page.waitForFunction(() => /Camera: closer/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: T(10000) });
     assert.ok((await cam()).goal.dist < dist0, "closer");
     await page.screenshot({ path: path.join(SHOTS, "quick-command.png") });
     await typeIt("zoom raus"); // German, on an English page
-    await page.waitForFunction(() => /Camera: further away/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 10000 });
+    await page.waitForFunction(() => /Camera: further away/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: T(10000) });
     await typeIt("go to the fireplace");
     await page.waitForFunction(() => {
       const b = window.friendsRobot.engine.behaviour;
       return b.task && b.task.kind !== "hold" && /Going to the/.test(document.querySelector(".voice-quick-done")?.textContent || "");
-    }, { timeout: 10000 });
+    }, { timeout: T(10000) });
     await typeIt("stop moving");
-    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 10000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: T(10000) });
     await typeIt("show me the armchair");
-    await page.waitForFunction(() => /Camera: the/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: 10000 });
+    await page.waitForFunction(() => /Camera: the/.test(document.querySelector(".voice-quick-done")?.textContent || ""), { timeout: T(10000) });
     // A thing that isn't in the room isn't a quick command (it goes to the AI, which isn't set up here)
     await typeIt("show me the spaceship engine");
     await sleep(800);
@@ -270,7 +273,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     });
     assert.ok(at, "a free spot on screen");
     await page.mouse.click(at.x, at.y);
-    await page.waitForFunction(() => window.friendsRobot.engine.targetMarker?.parent && window.friendsRobot.engine.behaviour.why === "command", { timeout: 10000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.targetMarker?.parent && window.friendsRobot.engine.behaviour.why === "command", { timeout: T(10000) });
     // A right-click on the fireplace: its menu at the pointer (ensure it's framed on screen)
     const fire = await page.evaluate(() => {
       const e = window.friendsRobot.engine;
@@ -283,7 +286,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
     });
     await page.mouse.click(fire.x, fire.y, { button: "right" });
-    await page.waitForSelector(".room-menu", { visible: true, timeout: 10000 });
+    await page.waitForSelector(".room-menu", { visible: true, timeout: T(10000) });
     const items = await page.$$eval(".room-menu [role=menuitem]", (els) => els.map((el) => el.textContent));
     assert.ok(items.includes("Go to") && items.includes("Look at") && items.includes("Show it"), items.join(", "));
     await page.screenshot({ path: path.join(SHOTS, "room-menu.png") });
@@ -297,7 +300,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     // Keyboard: the first item has the focus; Enter picks "Go to"
     assert.strictEqual(await page.evaluate(() => document.activeElement?.textContent), "Go to");
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.asset === "fireplace" || window.friendsRobot.engine.behaviour.why === "command", { timeout: 10000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.asset === "fireplace" || window.friendsRobot.engine.behaviour.why === "command", { timeout: T(10000) });
   });
 
   test("drive mode: G hands W A S D to the robot, the camera follows it; Escape gives them back without ending voice mode", async () => {
@@ -336,7 +339,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     });
     await page.focus("#voice-robot");
     await page.keyboard.press("KeyE"); // a tap
-    await page.waitForFunction(() => window.friendsRobot.engine.edit.on && document.querySelector(".voice-edit-toggle").getAttribute("aria-pressed") === "true", { timeout: 5000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.edit.on && document.querySelector(".voice-edit-toggle").getAttribute("aria-pressed") === "true", { timeout: T(5000) });
     const asset = (id) => page.evaluate((x) => window.friendsRobot.room.assets.find((a) => a.id === x), id);
     // Tab: the first thing is picked, the inspector shows it
     await page.keyboard.press("Tab");
@@ -397,7 +400,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.waitForFunction((b) => {
       const a = window.friendsRobot.room.assets.find((x) => x.id === "armchair");
       return Math.hypot(a.pos[0] - b[0], a.pos[2] - b[2]) > 0.05;
-    }, { timeout: 10000 }, before);
+    }, { timeout: T(10000) }, before);
     // Add thing: the catalog, searched; the new thing is picked
     await page.click(".voice-edit-add");
     await page.waitForSelector(".voice-edit-addpop input");
@@ -415,7 +418,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.waitForFunction(() => !window.friendsRobot.engine.edit.on);
     assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false);
     // It was saved
-    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.assets.some((a) => /pouf/.test(a.id))), { timeout: 15000, polling: 400 }, roomId);
+    await page.waitForFunction((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()).then((d) => d.assets.some((a) => /pouf/.test(a.id))), { timeout: T(15000), polling: 400 }, roomId);
   });
 
   test("the board in the room: no floating board with the robot shown; the Whiteboard button goes to the room's board", async () => {
@@ -447,12 +450,12 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       const wb = r.assets.find((a) => a.type === "whiteboard");
       const g = window.friendsRobot.engine.freeCam.cam.goal.target;
       return r.mainBoard === wb.id && wb.state.mirror && Math.hypot(g[0] - wb.pos[0], g[2] - wb.pos[2]) < 0.6;
-    }, { timeout: 15000 });
+    }, { timeout: T(15000) });
     assert.strictEqual(await shown(), false);
     await sleep(1500);
     await page.screenshot({ path: path.join(SHOTS, "board-in-room.png") });
     // (the button opened the board up close: back to the room)
-    await page.waitForSelector(".board-focus", { timeout: 20000 });
+    await page.waitForSelector(".board-focus", { timeout: T(20000) });
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".board-focus"));
   });
@@ -460,7 +463,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
   test("board focus: the board up close with its editor over the surface; drawing reaches the board; Escape goes back", async () => {
     // (the whiteboard from the test before is the room's board)
     await page.evaluate(() => document.getElementById("voice-board-btn").click());
-    await page.waitForSelector(".board-focus .board-focus-surface.wb-view", { visible: true, timeout: 20000 });
+    await page.waitForSelector(".board-focus .board-focus-surface.wb-view", { visible: true, timeout: T(20000) });
     const rect = await page.$eval(".board-focus-surface", (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
     assert.ok(rect.w > 300 && rect.h > 180, `the board fills a good part of the view (${rect.w} × ${rect.h})`);
     assert.ok(Math.abs(rect.w / rect.h - 1.55) < 0.25, "the shape of the board's surface");
@@ -492,7 +495,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       // software rendering is slow at Medium)
       updateSettings((st) => void ((st.robot.quality = "medium"), (st.whiteboard.writingSpeed = "slow"), Object.assign(st.robot.graphics, { renderScale: 50, aa: "off", shadows: "off", ao: "low", bloom: 0, particles: 0, reflections: false, contactShadows: false, sway: false })));
     });
-    await page.waitForFunction(() => window.friendsRobot.engine.level === "medium", { timeout: 20000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.level === "medium", { timeout: T(20000) });
     // It starts away from the board (home, or a free spot > 1 m away if the board landed near home)
     await page.evaluate(async () => {
       const { standPoint } = await import("/js/room/nav.mjs");
@@ -508,7 +511,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
         if (far) b.place(far[0], far[1]);
       }
     });
-    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 20000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: T(20000) });
     const info = await page.evaluate(async () => {
       const { board } = await import("/js/whiteboard/store.js");
       const { standPoint } = await import("/js/room/nav.mjs");
@@ -528,10 +531,10 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     // The AI writes a line (as its whiteboard tools do)
     whiteboards.apply(info.id, [{ op: "add", page: info.page, item: { id: `ai${Date.now().toString(36)}`, type: "text", x: 160, y: 380, width: 1200, height: 90, fontSize: 64, text: "The robot writes this one so you can watch it" } }], { actor: "ai" });
     // It sets off for the board; the camera shows the board meanwhile
-    await page.waitForFunction((id) => window.friendsRobot.engine.behaviour.task?.asset === id, { timeout: 10000 }, info.mainBoard);
-    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on, { timeout: 10000 });
+    await page.waitForFunction((id) => window.friendsRobot.engine.behaviour.task?.asset === id, { timeout: T(10000) }, info.mainBoard);
+    await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on, { timeout: T(10000) });
     // The writing waits for it to get there, then the text appears bit by bit on the 3D board
-    await page.waitForFunction(() => window.__midWriting, { timeout: 30000 });
+    await page.waitForFunction(() => window.__midWriting, { timeout: T(30000) });
     const close = await page.evaluate(async () => {
       const { standPoint } = await import("/js/room/nav.mjs");
       const r = window.friendsRobot.room;
@@ -542,18 +545,18 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     assert.ok(close < 0.6, `at the board while it writes (${close.toFixed(2)} m)`);
     await page.screenshot({ path: path.join(SHOTS, "board-performer.png") });
     // Escape while it writes (a longer batch, at the board already): the rest at once; voice mode stays
-    await page.waitForFunction(async () => !(await import("/js/whiteboard/store.js")).board.writing, { timeout: 30000 });
+    await page.waitForFunction(async () => !(await import("/js/whiteboard/store.js")).board.writing, { timeout: T(30000) });
     whiteboards.apply(info.id, [0, 1, 2, 3].map((i) => ({ op: "add", page: info.page, item: { id: `ai${i}${Date.now().toString(36)}`, type: "text", x: 160, y: 520 + i * 100, width: 1200, height: 80, text: `Line ${i + 1} of a longer answer that takes a while to write` } })), { actor: "ai" });
-    await page.waitForFunction(async () => (await import("/js/whiteboard/store.js")).board.writing, { timeout: 10000, polling: 50 });
+    await page.waitForFunction(async () => (await import("/js/whiteboard/store.js")).board.writing, { timeout: T(10000), polling: 50 });
     await page.focus("#voice-robot");
     await page.keyboard.press("Escape");
     await page.waitForFunction(async () => {
       const { board } = await import("/js/whiteboard/store.js");
       return !board.writing && board.reveal.size === 0;
-    }, { timeout: 5000 });
+    }, { timeout: T(5000) });
     assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false, "voice mode stays");
     // The camera goes back to what it was
-    await page.waitForFunction((on) => window.friendsRobot.engine.freeCam.on === on, { timeout: 10000 }, info.wasOn);
+    await page.waitForFunction((on) => window.friendsRobot.engine.freeCam.on === on, { timeout: T(10000) }, info.wasOn);
   });
 
   test("the robot writes on the board on Low graphics, set to Never: no walk, the camera stays, the writing still appears bit by bit", async () => {
@@ -562,9 +565,9 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       const { updateSettings } = await import("/js/store.js");
       updateSettings((st) => void ((st.robot.quality = "low"), (st.whiteboard.lookWhileWriting = "never"), (st.whiteboard.writingSpeed = "normal"), Object.assign(st.robot.graphics, { renderScale: 100, aa: "msaa", shadows: "auto", ao: "auto", bloom: 100, particles: 100, reflections: true, contactShadows: true, sway: true })));
     });
-    await page.waitForFunction(() => window.friendsRobot.engine.level === "low", { timeout: 20000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.level === "low", { timeout: T(20000) });
     await page.evaluate(() => window.friendsRobot.engine.behaviour.command({ kind: "home" }));
-    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: 20000 });
+    await page.waitForFunction(() => window.friendsRobot.engine.behaviour.task?.kind === "hold", { timeout: T(20000) });
     const info = await page.evaluate(async () => {
       const { board } = await import("/js/whiteboard/store.js");
       return { id: board.doc.id, page: board.page.id, wasOn: window.friendsRobot.engine.freeCam.on, mainBoard: window.friendsRobot.room.mainBoard };
@@ -575,11 +578,11 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       board.on("frame", (f) => f.progress > 0.05 && f.progress < 0.97 && (window.__midWriting = true));
     });
     whiteboards.apply(info.id, [{ op: "add", page: info.page, item: { id: `ai${Date.now().toString(36)}`, type: "text", x: 160, y: 560, width: 1200, height: 90, text: "And this one, written where it stands" } }], { actor: "ai" });
-    await page.waitForFunction(() => window.__midWriting, { timeout: 15000 });
+    await page.waitForFunction(() => window.__midWriting, { timeout: T(15000) });
     const now = await page.evaluate(() => ({ on: window.friendsRobot.engine.freeCam.on, asset: window.friendsRobot.engine.behaviour.task?.asset || "" }));
     assert.strictEqual(now.on, info.wasOn, "the camera stays");
     assert.notStrictEqual(now.asset, info.mainBoard, "no walk to the board");
-    await page.waitForFunction(async () => !(await import("/js/whiteboard/store.js")).board.writing, { timeout: 20000 });
+    await page.waitForFunction(async () => !(await import("/js/whiteboard/store.js")).board.writing, { timeout: T(20000) });
     await page.evaluate(async () => {
       const { updateSettings } = await import("/js/store.js");
       updateSettings((st) => void (st.whiteboard.lookWhileWriting = "auto"));
@@ -673,7 +676,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
         for (let i = 0; i < pa.length; i += 4) sum += Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2]);
         return sum / (pa.length / 4) / 3 > 8;
       },
-      { timeout: 20000, polling: 250 },
+      { timeout: T(20000), polling: 250 },
     );
     // And in the room itself: the board's top right is red
     await lookAtBoard();
