@@ -163,11 +163,12 @@ export async function saveBoardFiles({ id = "", quiet = false } = {}) {
   dirty = false;
   try {
     let doc = board.doc;
-    if (id && doc?.id !== id) {
-      const r = await fetch(`/api/whiteboards/${encodeURIComponent(id)}`);
+    // (a board that isn't the one shown, or none shown yet: the helper's copy of it, or of the current board)
+    if ((id && doc?.id !== id) || !doc?.id) {
+      const r = await fetch(id ? `/api/whiteboards/${encodeURIComponent(id)}` : "/api/whiteboards/current");
       doc = r.ok ? await r.json() : null;
     }
-    if (!doc?.id) return null;
+    if (!doc?.id) throw new Error(t("Couldn't save whiteboard files."));
     const wb = getSettings()?.whiteboard || {};
     const { pngs, pdfPictures, pdfArt, drawn, artDrawn } = await renderPages(doc, { png: wb.filesFormats?.png !== false, pdf: wb.filesFormats?.pdf !== false });
     const res = await fetch(`/api/whiteboards/${encodeURIComponent(doc.id)}/files/save`, {

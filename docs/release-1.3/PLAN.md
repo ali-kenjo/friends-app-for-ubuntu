@@ -229,6 +229,13 @@ worktree snapshot (see Gotchas) so editing can go on.
       tests now look at the board from the front after sending the robot home (they failed when the robot's idle walk
       left it in the line of view and the framing swung round it to an edge-on view; their checks are unchanged).
 
+- [x] 14.13 CI after the release (2026-12-12): GitHub's first run of 1.3 failed. Node 22 hit the job's 40-minute
+      limit (the browser tests take about 35 minutes on a runner now: limit 60), and on Node 24/26 the whiteboard
+      folder's first browser test saw no "Saved to" after clicking Save now (it passes here every time, also with the
+      CPU slowed 6×). Save now no longer quietly does nothing when the page has no board loaded yet (it saves the
+      helper's current board); the test waits for the button to stop moving before the click and, if it fails,
+      says what the status shows, what is under the button and which board each side has.
+
 ---
 
 ## Status

@@ -69,8 +69,29 @@ describe("Whiteboard folder in the browser (1.3, B.5)", { skip: !CHROME && "no C
   test("Save now writes .friends-board, .md, .pdf, rendered .png and .svg; re-open works; en/de/ar RTL screenshots", async () => {
     await openWhiteboardFolderSettings();
     await page.waitForFunction((dir) => document.getElementById("wb-files-folder")?.value === dir, { timeout: 10000 }, outDir);
+    // (the row settles first: the status that just came in hides Open folder and renames Change…, which moves the button)
+    await page.waitForFunction(() => {
+      const r = document.getElementById("wb-files-save-now").getBoundingClientRect();
+      const at = `${Math.round(r.x)},${Math.round(r.y)}`;
+      const same = window.__saveNowAt === at;
+      window.__saveNowAt = at;
+      return same;
+    }, { polling: 200, timeout: 10000 });
     await page.click("#wb-files-save-now");
-    await page.waitForFunction(() => /Saved to/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: 15000 });
+    await page.waitForFunction(() => /Saved to/.test(document.getElementById("wb-files-status")?.textContent || ""), { timeout: 15000 }).catch(async (err) => {
+      // What the page shows and has, to tell why (a click that missed, a save that failed, another board)
+      const seen = await page.evaluate(async () => {
+        const btn = document.getElementById("wb-files-save-now").getBoundingClientRect();
+        const under = document.elementFromPoint(btn.x + btn.width / 2, btn.y + btn.height / 2);
+        return {
+          status: document.getElementById("wb-files-status")?.textContent,
+          under: under ? `${under.tagName}#${under.id}.${under.className}` : null,
+          shown: (await import("/js/whiteboard/store.js")).board.doc?.id,
+          server: (await (await fetch("/api/whiteboards/current")).json()).id,
+        };
+      });
+      throw new Error(`${err.message}; ${JSON.stringify(seen)}; problems: ${JSON.stringify(problems)}`);
+    });
 
     const sub = path.join(outDir, "Main Whiteboard");
     for (const f of ["Main Whiteboard.friends-board", "Main Whiteboard.md", "Main Whiteboard.pdf", "Main Whiteboard - page 1.png", "Main Whiteboard - page 1.svg"]) {
