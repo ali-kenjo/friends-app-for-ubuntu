@@ -242,6 +242,16 @@ worktree snapshot (see Gotchas) so editing can go on.
       scrolled to lands below it. The folder test now runs with software WebGL like GitHub's (it reproduced the
       failure here first), and the free camera and folder tests wait three times as long on CI (`T()`), where one
       runner was twice as slow as the others (six free camera waits ran out); the job limit is 90 minutes.
+- [x] 14.14 CI run 3 (2026-12-12): the folder test passed; the free camera tests failed instead, on all three
+      runners (and on different tests in earlier runs). Drive mode moved the robot 0.09 m in 1.5 s, one frame's worth
+      (a frame moves things at most 0.1 s worth), so the runners drew about one frame in 1.5 s. The tests assumed
+      more: a key held for a fixed time; a line written in 1.7 s watched for a frame in the middle (it went from
+      nothing to all of it between two frames); and Escape pressed during a 6 s batch, which had ended by the time
+      the key got through, so Escape ended the conversation (as it should) and the tests after it had no room.
+      The app is right; the test now holds a key until it has done something, watches the writing on a slowed board
+      clock, and stops that clock while Escape is pressed (`boardClock`, always put back after each test).
+      `E2E_FRAME_MS=2000` draws a frame every 2 s here: it reproduced both failures with the old test and the new
+      one passes. (Slowing the CPU didn't: the software WebGL runs in Chrome's GPU process.)
 
 ---
 

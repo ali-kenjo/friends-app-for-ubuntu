@@ -2,7 +2,7 @@
 // view as shot 1, 1 picks it, Home goes back to auto, the room remembers where the camera was, and Settings can
 // switch it off.
 //   npm run test:e2e
-const { test, describe, before, after } = require("node:test");
+const { test, describe, before, after, afterEach } = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -40,10 +40,26 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       } catch {}
     });
     await page.setViewport({ width: 1280, height: 760 });
+    // E2E_FRAME_MS=1500 draws a frame only every 1.5 s, as GitHub's runners did, to try CI-only failures here
+    if (Number(process.env.E2E_FRAME_MS) > 0) {
+      await page.evaluateOnNewDocument((ms) => {
+        const due = new Map();
+        let n = 0;
+        window.requestAnimationFrame = (cb) => {
+          const id = ++n;
+          due.set(id, setTimeout(() => (due.delete(id), cb(performance.now())), ms));
+          return id;
+        };
+        window.cancelAnimationFrame = (id) => (clearTimeout(due.get(id)), due.delete(id));
+      }, Number(process.env.E2E_FRAME_MS));
+    }
     page.on("pageerror", (err) => problems.push(err.message));
     await openVoice();
     fs.mkdirSync(SHOTS, { recursive: true });
   });
+
+  // (a test that stopped half way doesn't leave the board's clock slowed for the next one)
+  afterEach(() => page && boardClock(1).catch(() => {}));
 
   after(async () => {
     await browser?.close();
@@ -62,6 +78,24 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
   });
   const roomNow = () => page.evaluate((r) => fetch(`/api/rooms/${r}`).then((x) => x.json()), roomId);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // GitHub's runners drew about one frame in 1.5 s here (drive mode moved one frame's worth in 1.5 s), and each frame
+  // moves things at most 0.1 s worth. So a key is held until it has done something, not for a fixed time, and the
+  // board's writing (on its own clock, performance.now) is watched on a slowed clock, or it can go from nothing to
+  // all of it between two frames. by > 1 slows it, 0 stops it, 1 puts it back.
+  const boardClock = (by) => page.evaluate(async (by) => {
+    const { board } = await import("/js/whiteboard/store.js");
+    const real = (window.__realBoardNow ||= board.io.now);
+    const t0 = real();
+    board.io.now = by === 1 ? real : by === 0 ? () => t0 : () => t0 + (real() - t0) / by;
+  }, by);
+  async function holdUntil(key, done, arg) {
+    await page.keyboard.down(key);
+    try {
+      await page.waitForFunction(done, { timeout: T(15000), polling: 50 }, arg);
+    } finally {
+      await page.keyboard.up(key);
+    }
+  }
   // The room's board straight from the front, the robot sent home first: what the board shows is looked at, not
   // where the robot's idle walk left it (Double-click / "show me the board" framing swings round the robot, so a robot
   // standing in the way could leave the board edge-on)
@@ -313,9 +347,10 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     const p0 = await page.evaluate(() => [...window.friendsRobot.engine.behaviour.pos]);
     await page.keyboard.press("KeyG");
     await page.waitForFunction(() => window.friendsRobot.engine.freeCam.driving && /Stop driving/.test(document.querySelector(".voice-freecam-chip").textContent));
-    await page.keyboard.down("KeyS");
-    await sleep(1500);
-    await page.keyboard.up("KeyS");
+    await holdUntil("KeyS", (p0) => {
+      const p = window.friendsRobot.engine.behaviour.pos;
+      return Math.hypot(p[0] - p0[0], p[1] - p0[1]) > 0.15;
+    }, p0).catch(() => {}); // (the assert below says how far it got)
     const p1 = await page.evaluate(() => [...window.friendsRobot.engine.behaviour.pos]);
     assert.ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.1, `it moved: ${p0} → ${p1}`);
     const target = await page.evaluate(() => window.friendsRobot.engine.freeCam.cam.goal.target);
@@ -326,9 +361,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false, "voice mode stays open");
     // The keys fly the camera again
     const t0 = (await cam()).goal.target;
-    await page.keyboard.down("KeyW");
-    await sleep(800);
-    await page.keyboard.up("KeyW");
+    await holdUntil("KeyW", (t0) => window.friendsRobot.engine.freeCam.cam.goal.target.some((v, i) => Math.abs(v - t0[i]) > 1e-3), t0).catch(() => {});
     assert.notDeepStrictEqual((await cam()).goal.target, t0);
   });
 
@@ -528,13 +561,15 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       window.__midWriting = false;
       board.on("frame", (f) => f.progress > 0.05 && f.progress < 0.97 && (window.__midWriting = true));
     });
-    // The AI writes a line (as its whiteboard tools do)
+    // The AI writes a line (as its whiteboard tools do), watched on a slowed clock
+    await boardClock(8);
     whiteboards.apply(info.id, [{ op: "add", page: info.page, item: { id: `ai${Date.now().toString(36)}`, type: "text", x: 160, y: 380, width: 1200, height: 90, fontSize: 64, text: "The robot writes this one so you can watch it" } }], { actor: "ai" });
     // It sets off for the board; the camera shows the board meanwhile
     await page.waitForFunction((id) => window.friendsRobot.engine.behaviour.task?.asset === id, { timeout: T(10000) }, info.mainBoard);
     await page.waitForFunction(() => window.friendsRobot.engine.freeCam.on, { timeout: T(10000) });
     // The writing waits for it to get there, then the text appears bit by bit on the 3D board
     await page.waitForFunction(() => window.__midWriting, { timeout: T(30000) });
+    await boardClock(1);
     const close = await page.evaluate(async () => {
       const { standPoint } = await import("/js/room/nav.mjs");
       const r = window.friendsRobot.room;
@@ -546,6 +581,9 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
     await page.screenshot({ path: path.join(SHOTS, "board-performer.png") });
     // Escape while it writes (a longer batch, at the board already): the rest at once; voice mode stays
     await page.waitForFunction(async () => !(await import("/js/whiteboard/store.js")).board.writing, { timeout: T(30000) });
+    // (on a stopped clock: on a slow runner the batch could be done before the key gets there, and then Escape
+    // ends the conversation, as it should)
+    await boardClock(0);
     whiteboards.apply(info.id, [0, 1, 2, 3].map((i) => ({ op: "add", page: info.page, item: { id: `ai${i}${Date.now().toString(36)}`, type: "text", x: 160, y: 520 + i * 100, width: 1200, height: 80, text: `Line ${i + 1} of a longer answer that takes a while to write` } })), { actor: "ai" });
     await page.waitForFunction(async () => (await import("/js/whiteboard/store.js")).board.writing, { timeout: T(10000), polling: 50 });
     await page.focus("#voice-robot");
@@ -554,6 +592,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       const { board } = await import("/js/whiteboard/store.js");
       return !board.writing && board.reveal.size === 0;
     }, { timeout: T(5000) });
+    await boardClock(1);
     assert.strictEqual(await page.$eval("#voice-mode", (el) => el.hidden), false, "voice mode stays");
     // The camera goes back to what it was
     await page.waitForFunction((on) => window.friendsRobot.engine.freeCam.on === on, { timeout: T(10000) }, info.wasOn);
@@ -577,6 +616,7 @@ describe("The free camera in voice mode", { skip: !CHROME && "no Chrome found" }
       window.__midWriting = false;
       board.on("frame", (f) => f.progress > 0.05 && f.progress < 0.97 && (window.__midWriting = true));
     });
+    await boardClock(8);
     whiteboards.apply(info.id, [{ op: "add", page: info.page, item: { id: `ai${Date.now().toString(36)}`, type: "text", x: 160, y: 560, width: 1200, height: 90, text: "And this one, written where it stands" } }], { actor: "ai" });
     await page.waitForFunction(() => window.__midWriting, { timeout: T(15000) });
     const now = await page.evaluate(() => ({ on: window.friendsRobot.engine.freeCam.on, asset: window.friendsRobot.engine.behaviour.task?.asset || "" }));
